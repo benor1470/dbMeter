@@ -23,8 +23,8 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 28 November wave-5/6 candidate pins RAMSQL `e5be92a1` (product PR #137) and
-its exact merged ZPM archive `4a78bff9`. It uses the hosted release capacity profile (32 tables, nine columns,
+The 28 November wave-5/6 candidate pins RAMSQL `608385af` (product PR #137) and
+its exact merged ZPM archive `64e996b6` (main f062c770 plus ZPM #370). It uses the hosted release capacity profile (32 tables, nine columns,
 200-byte inline cells and integral version banks) and **no application read
 cache**. It is a source qualification, not qualification of a later downloaded
 release. Identical baseline/candidate pins avoid a redundant A/B build.
@@ -55,3 +55,5 @@ substitutes for the reviewer suites or proof of general PostgreSQL parity.
 Keep this PR unmerged until the complete fresh advantage decision is green.
 Historical wins on selected queries, cached diagnostics and a passing release
 matrix cannot establish this candidate's correctness or 2x performance.
+
+The first merged-wave qualification retained two product integration failures: temporary namespace rollback (strict inventory 105/106) and public SERIAL defaults under stock pg_dump's empty search_path (PG16/18 durable lanes). This source pin consolidates the team's namespace fix with parse-only/failed-publication contracts and sequence-default deparsing. Fresh product CI must qualify those boundaries. The fetch-all job runs the original isolated data generator before setup; its earlier missing-loader failure is preserved and does not count as an engine query result.

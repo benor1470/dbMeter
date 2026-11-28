@@ -6,11 +6,12 @@ here to consume the full result; timed trials retain their existing 256 MiB.
 """
 import json
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
 from bootstrap import ROOT
 from evidence import check_xml
-from live_benchmark import Campaign, ENGINES, SIZES, overlay
+from live_benchmark import Campaign, ENGINES, SIZES, overlay, original_inputs
 
 
 def definitions(path):
@@ -28,6 +29,9 @@ def main():
                            fetch_all_sql={name: sql for name, (sql, _) in tests.items()},
                            fetch_all_checks={})
     try:
+        if campaign.command('generate-original', [sys.executable, '-I', str(campaign.folder / 'gen.py')]):
+            raise RuntimeError('Original size-scaling generator failed')
+        campaign.report['original_input_sha256'] = original_inputs()
         campaign.setup()
         for engine in ENGINES:
             try:
