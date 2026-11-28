@@ -22,14 +22,21 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 28 November candidate pins RAMSQL main `17f3301e` and its exact ZPM archive
-`61f24e5e`. It uses the hosted release capacity profile (32 tables, nine columns,
+The 28 November wave-5/6 candidate pins RAMSQL `e5be92a1` (product PR #137) and
+its exact merged ZPM archive `4a78bff9`. It uses the hosted release capacity profile (32 tables, nine columns,
 200-byte inline cells and integral version banks) and **no application read
 cache**. It is a source qualification, not qualification of a later downloaded
 release. Identical baseline/candidate pins avoid a redundant A/B build.
 IRDB retains its enabled vendor subquery cache. The restored reference is saved,
 reloaded and checked after index construction; all original JDBC correctness
 checks then run again. Missing index/cache/vendor provenance blocks the gate.
+
+The preceding [completed full campaign](https://github.com/benor1470/dbMeter/actions/runs/46082654438)
+tested RAMSQL main `17f3301e` / ZPM `61f24e5e`. It passed every original
+correctness/capacity check and all six legacy checks on both engines, while only
+7/16 timed cases met every advantage criterion. This is an uncached RAMSQL
+baseline with the indexed, vendor-cached IRDB reference. It does not qualify the
+newer SQL wave or transfer earlier cached/selected-query wins to the new pin.
 
 Original fetch-all scenarios and the 512-row update mix are not part of the
 established 16-case performance gate; this document does not claim their speed.
