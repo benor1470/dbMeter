@@ -326,6 +326,9 @@ def main():
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         current_ci = actions_context(revision)
         summaries, errors = [], []
+        fetch_all_result = os.environ.get('DBMETER_FETCH_ALL_RESULT')
+        if fetch_all_result != 'success':
+            errors.append('Original fetch-all correctness job did not pass: ' + str(fetch_all_result))
         folders = list(args.root.rglob('campaign.json'))
         suites_by_name = defaultdict(list)
         for path in folders:
@@ -356,6 +359,7 @@ def main():
         passed = not errors and all(s['qualified'] for s in summaries)
         cache_request = source_read_cache_bytes(VERSIONS['ramsql'])
         result = dict(schema=1, qualified=passed, merge_allowed=passed and not cache_request,
+                      fetch_all_correctness_status=fetch_all_result,
                       diagnostic_only=bool(cache_request), read_cache_bytes_requested=cache_request,
                       minimum_ratio=MIN_RATIO, max_p99_ratio=MAX_P99_RATIO,
                       workflow_run=f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",

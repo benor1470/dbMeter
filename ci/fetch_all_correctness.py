@@ -1,0 +1,72 @@
+"""Consume each original fetch-all scenario and verify its complete row count.
+
+Separate correctness evidence; never adds or removes a timed advantage case.
+The server keeps the normal benchmark budgets. All clients use a 1 GiB heap
+here to consume the full result; timed trials retain their existing 256 MiB.
+"""
+import json
+import subprocess
+import xml.etree.ElementTree as ET
+
+from bootstrap import ROOT
+from evidence import check_xml
+from live_benchmark import Campaign, ENGINES, SIZES, overlay
+
+
+def definitions(path):
+    values = dict(line.split('=', 1) for line in path.read_text().splitlines()
+                  if '=' in line and not line.lstrip().startswith('#'))
+    return {f'fetch_all_s{size}': (values[f'scenario.s{size}_fetch_all.sql'], size)
+            for size in SIZES}
+
+
+def main():
+    campaign = Campaign('size-scaling', 'qualification', 1000000)
+    tests = definitions(ROOT / 'examples/size-scaling/ramsql.properties')
+    campaign.report.update(correctness_only=True, diagnostic_only=True,
+                           scope='Original fetch-all result completeness; no throughput claim',
+                           fetch_all_sql={name: sql for name, (sql, _) in tests.items()},
+                           fetch_all_checks={})
+    try:
+        campaign.setup()
+        for engine in ENGINES:
+            try:
+                with campaign.running(engine):
+                    if engine == 'ramsql':
+                        for source in campaign.data_files:
+                            campaign.psql(source)
+                    changes = {}
+                    for name, (sql, rows) in tests.items():
+                        changes[f'check.{name}.sql'] = sql
+                        changes[f'check.{name}.expect.rows'] = str(rows)
+                    config = overlay(campaign.configs[engine], campaign.work / (engine + '-fetch-all.properties'), changes)
+                    report = campaign.out / (engine + '-fetch-all.xml')
+                    command = ['java', '-Xms32m', '-Xmx1024m', '-jar', str(ROOT / 'build/dbmeter.jar'),
+                               'check', '--skip-setup', '-c', str(config), '--only', ','.join(tests),
+                               '--set', 'run.databaseLabel=' + engine, '--junit', str(report)]
+                    code = campaign.command(engine + '-fetch-all', command)
+                    nodes = list(ET.parse(report).iter('testcase'))
+                    campaign.report['fetch_all_checks'][engine] = dict(
+                        returncode=code, passed=False,
+                        cases={node.attrib['name']: not list(node) for node in nodes})
+                    check_xml(report, set(tests))
+                    if code:
+                        raise RuntimeError('Original fetch-all JDBC command failed')
+                    campaign.report['fetch_all_checks'][engine]['passed'] = True
+            except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+                campaign.report['fetch_all_checks'].setdefault(engine, {})['error'] = str(error)
+            campaign.save()
+        passed = (campaign.report.get('checks') == dict.fromkeys(ENGINES, True)
+                  and campaign.report.get('ramsql_capability_probes_passed') is True
+                  and all(campaign.report['fetch_all_checks'].get(engine, {}).get('passed') is True
+                          for engine in ENGINES))
+        campaign.report.update(completed=True, fetch_all_passed=passed)
+        if not passed:
+            raise RuntimeError('Original fetch-all requirements did not pass on every engine')
+    finally:
+        campaign.save()
+        print(json.dumps(campaign.report.get('fetch_all_checks', {}), indent=2))
+
+
+if __name__ == '__main__':
+    main()

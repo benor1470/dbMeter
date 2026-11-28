@@ -8,6 +8,7 @@ data and expected-CSV manifest. Changes in `ci/` do not redefine those inputs.
 | --- | --- |
 | Original 500-row JDBC example | Six named checks on RAMSQL and native PostgreSQL: full row count, parameterized PK, ordered filtered CSV, INSERT update count, rollback visibility and aggregate count |
 | Original size-scaling data | All six tables: 100, 512, 1K, 10K, 100K and 1M rows; all 24 named checks on each engine |
+| Original fetch-all SQL | All six declared fetch-all queries consumed completely and checked for exact row counts on all engines, as a separate mandatory correctness job |
 | Capacity beyond alpha.2 | Original 200-byte TEXT, nine-column and twenty-additional-table checks; never omitted from the decision |
 | Original subset sales | 1M facts and five dimensions; all seven original checks, including the independent totals and six query CSVs |
 | Original full sales | Actual 5M facts and five dimensions; all seven original checks, including joins, CTEs, windows, DISTINCT aggregates and ROLLUP |
@@ -37,6 +38,13 @@ correctness/capacity check and all six legacy checks on both engines, while only
 7/16 timed cases met every advantage criterion. This is an uncached RAMSQL
 baseline with the indexed, vendor-cached IRDB reference. It does not qualify the
 newer SQL wave or transfer earlier cached/selected-query wins to the new pin.
+
+The wave-6 local probe found the original 10K-row fetch-all query failing with
+54000 WorkspaceCapacity at the normal 4,096 workspace / 2,048 result-row budgets.
+The separate fetch-all job now blocks the overall decision until all six
+original queries return their complete results. Its clients use a 1 GiB heap
+for correctness; the timed trials keep 256 MiB. No SQL is paginated or rewritten,
+and the server budgets are not raised to hide the failure.
 
 Original fetch-all scenarios and the 512-row update mix are not part of the
 established 16-case performance gate; this document does not claim their speed.

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import os
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
@@ -15,6 +16,51 @@ from runner import actions_context, validate_same_run
 
 
 class GateContracts(unittest.TestCase):
+    def run_complete_gate_with_fetch_status(self, status):
+        # Isolate the cross-job prerequisite: all speed summaries are already
+        # qualified synthetic fixtures, never live performance evidence.
+        for suite in evidence.SUITES:
+            folder = self.folder / suite
+            folder.mkdir(exist_ok=True)
+            (folder / 'campaign.json').write_text(json.dumps({'suite': suite}))
+
+        def qualified(folder):
+            return dict(suite=folder.name, profile='qualification', qualified=True,
+                        size_partition=None, source_revision=VERSIONS['ramsql']['revision'],
+                        input_revision='b' * 40, binary_sha256='c' * 64,
+                        ci=self.campaign['ci'], rows=[], issues=[])
+
+        with patch.object(evidence, 'ROOT', self.folder), \
+                patch.object(evidence, 'summarize', side_effect=qualified), \
+                patch.object(evidence.subprocess, 'check_output', return_value='b' * 40), \
+                patch.object(evidence, 'actions_context', return_value=self.campaign['ci']), \
+                patch.object(evidence, 'publish'), \
+                patch('sys.argv', ['evidence.py', 'gate', '--root', str(self.folder)]), \
+                patch.dict(os.environ):
+            if status is None:
+                os.environ.pop('DBMETER_FETCH_ALL_RESULT', None)
+            else:
+                os.environ['DBMETER_FETCH_ALL_RESULT'] = status
+            if status == 'success':
+                evidence.main()
+            else:
+                with self.assertRaises(SystemExit) as failure:
+                    evidence.main()
+                self.assertEqual(failure.exception.code, 1)
+        return json.loads((self.folder / 'reports/advantage.json').read_text())
+
+    def test_winning_speed_cannot_hide_failed_missing_or_skipped_fetch_all(self):
+        for status in ('failure', 'cancelled', 'skipped', None):
+            with self.subTest(status=status):
+                result = self.run_complete_gate_with_fetch_status(status)
+                self.assertFalse(result['qualified'])
+                self.assertFalse(result['merge_allowed'])
+                self.assertTrue(any('fetch-all' in error for error in result['errors']))
+
+    def test_complete_gate_accepts_successful_fetch_all_prerequisite(self):
+        result = self.run_complete_gate_with_fetch_status('success')
+        self.assertTrue(result['qualified'])
+
     def test_size_partitions_cover_each_original_case_once(self):
         first = set(cases('size-scaling', 100000))
         second = set(cases('size-scaling', 1000000))

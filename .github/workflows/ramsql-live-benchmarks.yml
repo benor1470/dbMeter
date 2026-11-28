@@ -163,10 +163,54 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  fetch-all:
+    name: Original fetch-all correctness
+    needs: build
+    if: github.event_name != 'workflow_dispatch' || !inputs.paired_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ramsql-benchmark-binary
+          path: .ci-runtime/downloaded-ramsql
+      - name: Restore pinned real vendor clients
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: python ci/bootstrap.py dependencies
+      - name: Build the unchanged reviewer and adapter
+        run: sh build.sh
+      - name: Require complete results from all six original fetch-all SQL scenarios
+        run: python ci/fetch_all_correctness.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-fetch-all-correctness
+          path: reports/live/size-scaling-1000000/
+          if-no-files-found: error
+          retention-days: 30
+
   advantage:
     name: Significant advantage required before merge
     if: always() && !(github.event_name == 'workflow_dispatch' && inputs.paired_only)
-    needs: [build, benchmark]
+    needs: [build, benchmark, fetch-all]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -179,6 +223,8 @@ jobs:
           pattern: live-*
           path: reports/collected
       - name: Require full correctness and a repeated significant advantage
+        env:
+          DBMETER_FETCH_ALL_RESULT: ${{ needs.fetch-all.result }}
         run: python ci/evidence.py gate --root reports/collected
       - uses: actions/upload-artifact@v4
         if: always()
