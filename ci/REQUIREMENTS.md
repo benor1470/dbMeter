@@ -8,7 +8,7 @@ data and expected-CSV manifest. Changes in `ci/` do not redefine those inputs.
 | --- | --- |
 | Original 500-row JDBC example | Six named checks on RAMSQL and native PostgreSQL: full row count, parameterized PK, ordered filtered CSV, INSERT update count, rollback visibility and aggregate count |
 | Original size-scaling data | All six tables: 100, 512, 1K, 10K, 100K and 1M rows; all 24 named checks on each engine |
-| Original fetch-all SQL | All six declared fetch-all queries consumed completely and checked for exact row counts on all engines, as a separate mandatory correctness job |
+| Original fetch-all SQL | All six declared fetch-all queries consumed completely; every generated value, unique ID and exact row count verified on all engines, as a separate mandatory correctness job |
 | Capacity beyond alpha.2 | Original 200-byte TEXT, nine-column and twenty-additional-table checks; never omitted from the decision |
 | Original subset sales | 1M facts and five dimensions; all seven original checks, including the independent totals and six query CSVs |
 | Original full sales | Actual 5M facts and five dimensions; all seven original checks, including joins, CTEs, windows, DISTINCT aggregates and ROLLUP |
@@ -45,6 +45,24 @@ The separate fetch-all job now blocks the overall decision until all six
 original queries return their complete results. Its clients use a 1 GiB heap
 for correctness; the timed trials keep 256 MiB. No SQL is paginated or rewritten,
 and the server budgets are not raised to hide the failure.
+
+The first actual hosted fetch-all run (46184086966) confirms RAMSQL's 10K,
+100K and 1M queries return 54000 WorkspaceCapacity, while its original 24 size
+checks and capability probes pass. PostgreSQL and IRDB pass through 100K, but
+their 1M checks hit the original CheckRunner's hardcoded 100,000-row comparison
+cap. That is checker evidence, not a database capacity failure. The CI-only
+`FetchAllCorrectness.java` uses the unchanged reviewer's Config, Db driver loader
+and JUnit writer to execute each engine's original scenario SQL and consume the
+entire result. It checks `id`, `grp`, `val` and `name` against the frozen
+generator's formula, rejects duplicate/missing/out-of-range IDs with a BitSet,
+and never materializes its own result table. Its source hash and per-case actual
+counts/values verdicts accompany the XML. It is a supplemental correctness
+verifier, not a replacement timed benchmark or original 24-check runner.
+
+Local real JDBC validation on native PostgreSQL 18.3 passes all six sizes through
+1M and rejects two negative controls: a wrong 10K-table value and a deleted
+million-table row. This verifies the checker; it does not qualify RAMSQL's
+streaming or replace the new hosted evidence.
 
 Original fetch-all scenarios and the 512-row update mix are not part of the
 established 16-case performance gate; this document does not claim their speed.

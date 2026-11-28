@@ -5,13 +5,14 @@ The server keeps the normal benchmark budgets. All clients use a 1 GiB heap
 here to consume the full result; timed trials retain their existing 256 MiB.
 """
 import json
+import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from bootstrap import ROOT
+from bootstrap import ROOT, digest
 from evidence import check_xml
-from live_benchmark import Campaign, ENGINES, SIZES, overlay, original_inputs
+from live_benchmark import Campaign, ENGINES, SIZES, original_inputs
 
 
 def definitions(path):
@@ -32,6 +33,19 @@ def main():
         if campaign.command('generate-original', [sys.executable, '-I', str(campaign.folder / 'gen.py')]):
             raise RuntimeError('Original size-scaling generator failed')
         campaign.report['original_input_sha256'] = original_inputs()
+        classes = campaign.work / 'fetch-all-classes'
+        classes.mkdir()
+        if campaign.command('compile-fetch-all-verifier', [
+                'javac', '--release', '11', '-encoding', 'UTF-8', '-Xlint:all,-serial',
+                '-cp', str(ROOT / 'build/dbmeter.jar'), '-d', str(classes),
+                str(ROOT / 'ci/FetchAllCorrectness.java')]):
+            raise RuntimeError('Full-result JDBC verifier compilation failed')
+        campaign.report['fetch_all_verifier'] = {
+            'source': 'ci/FetchAllCorrectness.java',
+            'sha256': digest(ROOT / 'ci/FetchAllCorrectness.java'),
+            'scope': 'All original generated values, unique IDs and complete counts; unchanged Db/Config/JUnit',
+            'reason': 'Original CheckRunner caps comparisons at 100000 rows',
+        }
         campaign.setup()
         for engine in ENGINES:
             try:
@@ -39,15 +53,11 @@ def main():
                     if engine == 'ramsql':
                         for source in campaign.data_files:
                             campaign.psql(source)
-                    changes = {}
-                    for name, (sql, rows) in tests.items():
-                        changes[f'check.{name}.sql'] = sql
-                        changes[f'check.{name}.expect.rows'] = str(rows)
-                    config = overlay(campaign.configs[engine], campaign.work / (engine + '-fetch-all.properties'), changes)
                     report = campaign.out / (engine + '-fetch-all.xml')
-                    command = ['java', '-Xms32m', '-Xmx1024m', '-jar', str(ROOT / 'build/dbmeter.jar'),
-                               'check', '--skip-setup', '-c', str(config), '--only', ','.join(tests),
-                               '--set', 'run.databaseLabel=' + engine, '--junit', str(report)]
+                    command = ['java', '-Xms32m', '-Xmx1024m', '-cp',
+                               os.pathsep.join(map(str, (classes, ROOT / 'build/dbmeter.jar'))),
+                               'dbmeter.FetchAllCorrectness', str(campaign.configs[engine]),
+                               str(report), str(campaign.out / (engine + '-fetch-all-values.json'))]
                     code = campaign.command(engine + '-fetch-all', command)
                     nodes = list(ET.parse(report).iter('testcase'))
                     campaign.report['fetch_all_checks'][engine] = dict(
