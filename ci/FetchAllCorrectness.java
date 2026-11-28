@@ -3,9 +3,9 @@ package dbmeter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
@@ -42,8 +42,8 @@ public final class FetchAllCorrectness {
             long count = 0;
             long start = System.nanoTime();
             try (Connection connection = database.connect();
-                 Statement statement = connection.createStatement();
-                 ResultSet rows = statement.executeQuery(sql)) {
+                 PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet rows = statement.executeQuery()) {
                 if (rows.getMetaData().getColumnCount() != 4)
                     throw new SQLException("Expected four original projected columns");
                 BitSet seen = new BitSet(size);
