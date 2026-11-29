@@ -23,9 +23,9 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 29 November candidate pins RAMSQL `e868cb6e` (product PR #137) and
-its exact ZPM archive `211aeee7` (merged main `fc47291b` plus bounded result
-streaming in ZPM #391). It includes the team's latest value storage, join,
+The 29 November follow-up candidate pins RAMSQL `8ca0b6c1` (product PR #137) and
+its exact ZPM archive `a9ba1164` (merged main `fc47291b` plus bounded result
+streaming and recovery/Describe hardening in ZPM #391). It includes the team's latest value storage, join,
 capacity, protocol and locking work. It uses the hosted release capacity profile (32 tables, nine columns,
 200-byte inline cells and integral version banks) and **no application read
 cache**. It is a source qualification, not qualification of a later downloaded
@@ -88,6 +88,23 @@ evidence, not a hosted performance result. General filtered/joined/sorted result
 SQL cursors and multiple simultaneous streaming scans per connection retain
 their existing scope. Fresh all-engine fetch-all and the complete unchanged
 performance decision must qualify this exact product pin.
+
+The completed [streaming campaign 46257946653](https://github.com/benor1470/dbMeter/actions/runs/46257946653)
+passes every original correctness suite and all six complete fetch-all results
+on all three engines, at unchanged workspace/result budgets. It tests product
+`e868cb6e` / ZPM `211aeee7`. Only 7/16 timed cases satisfy every advantage
+condition; the full decision remains red. RAMSQL's single-client sales mixes
+remain below IRDB, and primary-key lookups remain below the 2x target.
+
+Separate product CI exposed detached read-only transaction Describe, extended
+protocol idle bookkeeping and corrupt-final-WAL recovery failures. The new pin
+fixes those boundaries with pure Sig shared recovery/Describe in ZPM and reactor
+policy in RAMSQL. Debug/ReleaseSafe contracts pass, including complete-frame bit
+corruption refusal without mutation and repair of incomplete appends. The real
+ReleaseSafe server passes 77 persistence cases/2877 assertions, one/four-worker
+idle/transaction timeouts and independent result streaming. Stock PG16/18 and
+fresh hosted dbMeter qualification remain required for this new pin. Earlier
+results do not qualify it or justify merging the benchmark PR.
 
 Original fetch-all scenarios and the 512-row update mix are not part of the
 established 16-case performance gate; this document does not claim their speed.
