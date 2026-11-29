@@ -23,8 +23,10 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 28 November wave-5/6 candidate pins RAMSQL `608385af` (product PR #137) and
-its exact merged ZPM archive `64e996b6` (main f062c770 plus ZPM #370). It uses the hosted release capacity profile (32 tables, nine columns,
+The 29 November candidate pins RAMSQL `11502031` (product PR #137) and
+its exact ZPM archive `211aeee7` (merged main `fc47291b` plus bounded result
+streaming in ZPM #391). It includes the team's latest value storage, join,
+capacity, protocol and locking work. It uses the hosted release capacity profile (32 tables, nine columns,
 200-byte inline cells and integral version banks) and **no application read
 cache**. It is a source qualification, not qualification of a later downloaded
 release. Identical baseline/candidate pins avoid a redundant A/B build.
@@ -63,6 +65,25 @@ Local real JDBC validation on native PostgreSQL 18.3 passes all six sizes throug
 1M and rejects two negative controls: a wrong 10K-table value and a deleted
 million-table row. This verifies the checker; it does not qualify RAMSQL's
 streaming or replace the new hosted evidence.
+
+The completed predecessor run
+[46185212564](https://github.com/benor1470/dbMeter/actions/runs/46185212564)
+confirms all six complete results on both PostgreSQL and IRDB with the new
+verifier. RAMSQL `608385af` still fails at 10K/100K/1M. All original size and
+sales checks pass, while only 7/16 cases meet every advantage condition.
+
+The new candidate streams eligible direct PostgreSQL projections using one
+pinned snapshot and bounded owned batches. Local real JDBC tests pass every
+value and exact count through 1M with one and four workers at unchanged
+4,096 workspace/2,048 result-row budgets. Both profiles also pass the original
+24 size checks and three capacity probes. Real libpq/socket tests pass 10K rows
+with only three result rows/four workspace rows, text/binary portals, concurrent
+snapshot mutations and cancellation/timeout/disconnect with stalled output.
+Debug and ReleaseSafe core/wire/store contracts pass. This is local correctness
+evidence, not a hosted performance result. General filtered/joined/sorted results,
+SQL cursors and multiple simultaneous streaming scans per connection retain
+their existing scope. Fresh all-engine fetch-all and the complete unchanged
+performance decision must qualify this exact product pin.
 
 Original fetch-all scenarios and the 512-row update mix are not part of the
 established 16-case performance gate; this document does not claim their speed.
