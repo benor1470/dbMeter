@@ -23,7 +23,7 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 29 November candidate pins RAMSQL `11502031` (product PR #137) and
+The 29 November candidate pins RAMSQL `e868cb6e` (product PR #137) and
 its exact ZPM archive `211aeee7` (merged main `fc47291b` plus bounded result
 streaming in ZPM #391). It includes the team's latest value storage, join,
 capacity, protocol and locking work. It uses the hosted release capacity profile (32 tables, nine columns,
@@ -79,6 +79,10 @@ value and exact count through 1M with one and four workers at unchanged
 24 size checks and three capacity probes. Real libpq/socket tests pass 10K rows
 with only three result rows/four workspace rows, text/binary portals, concurrent
 snapshot mutations and cancellation/timeout/disconnect with stalled output.
+The peer tests observe a stable unread socket window before interruption;
+local one/four-worker runs retain 65,024 unread bytes and release SQL resources
+before that output is drained. The final product commit strengthens this test;
+its runtime and dependency manifest match the locally checked implementation.
 Debug and ReleaseSafe core/wire/store contracts pass. This is local correctness
 evidence, not a hosted performance result. General filtered/joined/sorted results,
 SQL cursors and multiple simultaneous streaming scans per connection retain
