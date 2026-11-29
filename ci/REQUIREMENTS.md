@@ -23,9 +23,10 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 29 November follow-up candidate pins RAMSQL `8ca0b6c1` (product PR #137) and
-its exact ZPM archive `a9ba1164` (merged main `fc47291b` plus bounded result
-streaming and recovery/Describe hardening in ZPM #391). It includes the team's latest value storage, join,
+The 29 November follow-up candidate pins RAMSQL `2f2f0949` (product PR #137),
+verified Sig 0.6.6 and ZPM archive `83f1fbfd` (merged main `fc47291b` plus bounded
+result streaming, recovery/Describe hardening, native UART initialization and
+explicit PG16/PG18 tooling profiles in ZPM #391). It includes the team's latest value storage, join,
 capacity, protocol and locking work. It uses the hosted release capacity profile (32 tables, nine columns,
 200-byte inline cells and integral version banks) and **no application read
 cache**. It is a source qualification, not qualification of a later downloaded
@@ -33,6 +34,14 @@ release. Identical baseline/candidate pins avoid a redundant A/B build.
 IRDB retains its enabled vendor subquery cache. The restored reference is saved,
 reloaded and checked after index construction; all original JDBC correctness
 checks then run again. Missing index/cache/vendor provenance blocks the gate.
+
+Completed full campaigns
+[46257946653](https://github.com/benor1470/dbMeter/actions/runs/46257946653) and
+[46277002165](https://github.com/benor1470/dbMeter/actions/runs/46277002165)
+pass every original correctness job, including complete fetch-all through 1M
+on all three engines at the unchanged normal workspace/result budgets. Their
+full performance decisions remain **7/16**: do not merge this PR or claim an
+overall advantage. These predecessor results do not qualify the new SDK/pin.
 
 The preceding [completed full campaign](https://github.com/benor1470/dbMeter/actions/runs/46082654438)
 tested RAMSQL main `17f3301e` / ZPM `61f24e5e`. It passed every original
