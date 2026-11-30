@@ -23,14 +23,16 @@ an error is explicitly overridden to `COUNT(*) = 500` on both engines. No legacy
 check is disabled; original files and SQL remain unchanged. The override and
 exact commands are recorded in `original-jdbc-correctness`.
 
-The 29 November follow-up candidate pins RAMSQL `2f2f0949` (product PR #137),
-verified Sig 0.6.6 and ZPM archive `83f1fbfd` (merged main `fc47291b` plus bounded
-result streaming, recovery/Describe hardening, native UART initialization and
-explicit PG16/PG18 tooling profiles in ZPM #391). It includes the team's latest value storage, join,
+The 30 November consolidated candidate pins RAMSQL `c929d974` (product PR #137),
+verified Sig 0.6.6 and ZPM archive `aa904f94` (SQL PRs #372 and #391–#395,
+including planner/analytics/PK integration through `1dafda72`, bounded result
+streaming, strict recovery and explicit PG16/PG18 tooling profiles). It includes the team's latest value storage, join,
 capacity, protocol and locking work. It uses the hosted release capacity profile (32 tables, nine columns,
 200-byte inline cells and integral version banks) and **no application read
 cache**. It is a source qualification, not qualification of a later downloaded
 release. Identical baseline/candidate pins avoid a redundant A/B build.
+Sig's 0.6.7 source is merged; its release cycle follows consolidation. The
+published SDK will be checksum-pinned and downstream qualification rerun.
 IRDB retains its enabled vendor subquery cache. The restored reference is saved,
 reloaded and checked after index construction; all original JDBC correctness
 checks then run again. Missing index/cache/vendor provenance blocks the gate.
