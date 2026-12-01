@@ -96,6 +96,13 @@ def cases(suite, size_partition=None):
     return [('mixed', clients) for clients in (1, 8)]
 
 
+def focused_lookup_case(suite, profile, size_partition, clients):
+    if (suite != 'size-scaling' or profile != 'qualification' or
+            size_partition not in SIZE_PARTITIONS or clients not in (1, 8)):
+        raise ValueError('Focused lookup requires an original size partition and qualification timing')
+    return f's{size_partition}_pk', clients
+
+
 def free_port():
     with socket.socket() as connection:
         connection.bind(('127.0.0.1', 0))
@@ -532,13 +539,17 @@ def main():
     parser.add_argument('--size-partition', type=int, choices=SIZE_PARTITIONS)
     parser.add_argument('--lookup-clients', type=int, choices=(1, 8))
     args = parser.parse_args()
-    if args.lookup_clients is not None and (args.suite, args.profile, args.size_partition) != ('size-scaling', 'qualification', 1000000):
-        parser.error('Focused lookup evidence requires the original million-row qualification profile')
-    campaign = Campaign(args.suite, args.profile, args.size_partition)
+    focused = None
     if args.lookup_clients is not None:
-        campaign.cases = [('s1000000_pk', args.lookup_clients)]
+        try:
+            focused = focused_lookup_case(args.suite, args.profile, args.size_partition, args.lookup_clients)
+        except ValueError as error:
+            parser.error(str(error))
+    campaign = Campaign(args.suite, args.profile, args.size_partition)
+    if focused is not None:
+        campaign.cases = [focused]
         campaign.report.update(lookup_clients=args.lookup_clients,
-                               expected_cases=[f's1000000_pk/{args.lookup_clients}'])
+                               expected_cases=[f'{focused[0]}/{focused[1]}'])
     try:
         campaign.run()
     except BaseException as error:

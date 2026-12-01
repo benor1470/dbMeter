@@ -10,7 +10,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 from bootstrap import ROOT, SIZE_PARTITIONS, VERSIONS, source_read_cache_bytes
-from live_benchmark import campaign_scope, cases, check_original_inputs, read_cache_admission, irdb_index_tables, irdb_settings, PROFILES, ENGINES
+from live_benchmark import campaign_scope, cases, check_original_inputs, focused_lookup_case, read_cache_admission, irdb_index_tables, irdb_settings, PROFILES, ENGINES
 from runner import validate_ci, actions_context, validate_same_run
 
 SUITES = ('size-scaling', 'sales-subset', 'sales-full')
@@ -109,11 +109,10 @@ def summarize(folder, lookup_clients=None):
     size_partition = campaign.get('size_partition')
     expected = {f'{name}/{clients}' for name, clients in cases(suite, size_partition)}
     if lookup_clients is not None:
-        if (suite, campaign['profile'], size_partition) != ('size-scaling', 'qualification', 1000000) or lookup_clients not in (1, 8):
-            raise ValueError('Invalid focused lookup campaign')
+        name, clients = focused_lookup_case(suite, campaign['profile'], size_partition, lookup_clients)
         if campaign.get('lookup_clients') != lookup_clients:
             raise ValueError('Focused lookup does not match the scheduled client count')
-        expected = {f's1000000_pk/{lookup_clients}'}
+        expected = {f'{name}/{clients}'}
     if set(campaign['expected_cases']) != expected or campaign['policy'] != PROFILES[campaign['profile']]:
         raise ValueError('Declared benchmark matrix/policy changed')
     issues = list(campaign.get('gaps', []))
@@ -317,7 +316,7 @@ def main():
         if args.lookup_clients is not None:
             passed = passed and summary.get('lookup_threshold_met') is True
             outcome = 'met' if passed else 'missed'
-            text = f'# Original million-row lookup {outcome} the per-case thresholds\n\n' + text
+            text = f'# Original {args.size_partition:,}-row lookup, {args.lookup_clients} clients, {outcome} the per-case thresholds\n\n' + text
         (folder / 'summary.md').write_text(text)
         publish(text)
         if not passed:
