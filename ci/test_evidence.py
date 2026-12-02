@@ -102,6 +102,8 @@ class GateContracts(unittest.TestCase):
         cache_request = source_read_cache_bytes(source)
         if cache_request:
             self.pin_cache(cache_request)
+        elif source.get('reactor_cpu_locality') is True:
+            self.campaign['ramsql_server_arguments'] = ['--reactor-cpu-locality']
         for engine in ENGINES:
             xml = ET.Element('testsuite')
             for name in {'a_totals'} | evidence.MIXED['sales-subset']:
@@ -142,7 +144,10 @@ class GateContracts(unittest.TestCase):
     def pin_cache(self, request):
         capacity = dict(startup_fits=True, read_cache_bytes=request, read_cache_region_bytes=request,
                         read_cache_entries=1, read_cache_rows_per_entry=1)
-        self.campaign.update(ramsql_server_arguments=['--read-cache-bytes', str(request)],
+        startup = ['--read-cache-bytes', str(request)]
+        if self.campaign['ramsql']['source'].get('reactor_cpu_locality') is True:
+            startup.append('--reactor-cpu-locality')
+        self.campaign.update(ramsql_server_arguments=startup,
                              ramsql_machine_capacity=capacity, ramsql_read_cache=read_cache_admission(request, capacity))
 
     def mutate_raw(self, change, engine='ramsql'):
@@ -205,6 +210,18 @@ class GateContracts(unittest.TestCase):
             self.assertTrue(self.result()['qualified'])
             self.campaign['ramsql']['binary_sha256'] = 'd' * 64
             self.assertIn('RAMSQL binary differs from pinned published release', self.result()['issues'])
+
+    def test_locality_campaign_requires_the_startup_flag(self):
+        source = dict(VERSIONS['ramsql'], reactor_cpu_locality=True)
+        self.campaign['ramsql']['source'] = source
+        with patch.dict(VERSIONS, ramsql=source):
+            self.campaign['ramsql_server_arguments'] = ['--reactor-cpu-locality']
+            self.assertTrue(self.result()['qualified'])
+            for startup in ([], ['--reactor-cpu-locality'] * 2):
+                self.campaign['ramsql_server_arguments'] = startup
+                result = self.result()
+                self.assertFalse(result['qualified'])
+                self.assertIn('RAMSQL receive-CPU locality arguments differ from the pin', result['issues'])
 
     def test_smoke_can_never_qualify(self):
         self.campaign.update(profile='smoke', policy=PROFILES['smoke'])

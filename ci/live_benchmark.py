@@ -277,11 +277,16 @@ class Campaign:
                 capabilities = json.loads(subprocess.check_output(
                     [str(self.binary), '--capabilities'], text=True, timeout=30))
                 banks, versions = ramsql_banks(self.suite, capabilities['tables'])
-                workers = min(8, len(os.sched_getaffinity(0)))
+                available_cpus = len(os.sched_getaffinity(0))
+                workers = min(8, available_cpus)
                 argv = [str(self.binary), '--serve', '--memory', '--insecure-local', '--port', str(self.port[engine]),
                         '--workers', str(workers), '--max-clients', '12', '--idle-ms', '300000',
                         '--table-rows', ','.join(map(str, banks)), '--table-versions', ','.join(map(str, versions)),
                         '--work-rows', '4096' if self.suite == 'size-scaling' else '65536', '--result-rows', '2048']
+                if self.ramsql_source.get('reactor_cpu_locality') is True:
+                    if workers < 2 or workers != available_cpus:
+                        raise RuntimeError('RAMSQL receive-CPU locality requires one worker per available CPU (2–8 CPUs)')
+                    argv.append('--reactor-cpu-locality')
                 capacity_flags = ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows', '--result-rows')
                 probe = [str(self.binary), '--machine-capacity']
                 for flag in capacity_flags:

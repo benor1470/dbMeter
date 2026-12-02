@@ -157,6 +157,10 @@ def summarize(folder, lookup_clients=None):
     source = VERSIONS['ramsql']
     if campaign['ramsql']['source'] != source:
         issues.append('RAMSQL source differs from pinned candidate')
+    startup = campaign.get('ramsql_server_arguments', [])
+    locality = source.get('reactor_cpu_locality') is True
+    if not isinstance(startup, list) or startup.count('--reactor-cpu-locality') != int(locality):
+        issues.append('RAMSQL receive-CPU locality arguments differ from the pin')
     manifest = source.get('dependency_manifest_sha256')
     if manifest and campaign['ramsql'].get('dependency_manifest_sha256') != manifest:
         issues.append('RAMSQL dependency manifest differs from the source pin')
