@@ -1,16 +1,22 @@
-name: Paired Linux socket redirection
+name: Scoped Linux socket redirection vs native references
 
 on:
   push:
-    branches: [ci/receive-cpu-sockmap-diagnostic]
+    branches: [ci/receive-cpu-sockmap-gate]
 
 permissions:
   contents: read
 
 jobs:
-  paired:
+  lookup:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        rows: [100000, 1000000]
+    env:
+      LOOKUP_ROWS: ${{ matrix.rows }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,6 +26,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - uses: actions/checkout@v4
         with:
           repository: SB0LTD/zpm
@@ -58,29 +67,25 @@ jobs:
             -target x86_64-linux-musl -mcpu=baseline -O ReleaseFast --dep tcp_loopback \
             "-Mroot=$zpm/tools/tcp_loopback_probe.sig" "-Mtcp_loopback=$zpm/src/platform/tcp_loopback_linux.sig" \
             "-femit-bin=$RUNNER_TEMP/tcp_loopback_probe"
-      - name: Prepare the original JDBC runner and SQL seed client
+      - name: Restore the pinned native references and build the original JDBC runner
         env:
-          PYTHONPATH: ci
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
         run: |
-          python - <<'PY'
-          from bootstrap import ROOT, RUNTIME, VERSIONS, download
-          import json
-          import subprocess
-
-          download(VERSIONS['postgres_jdbc'], ROOT / 'drivers/postgresql-42.7.4.jar')
-          subprocess.run(['docker', 'pull', VERSIONS['postgres_image']], check=True)
-          (RUNTIME / 'dependencies.json').write_text(json.dumps({
-              'jdbc': VERSIONS['postgres_jdbc'], 'seed_client': VERSIONS['postgres_image'],
-              'java': subprocess.check_output(['java', '-version'], stderr=subprocess.STDOUT, text=True),
-          }))
-          PY
+          python ci/bootstrap.py dependencies
           sh build.sh
-      - name: Pair the original eight-client lookup on the same runner
-        run: python ci/benchmark_loopback_transport.py "$RUNNER_TEMP/tcp_loopback_probe" 8
+      - name: Run the original eight-client lookup against PostgreSQL and IRDB
+        run: python ci/qualify_loopback_lookup.py "$RUNNER_TEMP/tcp_loopback_probe" "$LOOKUP_ROWS"
+      - name: Score the unchanged per-case thresholds
+        if: always()
+        run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: current-release-loopback-paired
-          path: reports/live/size-scaling-1000000/
+          name: original-${{ matrix.rows }}-row-lookup-8-clients
+          path: reports/live/size-scaling-${{ matrix.rows }}/
           if-no-files-found: warn
           retention-days: 30

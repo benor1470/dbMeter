@@ -1,92 +1,71 @@
-"""Run the original three-engine gate with an explicit, same-host Linux deployment."""
-from contextlib import contextmanager
-import os
-from pathlib import Path
-import re
-import sys
+"""Run the unchanged focused gate with scoped Linux socket redirection."""
 
-from bootstrap import ROOT, VERSIONS, digest
-from live_benchmark import Campaign
+import argparse
+from contextlib import contextmanager
+from pathlib import Path
+
+from bootstrap import VERSIONS, digest, source_read_cache_bytes
+from live_benchmark import Campaign, focused_lookup_case
 from loopback_transport import attachment, isolated_cgroup, membership, verify
 
-class LoopbackCampaign(Campaign):
-    def irdb_settings(self):
-        return 'nocache=false\nLogAll=false\n'
 
-    def setup(self):
-        super().setup()
-        if not self.report['checks'].get('irdb'):
-            return
-        source = 'live_size_scaling'
-        indexed = source + '_clustered'
-        classpath = os.pathsep.join(str(ROOT / f'drivers/{name}') for name in
-                                    ('jirdb-2025-02-02.jar', 'fastutil-8.5.15.jar'))
-        command = ['java', '-cp', classpath, ROOT / 'ci/IrdbClusteredReference.java',
-                   str(self.port['irdb']), source, indexed]
-        with self.running('irdb'):
-            if self.command('irdb-clustered-index-setup', command):
-                raise RuntimeError('Vendor clustered index setup failed')
-        config = self.configs['irdb']
-        original = config.read_text()
-        url = f'jdbc:irdb://127.0.0.1:{self.port["irdb"]}/'
-        if original.count(url + source) != 1:
-            raise RuntimeError('Expected the original IRDB JDBC URL')
-        config.write_text(original.replace(url + source, url + indexed))
-        self.report['irdb_reference'] = dict(clustered_index='t_1000000 (id)', database=indexed,
-                                             settings=self.irdb_settings().splitlines(),
-                                             setup_log='irdb-clustered-index-setup.log')
-        # Verify the complete original correctness suite with the saved index
-        # after a server restart, as in each of the timed trials.
-        original_checks = self.out / 'irdb-checks.xml'
-        original_checks.rename(self.out / 'irdb-unindexed-checks.xml')
-        self.check_engine('irdb')
+class LoopbackCampaign(Campaign):
+    def __init__(self, probe, rows):
+        source = VERSIONS['ramsql']
+        if source_read_cache_bytes(source) != 0 or source.get('reactor_cpu_locality') is not True:
+            raise ValueError('This candidate requires the CPU-locality release with the read cache off')
+        self.probe = probe.resolve(strict=True)
+        super().__init__('size-scaling', 'qualification', rows)
+        if self.ramsql_source != source or digest(self.binary) != source['release']['image_sha256']:
+            raise ValueError('This candidate requires the published RAMSQL executable')
+        lookup = focused_lookup_case(self.suite, self.profile, rows, 8)
+        self.cases = [lookup]
+        self.transport = dict(mode='duplex', probe_sha256=digest(self.probe), sessions=[])
+        self.report.update(lookup_clients=8, expected_cases=[f'{lookup[0]}/{lookup[1]}'],
+                           socket_redirection=self.transport)
         self.save()
 
     @contextmanager
     def running(self, engine):
         if engine != 'ramsql':
-            with super().running(engine) as server:
-                yield server
+            with super().running(engine) as child:
+                yield child
             return
-        log = self.out / 'ramsql-loopback.log'
-        with attachment(self.probe, self.cgroup, self.port[engine], 'duplex', log), super().running(engine) as server:
-            if membership(server.pid) != f'/{self.cgroup.name}':
-                raise RuntimeError('RAMSQL listener escaped the isolated cgroup')
-            yield server
+        port = self.port[engine]
+        sessions = self.transport['sessions']
+        with isolated_cgroup() as group:
+            if not sessions:
+                self.transport['wire'] = verify(self.probe, group, port, ('duplex',), self.out)
+                self.save()
+            log = self.out / f'socket-redirection-{len(sessions) + 1}.log'
+            with attachment(self.probe, group, port, 'duplex', log):
+                with super().running(engine) as child:
+                    scope = membership(child.pid)
+                    if scope != f'/{group.name}':
+                        raise RuntimeError('The RAMSQL listener escaped the socket-redirection cgroup')
+                    yield child
+            sessions.append(dict(port=port, cgroup=scope, attachment_log=log.name))
+            self.save()
+
+    def run(self):
+        super().run()
+        if self.report.get('completed') and len(self.transport['sessions']) != 1 + self.policy['trials']:
+            raise RuntimeError('Missing socket-redirection evidence for a RAMSQL session')
 
 
-def main(probe, clients):
-    if clients not in (1, 8):
-        raise ValueError('Expected an original lookup client count')
-    campaign = LoopbackCampaign('size-scaling', 'qualification', 1000000)
-    spec = VERSIONS['ramsql']
-    if campaign.ram_provenance['source'] != spec or digest(campaign.binary) != spec['release']['image_sha256']:
-        raise ValueError('RAMSQL is not the exact binary from the qualified prerelease')
-    probe_sha256 = probe.with_suffix('.sha256').read_text().strip()
-    if digest(probe) != probe_sha256:
-        raise ValueError('Socket-map probe differs from the portable build artifact')
-    probe_revision = probe.with_suffix('.revision').read_text().strip()
-    if re.fullmatch(r'[0-9a-f]{40}', probe_revision) is None:
-        raise ValueError('The socket-map artifact must record its exact ZPM source')
-    campaign.cases = [('s1000000_pk', clients)]
-    campaign.probe = probe
-    campaign.report.update(lookup_clients=clients, expected_cases=[f's1000000_pk/{clients}'],
-                           deployment='RAMSQL Linux same-host indexed TCP socket map, manually enabled',
-                           full_suite_merge_allowed=False,
-                           probe_source=probe_revision,
-                           probe_sha256=probe_sha256)
-    campaign.save()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('probe', type=Path)
+    parser.add_argument('rows', type=int, choices=(100_000, 1_000_000))
+    args = parser.parse_args()
+    campaign = LoopbackCampaign(args.probe, args.rows)
     try:
-        with isolated_cgroup() as campaign.cgroup:
-            campaign.report['loopback_wire_proof'] = verify(probe, campaign.cgroup, campaign.port['ramsql'],
-                                                           ('duplex',), campaign.out)
-            campaign.save()
-            campaign.run()
+        campaign.run()
     except BaseException as error:
-        campaign.report['error'] = f'{type(error).__name__}: {error}'
+        campaign.report['error'] = type(error).__name__ + ': ' + str(error)
         campaign.save()
         raise
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]).resolve(strict=True), int(sys.argv[2]))
+    main()
