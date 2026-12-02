@@ -1,0 +1,86 @@
+name: Paired Linux socket redirection
+
+on:
+  push:
+    branches: [ci/receive-cpu-sockmap-diagnostic]
+
+permissions:
+  contents: read
+
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/checkout@v4
+        with:
+          repository: SB0LTD/zpm
+          ref: 17d2fd7e9c22d49b1bada97f33ce579e160c0464
+          path: .ci-runtime/socket-probe-zpm
+      - uses: actions/checkout@v4
+        with:
+          repository: SB0LTD/ramsql
+          ref: 961bd76aa42c457fcc22fdc00a11b6f1fe85df1c
+          path: .ci-runtime/qualified-source
+      - name: Verify the harness and install the immutable release
+        run: |
+          python -m unittest discover -s ci -p 'test_*.py'
+          python ci/bootstrap.py ramsql
+          install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
+          cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
+      - name: Build the scoped native socket probe
+        env:
+          PYTHONPATH: ci
+        run: |
+          python - <<'PY'
+          from bootstrap import RUNTIME, VERSIONS, download
+          import tarfile
+
+          destination = RUNTIME / 'sdk'
+          archive = download(VERSIONS['sig'], RUNTIME / 'socket-probe-sig.tar.xz')
+          with tarfile.open(archive) as contents:
+              contents.extractall(destination, filter='data')
+          PY
+          sdk="$(find "$PWD/.ci-runtime/sdk" -type f -ipath '*/bin/sig' -print -quit)"
+          test -n "$sdk"
+          python .ci-runtime/qualified-source/tools/prepare_sig_runtime.py \
+            --installed-lib "${sdk%/bin/*}/lib" --output .ci-runtime/socket-runtime
+          zpm=.ci-runtime/socket-probe-zpm
+          "$sdk" build-exe --Sig-lib-dir "$PWD/.ci-runtime/socket-runtime/lib" \
+            -target x86_64-linux-musl -mcpu=baseline -O ReleaseFast --dep tcp_loopback \
+            "-Mroot=$zpm/tools/tcp_loopback_probe.sig" "-Mtcp_loopback=$zpm/src/platform/tcp_loopback_linux.sig" \
+            "-femit-bin=$RUNNER_TEMP/tcp_loopback_probe"
+      - name: Prepare the original JDBC runner and SQL seed client
+        env:
+          PYTHONPATH: ci
+        run: |
+          python - <<'PY'
+          from bootstrap import ROOT, RUNTIME, VERSIONS, download
+          import json
+          import subprocess
+
+          download(VERSIONS['postgres_jdbc'], ROOT / 'drivers/postgresql-42.7.4.jar')
+          subprocess.run(['docker', 'pull', VERSIONS['postgres_image']], check=True)
+          (RUNTIME / 'dependencies.json').write_text(json.dumps({
+              'jdbc': VERSIONS['postgres_jdbc'], 'seed_client': VERSIONS['postgres_image'],
+              'java': subprocess.check_output(['java', '-version'], stderr=subprocess.STDOUT, text=True),
+          }))
+          PY
+          sh build.sh
+      - name: Pair the original eight-client lookup on the same runner
+        run: python ci/benchmark_loopback_transport.py "$RUNNER_TEMP/tcp_loopback_probe" 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: current-release-loopback-paired
+          path: reports/live/size-scaling-1000000/
+          if-no-files-found: warn
+          retention-days: 30
