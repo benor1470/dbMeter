@@ -4,8 +4,10 @@ Separate correctness evidence; never adds or removes a timed advantage case.
 The server keeps the normal benchmark budgets. All clients use a 1 GiB heap
 here to consume the full result; timed trials retain their existing 256 MiB.
 """
+import argparse
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -13,6 +15,7 @@ import xml.etree.ElementTree as ET
 from bootstrap import ROOT, digest
 from evidence import check_xml
 from live_benchmark import Campaign, ENGINES, SIZES, original_inputs
+from qualify_receive_cpu_loopback import LoopbackCampaign
 
 
 def definitions(path):
@@ -23,7 +26,11 @@ def definitions(path):
 
 
 def main():
-    campaign = Campaign('size-scaling', 'qualification', 1000000)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--socket-probe', type=Path)
+    args = parser.parse_args()
+    fixed = ('size-scaling', 'qualification', 1000000)
+    campaign = LoopbackCampaign(args.socket_probe, *fixed) if args.socket_probe else Campaign(*fixed)
     tests = definitions(ROOT / 'examples/size-scaling/ramsql.properties')
     campaign.report.update(correctness_only=True, diagnostic_only=True,
                            scope='Original fetch-all result completeness; no throughput claim',

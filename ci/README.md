@@ -17,20 +17,20 @@ The Actions job summaries highlight measured RAMSQL wins and show every declared
 case, including losses and unscored/unsupported cases. **A highlighted row is
 not permission to merge this PR or make a general README claim.**
 
-## Running before merge
+## Running the original qualification
 
 - Performance decisions use **CI measurements only**. Local execution remains
   useful for correctness and profiling; local throughput cannot qualify a
   candidate or a README claim. Campaign execution requires GitHub Actions.
   The gate also requires every suite to come from the same run, attempt and
   exact checkout; results from different machines/runs cannot be pooled.
-- Every same-repository PR update runs qualification without first merging the
-  workflow onto the default branch. Qualification uses three
+- Apply the `full-dbmeter` label to a same-repository PR to run qualification
+  on that revision. After merging, dispatch **Live RAMSQL comparison** with
+  `qualification=true`. Qualification uses three
   trials, the original five-second ramp, 15-second warmup and 60-second measured
   phases, with fresh JVMs and rotating engine order on the same VM for each
-  suite. Fork PRs receive no private driver secrets. After the workflow exists
-  on the default branch, `workflow_dispatch` can request a smoke run explicitly;
-  smoke results can never pass the advantage gate.
+  suite. Fork PRs receive no private driver secrets. Manual dispatch also
+  supports shorter smoke runs. The advantage gate requires qualification.
 - Each campaign records the Actions run URL/attempt, runner identity/image,
   CPU model/affinity, cgroup limits, RAM/swap and load/pressure snapshots before
   and after timed cases. CI reduces local interference but does not guarantee
@@ -67,6 +67,13 @@ hosted runtime evidence for the exact image. The original three-engine
 correctness and timing campaigns run as before. The paired source-build
 diagnostic applies only to source builds because its control must share the
 candidate's dependency and build configuration.
+
+The full qualification uses the checksum-pinned ZPM loopback probe alongside
+the RAMSQL release. The probe is built once and reused by each shard. Each
+RAMSQL session opens in a temporary cgroup scoped to its PostgreSQL port.
+The reports record IPv4 and IPv6 byte-order checks, the probe digest and the
+attachment for each session. Both reference engines use their pinned native
+configurations. The claim applies to same-host plaintext PostgreSQL.
 
 The harness reads the selected binary's compiled table slot count. The first
 six banks keep their original dataset budgets. Remaining slots receive one row
@@ -169,9 +176,9 @@ uses segment/discount for dimension group IDs. Changing the diagnostic focus
 does not change any original SQL, expected CSV, weighted mix or advantage-gate
 case. The focused scenario and all trial settings remain in every report.
 
-## Permission to merge and claim an advantage
+## Evidence for a performance claim
 
-The **Significant advantage required before merge** job fails unless all three
+The **Require complete significant-advantage evidence** job fails unless all three
 suite artifacts, all original checks/capability probes and every declared case
 qualify. For each case RAMSQL must:
 
@@ -187,10 +194,8 @@ checks, memory capacity or unsupported SQL fail closed. Three trials establish
 a bounded reproducible gate, not a statistical confidence interval or superiority
 over every possible SQL workload.
 
-**Keep the PR unmerged while this gate fails.** Do not add README advantage
-claims or a success badge from smoke results. After a qualifying workflow run,
-review its exact candidate hash, hardware, all tables and `advantage-decision`
-artifact, then merge and cite that immutable run in any README claim. Scope the
-claim to this measured matrix and disclose remaining production/durability/100M
-limitations. The workflow has read-only repository permissions and cannot merge
-itself or edit the README.
+Use a passing qualification run for an overall README advantage claim or badge.
+Review the exact candidate hash, hardware, all tables and `advantage-decision`
+artifact. Cite the run and scope the claim to the measured matrix, deployment
+and durability profile. The workflow publishes evidence with read-only
+repository permissions.

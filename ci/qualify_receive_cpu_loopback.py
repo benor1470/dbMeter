@@ -2,27 +2,36 @@
 
 import argparse
 from contextlib import contextmanager
+import json
 from pathlib import Path
 
 from bootstrap import VERSIONS, digest, source_read_cache_bytes
-from live_benchmark import Campaign, focused_lookup_case
+from live_benchmark import Campaign, PROFILES, SIZE_PARTITIONS, focused_lookup_case
 from loopback_transport import attachment, isolated_cgroup, membership, verify
 
 
 class LoopbackCampaign(Campaign):
-    def __init__(self, probe, rows):
+    def __init__(self, probe, suite, profile, size_partition=None, lookup_clients=None):
         source = VERSIONS['ramsql']
         if source_read_cache_bytes(source) != 0 or source.get('reactor_cpu_locality') is not True:
             raise ValueError('This candidate requires the CPU-locality release with the read cache off')
         self.probe = probe.resolve(strict=True)
-        super().__init__('size-scaling', 'qualification', rows)
+        self.probe.chmod(0o755)
+        super().__init__(suite, profile, size_partition)
         if self.ramsql_source != source or digest(self.binary) != source['release']['image_sha256']:
             raise ValueError('This candidate requires the published RAMSQL executable')
-        lookup = focused_lookup_case(self.suite, self.profile, rows, 8)
-        self.cases = [lookup]
-        self.transport = dict(mode='duplex', probe_sha256=digest(self.probe), sessions=[])
-        self.report.update(lookup_clients=8, expected_cases=[f'{lookup[0]}/{lookup[1]}'],
-                           socket_redirection=self.transport)
+        if lookup_clients is not None:
+            name, clients = focused_lookup_case(suite, profile, size_partition, lookup_clients)
+            self.cases = [(name, clients)]
+            self.report.update(lookup_clients=clients, expected_cases=[f'{name}/{clients}'])
+        probe_sha256 = digest(self.probe)
+        pin = VERSIONS.get('socket_redirection')
+        if pin is not None:
+            manifest = json.loads(self.probe.with_name('transport-provenance.json').read_text())
+            if manifest != dict(source=pin, sha256=probe_sha256) or pin['mode'] != 'duplex':
+                raise ValueError('Socket probe differs from the pinned build artifact')
+        self.transport = dict(mode='duplex', source=pin, probe_sha256=probe_sha256, sessions=[])
+        self.report['socket_redirection'] = self.transport
         self.save()
 
     @contextmanager
@@ -47,18 +56,15 @@ class LoopbackCampaign(Campaign):
             sessions.append(dict(port=port, cgroup=scope, attachment_log=log.name))
             self.save()
 
-    def run(self):
-        super().run()
-        if self.report.get('completed') and len(self.transport['sessions']) != 1 + self.policy['trials']:
-            raise RuntimeError('Missing socket-redirection evidence for a RAMSQL session')
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('probe', type=Path)
-    parser.add_argument('rows', type=int, choices=(100_000, 1_000_000))
+    parser.add_argument('--suite', required=True, choices=('size-scaling', 'sales-subset', 'sales-full'))
+    parser.add_argument('--profile', required=True, choices=PROFILES)
+    parser.add_argument('--size-partition', type=int, choices=SIZE_PARTITIONS)
+    parser.add_argument('--lookup-clients', type=int, choices=(1, 8))
     args = parser.parse_args()
-    campaign = LoopbackCampaign(args.probe, args.rows)
+    campaign = LoopbackCampaign(args.probe, args.suite, args.profile, args.size_partition, args.lookup_clients)
     try:
         campaign.run()
     except BaseException as error:

@@ -29,16 +29,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/checkout@v4
-        with:
-          repository: SB0LTD/zpm
-          ref: 17d2fd7e9c22d49b1bada97f33ce579e160c0464
-          path: .ci-runtime/socket-probe-zpm
-      - uses: actions/checkout@v4
-        with:
-          repository: SB0LTD/ramsql
-          ref: 961bd76aa42c457fcc22fdc00a11b6f1fe85df1c
-          path: .ci-runtime/qualified-source
       - name: Verify the harness and install the immutable release
         run: |
           python -m unittest discover -s ci -p 'test_*.py'
@@ -46,27 +36,7 @@ jobs:
           install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
           cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
       - name: Build the scoped native socket probe
-        env:
-          PYTHONPATH: ci
-        run: |
-          python - <<'PY'
-          from bootstrap import RUNTIME, VERSIONS, download
-          import tarfile
-
-          destination = RUNTIME / 'sdk'
-          archive = download(VERSIONS['sig'], RUNTIME / 'socket-probe-sig.tar.xz')
-          with tarfile.open(archive) as contents:
-              contents.extractall(destination, filter='data')
-          PY
-          sdk="$(find "$PWD/.ci-runtime/sdk" -type f -ipath '*/bin/sig' -print -quit)"
-          test -n "$sdk"
-          python .ci-runtime/qualified-source/tools/prepare_sig_runtime.py \
-            --installed-lib "${sdk%/bin/*}/lib" --output .ci-runtime/socket-runtime
-          zpm=.ci-runtime/socket-probe-zpm
-          "$sdk" build-exe --Sig-lib-dir "$PWD/.ci-runtime/socket-runtime/lib" \
-            -target x86_64-linux-musl -mcpu=baseline -O ReleaseFast --dep tcp_loopback \
-            "-Mroot=$zpm/tools/tcp_loopback_probe.sig" "-Mtcp_loopback=$zpm/src/platform/tcp_loopback_linux.sig" \
-            "-femit-bin=$RUNNER_TEMP/tcp_loopback_probe"
+        run: python ci/build_loopback_probe.py
       - name: Restore the pinned native references and build the original JDBC runner
         env:
           IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
@@ -78,7 +48,9 @@ jobs:
           python ci/bootstrap.py dependencies
           sh build.sh
       - name: Run the original eight-client lookup against PostgreSQL and IRDB
-        run: python ci/qualify_receive_cpu_loopback.py "$RUNNER_TEMP/tcp_loopback_probe" "$LOOKUP_ROWS"
+        run: >-
+          python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe
+          --suite size-scaling --profile qualification --size-partition "$LOOKUP_ROWS" --lookup-clients 8
       - name: Score the unchanged per-case thresholds
         if: always()
         run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8

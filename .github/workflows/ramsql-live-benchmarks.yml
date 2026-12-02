@@ -5,7 +5,6 @@ on:
     branches: [ci/published-wide-full-suite-20261124]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ['.github/workflows/ramsql-live-benchmarks.yml', 'ci/**', '!ci/README.md']
   workflow_dispatch:
     inputs:
       qualification:
@@ -25,8 +24,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  harness:
+    name: Verify the benchmark harness and frozen inputs
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s ci -p 'test_*.py'
+      - name: Verify unmodified reviewer inputs
+        env:
+          PYTHONPATH: ci
+        run: python -c 'from live_benchmark import original_inputs; print(len(original_inputs()), "frozen inputs verified")'
+
   plan:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.label.name == 'full-dbmeter' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -62,6 +79,9 @@ jobs:
         env:
           BUILD_VARIANT: ${{ matrix.variant }}
         run: python ci/bootstrap.py "$BUILD_VARIANT"
+      - name: Build the pinned ZPM loopback helper
+        if: matrix.variant == 'ramsql'
+        run: python ci/build_loopback_probe.py
       - uses: actions/setup-java@v4
         if: matrix.variant == 'ramsql'
         with:
@@ -84,6 +104,14 @@ jobs:
             .ci-runtime/${{ matrix.variant == 'ramsql-baseline' && 'baseline-build/' || '' }}ramsql/bin/ramsql
             .ci-runtime/${{ matrix.variant == 'ramsql-baseline' && 'baseline-build/' || '' }}ramsql-provenance.json
           include-hidden-files: true
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: matrix.variant == 'ramsql'
+        with:
+          name: ramsql-loopback-probe
+          path: .ci-runtime/loopback/
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 14
 
   benchmark:
@@ -117,6 +145,11 @@ jobs:
           name: ramsql-benchmark-binary
           path: .ci-runtime/downloaded-ramsql
       - uses: actions/download-artifact@v4
+        if: matrix.kind == 'live'
+        with:
+          name: ramsql-loopback-probe
+          path: .ci-runtime/loopback
+      - uses: actions/download-artifact@v4
         if: matrix.kind == 'paired'
         with:
           name: ramsql-baseline-benchmark-binary
@@ -138,7 +171,8 @@ jobs:
         run: |
           partition=()
           if [[ -n "$BENCHMARK_SIZE_PARTITION" ]]; then partition=(--size-partition "$BENCHMARK_SIZE_PARTITION"); fi
-          python ci/live_benchmark.py --suite "$BENCHMARK_SUITE" --profile "$BENCHMARK_PROFILE" "${partition[@]}"
+          python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe \
+            --suite "$BENCHMARK_SUITE" --profile "$BENCHMARK_PROFILE" "${partition[@]}"
       - name: Selected original reads for optimization diagnostics, never merge qualification
         if: matrix.kind == 'diagnostic'
         env:
@@ -187,6 +221,10 @@ jobs:
         with:
           name: ramsql-benchmark-binary
           path: .ci-runtime/downloaded-ramsql
+      - uses: actions/download-artifact@v4
+        with:
+          name: ramsql-loopback-probe
+          path: .ci-runtime/loopback
       - name: Restore pinned real vendor clients
         env:
           IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
@@ -198,7 +236,7 @@ jobs:
       - name: Build the unchanged reviewer and adapter
         run: sh build.sh
       - name: Require complete results from all six original fetch-all SQL scenarios
-        run: python ci/fetch_all_correctness.py
+        run: python ci/fetch_all_correctness.py --socket-probe .ci-runtime/loopback/tcp-loopback-probe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -208,9 +246,11 @@ jobs:
           retention-days: 30
 
   advantage:
-    name: Significant advantage required before merge
-    if: always() && !(github.event_name == 'workflow_dispatch' && inputs.paired_only)
-    needs: [build, benchmark, fetch-all]
+    name: Require complete significant-advantage evidence
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' &&
+      !(github.event_name == 'workflow_dispatch' && inputs.paired_only)
+    needs: [plan, build, benchmark, fetch-all]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

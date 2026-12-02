@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import statistics
 import subprocess
 import xml.etree.ElementTree as ET
@@ -101,6 +102,28 @@ def read_run(folder, campaign, run):
                            for name, value in raw['scenarios'].items()})
 
 
+def verify_socket_redirection(campaign):
+    pin = VERSIONS.get('socket_redirection')
+    if pin is None:
+        return None
+    proof = campaign['socket_redirection']
+    digest = proof['probe_sha256']
+    if proof['source'] != pin or proof['mode'] != pin['mode'] or not re.fullmatch(r'[0-9a-f]{64}', digest):
+        raise ValueError('Socket probe provenance differs from the configured transport')
+    for family in ('AF_INET', 'AF_INET6'):
+        control = proof['wire'][f'control/{family}']
+        if (len(control) != 2 or not all(count > 0 for count in control)
+                or proof['wire'][f'duplex/{family}'] != [0, 0]):
+            raise ValueError('In-scope socket redirection evidence is incomplete')
+    sessions = proof['sessions']
+    groups = {session['cgroup'] for session in sessions}
+    ports = {session['port'] for session in sessions}
+    if (len(sessions) != 1 + campaign['policy']['trials'] or len(groups) != len(sessions) or
+            len(ports) != 1 or not all(group.startswith('/dbmeter-loopback-') for group in groups)):
+        raise ValueError('Socket redirection is unverified for a benchmark session')
+    return digest
+
+
 def summarize(folder, lookup_clients=None):
     campaign = json.loads((folder / 'campaign.json').read_text())
     suite = campaign['suite']
@@ -182,6 +205,11 @@ def summarize(folder, lookup_clients=None):
     release = source.get('release')
     if release and campaign['ramsql']['binary_sha256'] != release['image_sha256']:
         issues.append('RAMSQL binary differs from pinned published release')
+    socket_probe_sha256 = None
+    try:
+        socket_probe_sha256 = verify_socket_redirection(campaign)
+    except (ValueError, KeyError, TypeError) as error:
+        issues.append('Socket redirection evidence: ' + str(error))
     correctness_issues = sorted(set(issues))
     grouped = defaultdict(list)
     seen = set()
@@ -230,6 +258,7 @@ def summarize(folder, lookup_clients=None):
     return dict(schema=1, suite=suite, profile=campaign['profile'], qualified=qualifies, size_partition=size_partition,
                 source_revision=campaign['ramsql']['source']['revision'], binary_sha256=campaign['ramsql']['binary_sha256'],
                 input_revision=campaign['input_revision'], ci=campaign.get('ci', {}), read_cache_bytes_requested=cache_request,
+                socket_probe_sha256=socket_probe_sha256,
                 correctness_evidence_passed=not correctness_issues, correctness_issues=correctness_issues,
                 issues=sorted(set(issues)), rows=rows,
                 **({'lookup_threshold_met': thresholds_met} if lookup_clients is not None else {}))
@@ -351,7 +380,7 @@ def main():
             if not complete_partitions(name, [entry['size_partition'] for entry in entries]):
                 errors.append(name + ': one full artifact or the complete disjoint size partitions are required')
             summaries.extend(entries)
-        for key in ('source_revision', 'binary_sha256', 'input_revision'):
+        for key in ('source_revision', 'binary_sha256', 'input_revision', 'socket_probe_sha256'):
             if len({s[key] for s in summaries}) != 1:
                 errors.append('Inconsistent candidate/input provenance: ' + key)
         for summary in summaries:

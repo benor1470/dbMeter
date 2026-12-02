@@ -27,7 +27,7 @@ class GateContracts(unittest.TestCase):
         def qualified(folder):
             return dict(suite=folder.name, profile='qualification', qualified=True,
                         size_partition=None, source_revision=VERSIONS['ramsql']['revision'],
-                        input_revision='b' * 40, binary_sha256='c' * 64,
+                        input_revision='b' * 40, binary_sha256='c' * 64, socket_probe_sha256='6' * 64,
                         ci=self.campaign['ci'], rows=[], issues=[])
 
         with patch.object(evidence, 'ROOT', self.folder), \
@@ -93,6 +93,13 @@ class GateContracts(unittest.TestCase):
                              ci=dict(provider='github-actions', repository='benor1470/dbMeter', run_id='123',
                                      run_attempt='1', runner_name='synthetic-unit-fixture', runner_os='Linux', checkout_revision='b' * 40),
                              ramsql=dict(source=copy.deepcopy(source), binary_sha256=image_sha))
+        if 'socket_redirection' in VERSIONS:
+            self.campaign['socket_redirection'] = dict(
+                source=copy.deepcopy(VERSIONS['socket_redirection']), mode='duplex', probe_sha256='6' * 64,
+                wire={'control/AF_INET': [64, 64], 'control/AF_INET6': [64, 64],
+                      'duplex/AF_INET': [0, 0], 'duplex/AF_INET6': [0, 0]},
+                sessions=[dict(port=5432, cgroup=f'/dbmeter-loopback-fixture-{i}') for i in range(4)],
+            )
         if 'dependency_manifest_sha256' in source:
             self.campaign['ramsql']['dependency_manifest_sha256'] = source['dependency_manifest_sha256']
         self.campaign['irdb_reference'] = dict(pin=copy.deepcopy(VERSIONS['irdb']),
@@ -164,6 +171,15 @@ class GateContracts(unittest.TestCase):
         scenario = result['rows'][0]['scenarios']['s1_region']
         self.assertEqual(scenario['ramsql']['median_qps'], 1000 / 60)
         self.assertEqual(scenario['irdb']['median_p99_us'], 24)
+
+    def test_socket_proof_is_required_for_every_session(self):
+        proof = self.campaign.pop('socket_redirection', None)
+        if proof is None:
+            self.skipTest('No socket-redirection candidate is configured')
+        self.assertFalse(self.result()['qualified'])
+        self.campaign['socket_redirection'] = proof
+        proof['sessions'].pop()
+        self.assertFalse(self.result()['qualified'])
 
     def test_cache_qualification_requires_pinned_request_manifest_and_admission(self):
         source = dict(VERSIONS['ramsql'], read_cache_bytes=268435456, dependency_manifest_sha256='d' * 64)

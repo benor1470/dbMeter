@@ -4,6 +4,12 @@ The original reviewer sources remain at `630fbb13be21bd4bbdf7afe4b438ce771a8b3fc
 Every campaign verifies the frozen normalized Java, adapter, SQL, properties,
 data and expected-CSV manifest. Changes in `ci/` do not redefine those inputs.
 
+The published beta.3 image with the read cache off and scoped Linux duplex
+redirection met the original eight-client key lookup thresholds at both row
+counts. The margins were 2.64× at 100K and 2.93× at 1M. The complete suite
+scores all 16 cases and requires the same exact deployment proof across shards.
+[Focused gate evidence](https://github.com/benor1470/dbMeter/actions/runs/46919210144).
+
 | Requirement | Mandatory evidence |
 | --- | --- |
 | Original 500-row JDBC example | Six named checks on RAMSQL and native PostgreSQL: full row count, parameterized PK, ordered filtered CSV, INSERT update count, rollback visibility and aggregate count |
