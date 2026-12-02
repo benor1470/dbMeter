@@ -78,7 +78,7 @@ jobs:
           python ci/bootstrap.py dependencies
           sh build.sh
       - name: Run the original eight-client lookup against PostgreSQL and IRDB
-        run: python ci/qualify_loopback_lookup.py "$RUNNER_TEMP/tcp_loopback_probe" "$LOOKUP_ROWS"
+        run: python ci/qualify_receive_cpu_loopback.py "$RUNNER_TEMP/tcp_loopback_probe" "$LOOKUP_ROWS"
       - name: Score the unchanged per-case thresholds
         if: always()
         run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
