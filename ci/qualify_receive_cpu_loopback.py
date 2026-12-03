@@ -38,8 +38,8 @@ class LoopbackCampaign(Campaign):
         self.report['socket_redirection'] = self.transport
         self.compare_dispatch = source.get('compare_published_dispatch') is True
         if self.compare_dispatch:
-            if (suite, profile, size_partition, lookup_clients) != ('size-scaling', 'qualification', 100000, 8):
-                raise ValueError('Dispatch qualification covers the original 100K lookup with eight clients')
+            if (suite, profile, lookup_clients) != ('size-scaling', 'qualification', 8) or size_partition not in SIZE_PARTITIONS:
+                raise ValueError('Dispatch qualification requires an original eight-client lookup')
             baseline = RUNTIME / 'baseline-build'
             self.control_binary = (baseline / 'ramsql/bin/ramsql').resolve(strict=True)
             self.control_provenance = json.loads((baseline / 'ramsql-provenance.json').read_text())
@@ -78,7 +78,18 @@ class LoopbackCampaign(Campaign):
         runs = [r for r in self.report['runs'] if r['engine'] == 'ramsql']
         if len(runs) != self.policy['trials'] or len(runs) != len(self.control['runs']):
             raise ValueError('Missing paired original-duration RAMSQL windows')
-        if self.report['ramsql_server_arguments'] != self.control['ramsql_server_arguments']:
+        candidate_args = list(self.report['ramsql_server_arguments'])
+        slice_us = self.ramsql_source.get('reactor_slice_us')
+        if slice_us is not None:
+            option = candidate_args.index('--reactor-slice-us')
+            if candidate_args[option + 1] != str(slice_us):
+                raise ValueError('The candidate did not receive the pinned fair-slice option')
+            del candidate_args[option:option + 2]
+            proof = (self.out / 'ramsql-server.log').read_text()
+            if any(f'reactor {worker} fair scheduling slice {slice_us * 1000} ns' not in proof
+                   for worker in range(4)):
+                raise ValueError('Missing kernel confirmation for all four reactor slices')
+        if candidate_args != self.control['ramsql_server_arguments']:
             raise ValueError('The candidate and release control ran with different server arguments')
         pairs = []
         for candidate, control in zip(runs, self.control['runs'], strict=True):
@@ -91,7 +102,7 @@ class LoopbackCampaign(Campaign):
         comparison = dict(pairs=pairs, paired_ratios=ratios, median_paired_ratio=median,
                           binary_sha256=self.ram_provenance['binary_sha256'],
                           control_sha256=self.control_provenance['binary_sha256'],
-                          significant=median >= 1.05 and min(ratios) > 1)
+                          significant=median >= 1.15 and min(ratios) > 1)
         (self.out / 'delivery-comparison.json').write_text(json.dumps(comparison, indent=2) + '\n')
         print(json.dumps(comparison, indent=2), flush=True)
 
