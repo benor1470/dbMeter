@@ -46,7 +46,8 @@ def download(spec, target):
 def workflow_matrices(versions, paired_only=False):
     candidate = versions['ramsql']
     baseline = versions.get('ramsql_baseline')
-    paired = 'release' not in candidate and baseline is not None and baseline != candidate
+    image_qualified = 'release' in candidate or 'expected_image_sha256' in candidate
+    paired = not image_qualified and baseline is not None and baseline != candidate
     builds = {'variant': ['ramsql', 'ramsql-baseline'] if paired else ['ramsql']}
     if paired_only and not paired:
         raise ValueError('Paired-only dispatch requires distinct pinned source builds')
