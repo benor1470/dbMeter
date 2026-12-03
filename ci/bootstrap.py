@@ -181,7 +181,7 @@ def main():
                         '--installed-lib', str(library), '--output', str(prepared)], cwd=checkout, check=True)
         library = prepared / 'lib'
         env = dict(os.environ, SIG_LIB_DIR=str(library))
-        build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-musl', '-Dlink-libc=false'] + source_capacity_flags(spec)
+        build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-gnu', '-Dlink-libc=false', '-Dstrip=true'] + source_capacity_flags(spec)
         subprocess.run([str(compiler), *build_arguments, '--prefix', str(runtime / 'ramsql')], cwd=checkout, env=env, check=True)
         binary = runtime / 'ramsql/bin/ramsql'
         capabilities = json.loads(subprocess.check_output([str(binary), '--capabilities']))

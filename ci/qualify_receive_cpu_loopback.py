@@ -5,17 +5,19 @@ from contextlib import contextmanager
 import json
 from pathlib import Path
 import statistics
+import sys
 
 from bootstrap import RUNTIME, VERSIONS, digest, source_read_cache_bytes
 from evidence import read_run
-from live_benchmark import Campaign, PROFILES, SIZE_PARTITIONS, focused_lookup_case
+from live_benchmark import ROOT, Campaign, PROFILES, SIZES, SIZE_PARTITIONS, focused_lookup_case, original_inputs
 from loopback_transport import attachment, isolated_cgroup, membership, verify
 
 
 class LoopbackCampaign(Campaign):
     def __init__(self, probe, suite, profile, size_partition=None, lookup_clients=None):
         source = VERSIONS['ramsql']
-        if source_read_cache_bytes(source) != 0 or source.get('reactor_cpu_locality') is not True:
+        self.single_worker = source.get('single_worker_diagnostic') is True
+        if source_read_cache_bytes(source) != 0 or (not self.single_worker and source.get('reactor_cpu_locality') is not True):
             raise ValueError('This campaign requires CPU locality with the read cache off')
         self.probe = probe.resolve(strict=True)
         self.probe.chmod(0o755)
@@ -55,6 +57,22 @@ class LoopbackCampaign(Campaign):
                                 ci=self.report['ci'], ramsql=self.control_provenance)
             self.control_transport = dict(self.transport, sessions=[])
             self.control['socket_redirection'] = self.control_transport
+        self.save()
+
+    def run(self):
+        if not self.single_worker:
+            return super().run()
+        if self.command('original-generator', [sys.executable, '-I', str(self.folder / 'gen.py')]):
+            raise RuntimeError('Original generator failed')
+        self.prepare_configs()
+        self.data_files = [ROOT / f'build/size-scaling/ramsql_load_t_{size}.sql' for size in SIZES]
+        self.check_engine('ramsql')
+        if not self.report['checks']['ramsql'] or not self.report['ramsql_capability_probes_passed']:
+            raise RuntimeError('Original RAMSQL correctness failed')
+        self.report['original_input_sha256'] = original_inputs()
+        for trial in range(self.policy['trials']):
+            self.run_engine_trial('ramsql', trial)
+        self.report['completed'] = True
         self.save()
 
     def run_engine_trial(self, engine, trial):

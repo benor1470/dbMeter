@@ -278,7 +278,7 @@ class Campaign:
                     [str(self.binary), '--capabilities'], text=True, timeout=30))
                 banks, versions = ramsql_banks(self.suite, capabilities['tables'])
                 available_cpus = len(os.sched_getaffinity(0))
-                workers = min(8, available_cpus)
+                workers = 1 if self.ramsql_source.get('single_worker_diagnostic') is True else min(8, available_cpus)
                 argv = [str(self.binary), '--serve', '--memory', '--insecure-local', '--port', str(self.port[engine]),
                         '--workers', str(workers), '--max-clients', '12', '--idle-ms', '300000',
                         '--table-rows', ','.join(map(str, banks)), '--table-versions', ','.join(map(str, versions)),

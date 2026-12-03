@@ -1,8 +1,8 @@
-name: Specialized readiness on the original 100K lookup
+name: Fused single-reactor PostgreSQL on the original 100K lookup
 
 on:
   push:
-    branches: [ci/specialized-key-100k]
+    branches: [ci/fused-single-042]
 
 permissions:
   contents: read
@@ -26,9 +26,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
       - name: Verify the harness and prepare both pinned executables
         run: |
           python -m unittest discover -s ci -p 'test_*.py'
@@ -38,23 +35,27 @@ jobs:
           cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
       - name: Build the scoped native socket probe
         run: python ci/build_loopback_probe.py
-      - name: Restore the pinned native references and build the original JDBC runner
-        env:
-          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
-          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
-          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
-          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
-          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+      - name: Prepare the original PostgreSQL JDBC driver and SQL loader
         run: |
-          python ci/bootstrap.py dependencies
+          python - <<'PYTHON'
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'ci')
+          from bootstrap import RUNTIME, VERSIONS, download
+          download(VERSIONS['postgres_jdbc'], Path('drivers/postgresql-42.7.4.jar'))
+          subprocess.run(['docker', 'pull', VERSIONS['postgres_image']], check=True)
+          (RUNTIME / 'dependencies.json').write_text(json.dumps({
+              'postgres_jdbc': VERSIONS['postgres_jdbc'],
+              'sql_loader_image': VERSIONS['postgres_image'],
+          }))
+          PYTHON
           sh build.sh
-      - name: Run the original eight-client lookup against PostgreSQL and IRDB
+      - name: Compare 0.4.2 and published 0.4.1 with one RamSQL worker
         run: >-
           python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe
           --suite size-scaling --profile qualification --size-partition "$LOOKUP_ROWS" --lookup-clients 8
-      - name: Score the unchanged per-case thresholds
-        if: always()
-        run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
       - name: Check the paired request-delivery improvement
         if: always()
         run: |
@@ -64,13 +65,13 @@ jobs:
           from pathlib import Path
           result = json.loads(Path("reports/live/size-scaling-100000/delivery-comparison.json").read_text())
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              print("\n### Specialized readiness against published 0.4.1\n", file=summary)
-              print("| Trial | 0.4.1 queries/s | Specialized queries/s | Gain |", file=summary)
+              print("\n### One worker against published 0.4.1\n", file=summary)
+              print("| Trial | 0.4.1 queries/s | 0.4.2 queries/s | Gain |", file=summary)
               print("| ---: | ---: | ---: | ---: |", file=summary)
               for pair, ratio in zip(result["pairs"], result["paired_ratios"], strict=True):
                   print(f"| {pair['trial']} | {pair['control']['qps']:,.0f} | {pair['candidate']['qps']:,.0f} | {ratio - 1:+.1%} |", file=summary)
-          if result["significant"] is not True:
-              raise SystemExit("Specialized readiness did not improve every pair with at least 5% median gain")
+          if result["significant"] is not True or result["median_paired_ratio"] < 1.20:
+              raise SystemExit("The single-worker reactor did not improve every pair with at least 20% median gain")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
