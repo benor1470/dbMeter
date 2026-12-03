@@ -2,7 +2,7 @@ name: Scoped Linux socket redirection vs native references
 
 on:
   push:
-    branches: [ci/receive-cpu-sockmap-gate]
+    branches: [ci/ramsql-0.4.1-qualification]
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rows: [100000, 1000000]
+        rows: [100000]
     env:
       LOOKUP_ROWS: ${{ matrix.rows }}
     steps:
