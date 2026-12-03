@@ -49,14 +49,15 @@ jobs:
           python ci/bootstrap.py dependencies
           sh build.sh
       - name: Run the original eight-client lookup against PostgreSQL and IRDB
+        id: timings
         run: >-
           python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe
           --suite size-scaling --profile qualification --size-partition "$LOOKUP_ROWS" --lookup-clients 8
       - name: Score the unchanged per-case thresholds
-        if: always()
+        if: always() && (steps.timings.outcome == 'success' || steps.timings.outcome == 'failure')
         run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
       - name: Require repeatable improvement against published 0.4.2
-        if: always()
+        if: always() && steps.timings.outcome == 'success'
         run: |
           python - <<'PY'
           import json
