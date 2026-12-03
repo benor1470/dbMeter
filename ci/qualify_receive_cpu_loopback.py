@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import statistics
 
-from bootstrap import VERSIONS, digest, source_read_cache_bytes
+from bootstrap import RUNTIME, VERSIONS, digest, source_read_cache_bytes
 from evidence import read_run
 from live_benchmark import Campaign, PROFILES, SIZE_PARTITIONS, focused_lookup_case
 from loopback_transport import attachment, isolated_cgroup, membership, verify
@@ -36,14 +36,23 @@ class LoopbackCampaign(Campaign):
                 raise ValueError('Socket probe differs from the pinned build artifact')
         self.transport = dict(mode='duplex', source=pin, probe_sha256=probe_sha256, sessions=[])
         self.report['socket_redirection'] = self.transport
-        self.compare_dispatch = source.get('direct_key_delivery') is True
+        self.compare_dispatch = source.get('compare_published_dispatch') is True
         if self.compare_dispatch:
             if (suite, profile, size_partition, lookup_clients) != ('size-scaling', 'qualification', 100000, 8):
-                raise ValueError('Direct delivery qualification covers the original 100K lookup with eight clients')
+                raise ValueError('Dispatch qualification covers the original 100K lookup with eight clients')
+            baseline = RUNTIME / 'baseline-build'
+            self.control_binary = (baseline / 'ramsql/bin/ramsql').resolve(strict=True)
+            self.control_provenance = json.loads((baseline / 'ramsql-provenance.json').read_text())
+            self.control_source = VERSIONS['ramsql_baseline']
+            control_hash = digest(self.control_binary)
+            if (self.control_provenance['source'] != self.control_source or
+                    self.control_provenance['binary_sha256'] != control_hash or
+                    self.control_source['release']['image_sha256'] != control_hash):
+                raise ValueError('Readiness control differs from the published release')
             self.control_out = self.out / 'default-dispatch-control'
             self.control_out.mkdir()
             self.control = dict(suite=suite, profile=profile, policy=self.policy, runs=[], commands=[],
-                                ci=self.report['ci'], binary_sha256=self.ram_provenance['binary_sha256'])
+                                ci=self.report['ci'], ramsql=self.control_provenance)
             self.control_transport = dict(self.transport, sessions=[])
             self.control['socket_redirection'] = self.control_transport
         self.save()
@@ -55,13 +64,13 @@ class LoopbackCampaign(Campaign):
             if direct:
                 super().run_engine_trial(engine, trial)
                 continue
-            saved = self.out, self.report, self.transport, self.ramsql_source
+            saved = self.out, self.report, self.transport, self.ramsql_source, self.binary
             self.out, self.report, self.transport = self.control_out, self.control, self.control_transport
-            self.ramsql_source = dict(self.ramsql_source, direct_key_delivery=False)
+            self.ramsql_source, self.binary = self.control_source, self.control_binary
             try:
                 super().run_engine_trial(engine, trial)
             finally:
-                self.out, self.report, self.transport, self.ramsql_source = saved
+                self.out, self.report, self.transport, self.ramsql_source, self.binary = saved
 
     def record_transport_comparison(self):
         if not self.compare_dispatch:
@@ -69,9 +78,8 @@ class LoopbackCampaign(Campaign):
         runs = [r for r in self.report['runs'] if r['engine'] == 'ramsql']
         if len(runs) != self.policy['trials'] or len(runs) != len(self.control['runs']):
             raise ValueError('Missing paired original-duration RAMSQL windows')
-        flag = '--direct-key-delivery'
-        if flag not in self.report['ramsql_server_arguments'] or flag in self.control['ramsql_server_arguments']:
-            raise ValueError('The candidate and control did not run with their expected dispatcher')
+        if self.report['ramsql_server_arguments'] != self.control['ramsql_server_arguments']:
+            raise ValueError('The candidate and release control ran with different server arguments')
         pairs = []
         for candidate, control in zip(runs, self.control['runs'], strict=True):
             if candidate['trial'] != control['trial'] or candidate['case'] != control['case']:
@@ -82,6 +90,7 @@ class LoopbackCampaign(Campaign):
         median = statistics.median(ratios)
         comparison = dict(pairs=pairs, paired_ratios=ratios, median_paired_ratio=median,
                           binary_sha256=self.ram_provenance['binary_sha256'],
+                          control_sha256=self.control_provenance['binary_sha256'],
                           significant=median >= 1.05 and min(ratios) > 1)
         (self.out / 'delivery-comparison.json').write_text(json.dumps(comparison, indent=2) + '\n')
         print(json.dumps(comparison, indent=2), flush=True)

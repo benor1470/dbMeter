@@ -1,8 +1,8 @@
-name: Direct delivery on the original 100K lookup
+name: Specialized readiness on the original 100K lookup
 
 on:
   push:
-    branches: [ci/direct-key-100k]
+    branches: [ci/specialized-key-100k]
 
 permissions:
   contents: read
@@ -29,10 +29,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Verify the harness and build the immutable source
+      - name: Verify the harness and prepare both pinned executables
         run: |
           python -m unittest discover -s ci -p 'test_*.py'
           python ci/bootstrap.py ramsql
+          python ci/bootstrap.py ramsql-baseline
           install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
           cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
       - name: Build the scoped native socket probe
@@ -63,13 +64,13 @@ jobs:
           from pathlib import Path
           result = json.loads(Path("reports/live/size-scaling-100000/delivery-comparison.json").read_text())
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              print("\n### Direct delivery against the same RamSQL binary\n", file=summary)
-              print("| Trial | Default queries/s | Direct queries/s | Gain |", file=summary)
+              print("\n### Specialized readiness against published 0.4.1\n", file=summary)
+              print("| Trial | 0.4.1 queries/s | Specialized queries/s | Gain |", file=summary)
               print("| ---: | ---: | ---: | ---: |", file=summary)
               for pair, ratio in zip(result["pairs"], result["paired_ratios"], strict=True):
                   print(f"| {pair['trial']} | {pair['control']['qps']:,.0f} | {pair['candidate']['qps']:,.0f} | {ratio - 1:+.1%} |", file=summary)
           if result["significant"] is not True:
-              raise SystemExit("Direct delivery did not improve every pair with at least 5% median gain")
+              raise SystemExit("Specialized readiness did not improve every pair with at least 5% median gain")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
