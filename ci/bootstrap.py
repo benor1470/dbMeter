@@ -46,8 +46,8 @@ def download(spec, target):
 def workflow_matrices(versions, paired_only=False):
     candidate = versions['ramsql']
     baseline = versions.get('ramsql_baseline')
-    image_qualified = 'release' in candidate or 'expected_image_sha256' in candidate
-    paired = not image_qualified and baseline is not None and baseline != candidate
+    image_pinned = 'release' in candidate or 'expected_image_sha256' in candidate
+    paired = not image_pinned and baseline is not None and baseline != candidate
     builds = {'variant': ['ramsql', 'ramsql-baseline'] if paired else ['ramsql']}
     if paired_only and not paired:
         raise ValueError('Paired-only dispatch requires distinct pinned source builds')
@@ -182,10 +182,6 @@ def main():
                         '--installed-lib', str(library), '--output', str(prepared)], cwd=checkout, check=True)
         library = prepared / 'lib'
         if 'expected_image_sha256' in spec:
-            prepared = runtime / 'prepared-runtime'
-            subprocess.run([sys.executable, str(checkout / 'tools/prepare_sig_runtime.py'),
-                            '--installed-lib', str(library), '--output', str(prepared)], cwd=checkout, check=True)
-            library = prepared / 'lib'
             build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-gnu', '-Dlink-libc=false', '-Dstrip=true']
         else:
             build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-musl', '-Dlink-libc=false']
