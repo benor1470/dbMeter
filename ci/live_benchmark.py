@@ -287,6 +287,8 @@ class Campaign:
                     if workers < 2 or workers != available_cpus:
                         raise RuntimeError('RAMSQL receive-CPU locality requires one worker per available CPU (2–8 CPUs)')
                     argv.append('--reactor-cpu-locality')
+                if self.ramsql_source.get('tcp_receive_completion') is True:
+                    argv.append('--tcp-receive-completion')
                 capacity_flags = ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows', '--result-rows')
                 probe = [str(self.binary), '--machine-capacity']
                 for flag in capacity_flags:
@@ -512,29 +514,32 @@ class Campaign:
         for trial in range(self.policy['trials']):
             order = ENGINES[trial % 3:] + ENGINES[:trial % 3]
             for engine in order:
-                with self.running(engine):
-                    if engine == 'ramsql':
-                        for source in self.data_files:
-                            self.psql(source)
-                        if self.command(f'ramsql-trial{trial + 1}-checks', self.java('check', engine)):
-                            raise RuntimeError('Fresh RAMSQL data failed correctness')
-                    for scenario, clients in self.cases:
-                        name = f'{engine}-trial{trial + 1}-{scenario}-{clients}'
-                        target = self.out / name
-                        tail = ['--set', f'load.threads={clients}', '--set', 'load.warmup=' + self.policy['warmup'],
-                                '--set', 'load.duration=' + self.policy['duration'], '--set', 'load.rampUp=' + self.policy['ramp'],
-                                '--node', 'local', '--run-id', name, '--out', str(target)]
-                        if scenario != 'mixed':
-                            tail += ['--only', scenario]
-                        before = host_snapshot()
-                        code = self.command(name, self.java('load', engine, tail))
-                        raw = target / 'local.json'
-                        self.report['runs'].append(dict(engine=engine, trial=trial + 1, case=f'{scenario}/{clients}',
-                                                        returncode=code, report=str(raw.relative_to(self.out)) if raw.exists() else None,
-                                                        host_before=before, host_after=host_snapshot()))
-                        self.save()
+                self.run_engine_trial(engine, trial)
         self.report['completed'] = True
         self.save()
+
+    def run_engine_trial(self, engine, trial):
+        with self.running(engine):
+            if engine == 'ramsql':
+                for source in self.data_files:
+                    self.psql(source)
+                if self.command(f'ramsql-trial{trial + 1}-checks', self.java('check', engine)):
+                    raise RuntimeError('Fresh RAMSQL data failed correctness')
+            for scenario, clients in self.cases:
+                name = f'{engine}-trial{trial + 1}-{scenario}-{clients}'
+                target = self.out / name
+                tail = ['--set', f'load.threads={clients}', '--set', 'load.warmup=' + self.policy['warmup'],
+                        '--set', 'load.duration=' + self.policy['duration'], '--set', 'load.rampUp=' + self.policy['ramp'],
+                        '--node', 'local', '--run-id', name, '--out', str(target)]
+                if scenario != 'mixed':
+                    tail += ['--only', scenario]
+                before = host_snapshot()
+                code = self.command(name, self.java('load', engine, tail))
+                raw = target / 'local.json'
+                self.report['runs'].append(dict(engine=engine, trial=trial + 1, case=f'{scenario}/{clients}',
+                                                returncode=code, report=str(raw.relative_to(self.out)) if raw.exists() else None,
+                                                host_before=before, host_after=host_snapshot()))
+                self.save()
 
 
 def main():

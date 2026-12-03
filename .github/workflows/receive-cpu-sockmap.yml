@@ -1,8 +1,8 @@
-name: Scoped Linux socket redirection vs native references
+name: Posted receives on the original 100K lookup
 
 on:
   push:
-    branches: [ci/ramsql-0.4.1-qualification]
+    branches: [ci/posted-read-100k]
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Verify the harness and install the immutable release
+      - name: Verify the harness and build the immutable source
         run: |
           python -m unittest discover -s ci -p 'test_*.py'
           python ci/bootstrap.py ramsql
@@ -54,6 +54,16 @@ jobs:
       - name: Score the unchanged per-case thresholds
         if: always()
         run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
+      - name: Check the paired request-delivery improvement
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("reports/live/size-scaling-100000/delivery-comparison.json").read_text())
+          if result["significant"] is not True:
+              raise SystemExit("Posted delivery did not improve every pair with at least 5% median gain")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
