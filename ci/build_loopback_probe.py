@@ -27,9 +27,15 @@ def main():
     compiler.chmod(0o755)
     library = prefix / 'lib'
     binary = output / 'tcp-loopback-probe'
-    subprocess.run([str(compiler), 'build', 'tcp-loopback-probe', '-Doptimize=ReleaseFast',
-                    '--Sig-lib-dir', str(library), '--prefix', str(output)], cwd=zpm, check=True)
-    (output / 'bin/tcp-loopback-probe').rename(binary)
+    # Benchmark runners can have different CPU models from the build runner.
+    subprocess.run([
+        str(compiler), 'build-exe', '--Sig-lib-dir', str(library),
+        '-target', 'x86_64-linux-musl', '-mcpu=baseline', '-O', 'ReleaseFast',
+        '--dep', 'tcp_loopback',
+        '-Mroot=tools/tcp_loopback_probe.sig',
+        '-Mtcp_loopback=src/platform/tcp_loopback_linux.sig',
+        f'-femit-bin={binary}',
+    ], cwd=zpm, check=True)
     (output / 'transport-provenance.json').write_text(json.dumps(
         dict(source=transport, sha256=digest(binary)), indent=2) + '\n', encoding='utf-8')
 
