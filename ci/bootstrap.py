@@ -180,10 +180,20 @@ def main():
         subprocess.run([sys.executable, str(checkout / 'tools/prepare_sig_runtime.py'),
                         '--installed-lib', str(library), '--output', str(prepared)], cwd=checkout, check=True)
         library = prepared / 'lib'
+        if 'expected_image_sha256' in spec:
+            prepared = runtime / 'prepared-runtime'
+            subprocess.run([sys.executable, str(checkout / 'tools/prepare_sig_runtime.py'),
+                            '--installed-lib', str(library), '--output', str(prepared)], cwd=checkout, check=True)
+            library = prepared / 'lib'
+            build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-gnu', '-Dlink-libc=false', '-Dstrip=true']
+        else:
+            build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-musl', '-Dlink-libc=false']
         env = dict(os.environ, SIG_LIB_DIR=str(library))
-        build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-musl', '-Dlink-libc=false'] + source_capacity_flags(spec)
+        build_arguments += source_capacity_flags(spec)
         subprocess.run([str(compiler), *build_arguments, '--prefix', str(runtime / 'ramsql')], cwd=checkout, env=env, check=True)
         binary = runtime / 'ramsql/bin/ramsql'
+        if 'expected_image_sha256' in spec and digest(binary) != spec['expected_image_sha256']:
+            raise ValueError('RAMSQL image differs from the binary qualified by focused CI')
         capabilities = json.loads(subprocess.check_output([str(binary), '--capabilities']))
         for name, expected in spec.get('capacity_profile', {}).items():
             if capabilities[name.replace('-', '_')] != expected:

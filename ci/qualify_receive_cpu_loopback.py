@@ -18,8 +18,9 @@ class LoopbackCampaign(Campaign):
         self.probe = probe.resolve(strict=True)
         self.probe.chmod(0o755)
         super().__init__(suite, profile, size_partition)
-        if self.ramsql_source != source or digest(self.binary) != source['release']['image_sha256']:
-            raise ValueError('This candidate requires the published RAMSQL executable')
+        image = source.get('release', {}).get('image_sha256') or source.get('expected_image_sha256')
+        if self.ramsql_source != source or not image or digest(self.binary) != image:
+            raise ValueError('This campaign requires the exact published or focused CI executable')
         if lookup_clients is not None:
             name, clients = focused_lookup_case(suite, profile, size_partition, lookup_clients)
             self.cases = [(name, clients)]
@@ -53,6 +54,12 @@ class LoopbackCampaign(Campaign):
                     if scope != f'/{group.name}':
                         raise RuntimeError('The RAMSQL listener escaped the socket-redirection cgroup')
                     yield child
+            slice_us = self.ramsql_source.get('reactor_slice_us')
+            if slice_us is not None:
+                proof = (self.out / 'ramsql-server.log').read_text()
+                if any(f'reactor {worker} fair scheduling slice {slice_us * 1000} ns' not in proof
+                       for worker in range(4)):
+                    raise RuntimeError('The kernel did not confirm the four pinned reactor slices')
             sessions.append(dict(port=port, cgroup=scope, attachment_log=log.name))
             self.save()
 
