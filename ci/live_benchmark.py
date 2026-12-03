@@ -287,8 +287,8 @@ class Campaign:
                     if workers < 2 or workers != available_cpus:
                         raise RuntimeError('RAMSQL receive-CPU locality requires one worker per available CPU (2–8 CPUs)')
                     argv.append('--reactor-cpu-locality')
-                if self.ramsql_source.get('tcp_receive_completion') is True:
-                    argv.append('--tcp-receive-completion')
+                if self.ramsql_source.get('direct_key_delivery') is True:
+                    argv.append('--direct-key-delivery')
                 capacity_flags = ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows', '--result-rows')
                 probe = [str(self.binary), '--machine-capacity']
                 for flag in capacity_flags:
