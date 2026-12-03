@@ -57,7 +57,6 @@ jobs:
           python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe
           --suite size-scaling --profile qualification --size-partition "$LOOKUP_ROWS" --lookup-clients 8
       - name: Check the paired request-delivery improvement
-        if: always()
         run: |
           python - <<'PY'
           import json
