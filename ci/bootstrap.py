@@ -129,12 +129,24 @@ def install_release(spec, runtime):
     archive = download(dict(url=base + filename, sha256=release['archive_sha256']), manifest_path.parent / filename)
     if archive.stat().st_size != archives[0]['bytes']:
         raise ValueError('Published RAMSQL archive size differs from its manifest')
+    launcher = None
     with tarfile.open(archive, mode='r:gz') as contents:
-        members = [member for member in contents.getmembers() if member.name == f'{prefix}/ramsql']
-        if len(members) != 1 or not members[0].isreg():
-            raise ValueError('Published RAMSQL archive must have one regular binary')
-        with contents.extractfile(members[0]) as stream:
-            image = stream.read()
+        def executable(name, *, require_mode=False):
+            members = [member for member in contents.getmembers() if member.name == f'{prefix}/{name}']
+            if (len(members) != 1 or not members[0].isreg() or
+                    (require_mode and not members[0].mode & 0o111)):
+                raise ValueError(f'Published RAMSQL archive must have one regular {name}')
+            with contents.extractfile(members[0]) as stream:
+                return stream.read()
+
+        image = executable('ramsql')
+        if spec.get('canonical_lookup') is True:
+            launcher = executable('pg-local-launcher', require_mode=True)
+            launcher_sha256 = hashlib.sha256(launcher).hexdigest()
+            expected = dict(file='pg-local-launcher', sha256=launcher_sha256)
+            if (not launcher.startswith(b'\x7fELF') or launcher_sha256 != release['launcher_sha256'] or
+                    record['provenance'].get('local_launcher') != expected):
+                raise ValueError('Canonical launcher differs from the release manifest and pin')
     image_sha256 = hashlib.sha256(image).hexdigest()
     if not image.startswith(b'\x7fELF') or image_sha256 != proof['image_sha256']:
         raise ValueError('Published RAMSQL binary differs from the tested image')
@@ -142,6 +154,10 @@ def install_release(spec, runtime):
     binary.parent.mkdir(parents=True, exist_ok=True)
     binary.write_bytes(image)
     binary.chmod(0o755)
+    if launcher is not None:
+        path = binary.with_name('pg-local-launcher')
+        path.write_bytes(launcher)
+        path.chmod(0o755)
     provenance = dict(source=spec, binary_sha256=image_sha256, published_runtime=proof,
                       toolchain=record['provenance']['toolchain'], capabilities=record['provenance']['capabilities'])
     (runtime / 'ramsql-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n', encoding='utf8')
@@ -152,6 +168,7 @@ def main():
         build, benchmark = workflow_matrices(VERSIONS, paired_only=os.environ.get('PAIRED_ONLY') == 'true')
         print('build=' + json.dumps(build, separators=(',', ':')))
         print('benchmark=' + json.dumps(benchmark, separators=(',', ':')))
+        print('canonical=' + json.dumps(VERSIONS['ramsql'].get('canonical_lookup') is True))
         return
     RUNTIME.mkdir(exist_ok=True)
     if sys.argv[1] in ('ramsql', 'ramsql-baseline'):

@@ -92,6 +92,32 @@ class ReleaseInputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'differs from the tested image'):
             install_release(self.spec, self.runtime)
 
+    def test_requires_the_published_canonical_launcher(self):
+        launcher = b'\x7fELF synthetic launcher fixture'
+        launcher_sha = hashlib.sha256(launcher).hexdigest()
+        self.spec['canonical_lookup'] = True
+        self.spec['release']['launcher_sha256'] = launcher_sha
+        target = self.manifest['targets'][0]
+        target['provenance']['local_launcher'] = dict(file='pg-local-launcher', sha256=launcher_sha)
+        with self.assertRaisesRegex(ValueError, 'regular pg-local-launcher'):
+            install_release(self.spec, self.runtime)
+        with tarfile.open(self.archive, 'w:gz') as archive:
+            for name, data in (('ramsql', self.image), ('pg-local-launcher', launcher)):
+                entry = tarfile.TarInfo(f'{self.archive.name.removesuffix(".tar.gz")}/{name}')
+                entry.mode = 0o755
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+        archive_sha = digest(self.archive)
+        self.spec['release']['archive_sha256'] = archive_sha
+        target['hosted_runtime_evidence']['archive_sha256'] = archive_sha
+        target['artifacts'][0].update(sha256=archive_sha, bytes=self.archive.stat().st_size)
+        self.write_manifest()
+        install_release(self.spec, self.runtime)
+        self.assertEqual((self.runtime / 'ramsql/bin/pg-local-launcher').read_bytes(), launcher)
+        self.spec['release']['launcher_sha256'] = 'b' * 64
+        with self.assertRaisesRegex(ValueError, 'differs from the release manifest'):
+            install_release(self.spec, self.runtime)
+
 
 class MatrixAndBankTests(unittest.TestCase):
     def test_release_mode_keeps_every_reference_engine_campaign(self):
