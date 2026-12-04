@@ -1,5 +1,6 @@
 """Isolated Linux socket-map diagnostics. No database or JDBC modifications."""
-from contextlib import contextmanager, nullcontext
+from array import array
+from contextlib import ExitStack, contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -39,14 +40,37 @@ def isolated_cgroup():
 
 
 @contextmanager
-def attachment(probe, cgroup, port, direction, log_file):
-    with open(log_file, 'wb') as log:
-        with subprocess.Popen(['sudo', '-n', str(probe), str(cgroup), str(port), direction],
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log) as process:
+def attachment(probe, cgroup, port, direction, log_file, peer_cpus=False):
+    with ExitStack() as resources:
+        log = resources.enter_context(open(log_file, 'wb'))
+        command = ['sudo', '-n', str(probe), str(cgroup), str(port), direction]
+        output = subprocess.PIPE
+        if peer_cpus:
+            receiver, writer = socket.socketpair()
+            resources.enter_context(receiver)
+            resources.enter_context(writer)
+            output = writer
+            command.append('--peer-cpus')
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=log) as process:
+            descriptor = None
             try:
-                if not select.select([process.stdout], [], [], 15)[0] or process.stdout.readline() != b'ready\n':
+                if peer_cpus:
+                    writer.close()
+                    receiver.settimeout(15)
+                    width = array('i').itemsize
+                    data, controls, flags, _ = receiver.recvmsg(32, socket.CMSG_SPACE(width), socket.MSG_CMSG_CLOEXEC)
+                    descriptors = []
+                    for level, kind, contents in controls:
+                        if (level, kind) == (socket.SOL_SOCKET, socket.SCM_RIGHTS):
+                            descriptors.extend(array('i', contents[:len(contents) // width * width]))
+                    for fd in descriptors:
+                        resources.callback(os.close, fd)
+                    if data != b'ready\n' or flags & socket.MSG_CTRUNC or len(descriptors) != 1:
+                        raise RuntimeError(f'Linux socket map did not provide its CPU map. See {log_file}')
+                    descriptor = descriptors[0]
+                elif not select.select([process.stdout], [], [], 15)[0] or process.stdout.readline() != b'ready\n':
                     raise RuntimeError(f'Linux socket map did not attach. See {log_file}')
-                yield
+                yield descriptor
             finally:
                 process.stdin.close()
                 try:

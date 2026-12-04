@@ -79,12 +79,12 @@ class LoopbackCampaign(Campaign):
         if len(runs) != self.policy['trials'] or len(runs) != len(self.control['runs']):
             raise ValueError('Missing paired original-duration RAMSQL windows')
         candidate_args = list(self.report['ramsql_server_arguments'])
-        if self.ramsql_source.get('reactor_paced_wait') is True:
-            candidate_args.remove('--reactor-paced-wait')
-            proof = (self.out / 'ramsql-server.log').read_text()
-            if any(f'reactor {worker} adaptive receive pacing enabled' not in proof
-                   for worker in range(4)):
-                raise ValueError('Missing receive pacing confirmation for all four reactors')
+        if self.ramsql_source.get('reactor_reply_delegation') is True:
+            index = candidate_args.index('--reactor-peer-cpu-fd')
+            del candidate_args[index:index + 2]
+            candidate_args.remove('--reactor-reply-delegation')
+            if 'completed a delegated reply' not in (self.out / 'ramsql-server.log').read_text():
+                raise ValueError('Missing delegated reply confirmation')
         if candidate_args != self.control['ramsql_server_arguments']:
             raise ValueError('The candidate and release control ran with different server arguments')
         pairs = []
@@ -115,12 +115,17 @@ class LoopbackCampaign(Campaign):
                 self.transport['wire'] = verify(self.probe, group, port, ('duplex',), self.out)
                 self.save()
             log = self.out / f'socket-redirection-{len(sessions) + 1}.log'
-            with attachment(self.probe, group, port, 'duplex', log):
-                with super().running(engine) as child:
-                    scope = membership(child.pid)
-                    if scope != f'/{group.name}':
-                        raise RuntimeError('The RAMSQL listener escaped the socket-redirection cgroup')
-                    yield child
+            delegate = self.ramsql_source.get('reactor_reply_delegation') is True
+            with attachment(self.probe, group, port, 'duplex', log, peer_cpus=delegate) as descriptor:
+                self.peer_cpu_descriptor = descriptor
+                try:
+                    with super().running(engine) as child:
+                        scope = membership(child.pid)
+                        if scope != f'/{group.name}':
+                            raise RuntimeError('The RAMSQL listener escaped the socket-redirection cgroup')
+                        yield child
+                finally:
+                    self.peer_cpu_descriptor = None
             sessions.append(dict(port=port, cgroup=scope, attachment_log=log.name))
             self.save()
 

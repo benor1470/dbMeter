@@ -273,6 +273,7 @@ class Campaign:
                     subprocess.run(['docker', 'logs', self.container], stdout=log, stderr=subprocess.STDOUT, check=True)
                 subprocess.run(['docker', 'stop', '-t', '30', self.container], check=True, stdout=subprocess.DEVNULL)
         else:
+            pass_fds = ()
             if engine == 'ramsql':
                 capabilities = json.loads(subprocess.check_output(
                     [str(self.binary), '--capabilities'], text=True, timeout=30))
@@ -287,10 +288,12 @@ class Campaign:
                     if workers < 2 or workers != available_cpus:
                         raise RuntimeError('RAMSQL receive-CPU locality requires one worker per available CPU (2–8 CPUs)')
                     argv.append('--reactor-cpu-locality')
-                if self.ramsql_source.get('reactor_paced_wait') is True:
-                    if workers != 4:
-                        raise RuntimeError('The receive pacing comparison requires four reactors')
-                    argv.append('--reactor-paced-wait')
+                if self.ramsql_source.get('reactor_reply_delegation') is True:
+                    descriptor = getattr(self, 'peer_cpu_descriptor', None)
+                    if workers != 4 or descriptor is None:
+                        raise RuntimeError('Reply delegation requires four reactors and a scoped CPU map')
+                    argv += ['--reactor-peer-cpu-fd', str(descriptor), '--reactor-reply-delegation']
+                    pass_fds = (descriptor,)
                 capacity_flags = ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows', '--result-rows')
                 probe = [str(self.binary), '--machine-capacity']
                 for flag in capacity_flags:
@@ -330,7 +333,7 @@ class Campaign:
                 (self.work / 'irdb-logs').mkdir(exist_ok=True)
                 argv = ['dotnet', str(server), str(ini)]
             log = (self.out / (engine + '-server.log')).open('ab')
-            child = subprocess.Popen(argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+            child = subprocess.Popen(argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, pass_fds=pass_fds)
             try:
                 wait_port(self.port[engine], child)
                 yield child
