@@ -1,0 +1,53 @@
+name: Profile the original 100K lookup
+
+on:
+  push:
+    branches: [ci/profile-100k-hosted]
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare the published RAMSQL image and scoped transport
+        run: |
+          python -m unittest discover -s ci -p 'test_*.py'
+          python ci/bootstrap.py ramsql
+          install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
+          cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
+          python ci/build_loopback_probe.py
+      - name: Prepare the original JDBC workloads and references
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: |
+          python ci/bootstrap.py dependencies
+          sh build.sh
+      - name: Profile the published image and PostgreSQL
+        run: python ci/profile_hosted_lookup.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-100k-hosted-process-profile
+          path: |
+            reports/live/size-scaling-100000/**
+            !reports/live/size-scaling-100000/*-perf.data
+          if-no-files-found: warn
+          retention-days: 30
