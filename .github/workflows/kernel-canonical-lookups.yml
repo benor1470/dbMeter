@@ -17,10 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify the harness and build the pinned executable
-        run: |
-          python -m unittest discover -s ci -p 'test_*.py'
-          python ci/bootstrap.py ramsql
+      - name: Verify the original benchmark harness
+        run: python -m unittest discover -s ci -p 'test_*.py'
       - name: Build the pure Sig canonical socket launcher
         run: |
           if ! command -v llvm-mc-18 || ! command -v llvm-objcopy-18; then
@@ -28,6 +26,10 @@ jobs:
             sudo apt-get install -y llvm-18
           fi
           python ci/canonical_lookup.py build
+      - name: Verify the BPF programs on the hosted kernel before timing
+        run: python ci/canonical_lookup.py verify
+      - name: Build the pinned RamSQL executable
+        run: python ci/bootstrap.py ramsql
       - uses: actions/upload-artifact@v4
         with:
           name: ramsql-benchmark-binary

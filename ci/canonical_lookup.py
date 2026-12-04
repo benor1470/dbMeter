@@ -25,11 +25,12 @@ def build():
     with tarfile.open(download(pin, RUNTIME / 'canonical-zpm.tar.gz')) as archive:
         archive.extractall(directory, filter='data')
     zpm = directory / ('zpm-' + pin['revision'])
-    compiler, = (RUNTIME / 'sdk').rglob('bin/sig')
-    prepared = RUNTIME / 'prepared-runtime/lib'
+    sdk = RUNTIME / 'canonical-sdk'
+    with tarfile.open(download(VERSIONS['sig'], RUNTIME / 'sig.tar.xz')) as archive:
+        archive.extractall(sdk, filter='data')
+    compiler, = sdk.rglob('bin/sig')
     output = RUNTIME / 'canonical-launcher'
-    subprocess.run(['bash', zpm / 'tools/build-pg-local.sh', compiler, output],
-                   env=dict(os.environ, SIG_LIB_DIR=str(prepared)), check=True)
+    subprocess.run(['bash', zpm / 'tools/build-pg-local.sh', compiler, output], check=True)
     launcher = output / 'pg-local-launcher'
     (output / 'provenance.json').write_text(json.dumps(
         dict(source=pin, sha256=digest(launcher)), indent=2) + '\n')
@@ -75,7 +76,21 @@ def attachment(port, size, path):
                 raise RuntimeError(f'Canonical lookup launcher failed. See {path}')
 
 
+def verify():
+    with socket.socket() as endpoint:
+        endpoint.bind(('127.0.0.1', 0))
+        port = endpoint.getsockname()[1]
+    log = RUNTIME / 'canonical-launcher/host-verifier.log'
+    try:
+        with attachment(port, 4096, log):
+            pass
+    except (OSError, RuntimeError):
+        print(log.read_text()[-7000:], file=sys.stderr)
+        raise
+
+
 if __name__ == '__main__':
-    if sys.argv[1:] != ['build']:
-        raise SystemExit('Expected canonical_lookup.py build')
-    build()
+    action = {'build': build, 'verify': verify}.get(sys.argv[1] if len(sys.argv) == 2 else '')
+    if action is None:
+        raise SystemExit('Expected canonical_lookup.py build or verify')
+    action()
