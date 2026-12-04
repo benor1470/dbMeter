@@ -274,6 +274,7 @@ class Campaign:
                 subprocess.run(['docker', 'stop', '-t', '30', self.container], check=True, stdout=subprocess.DEVNULL)
         else:
             pass_fds = ()
+            canonical = contextlib.nullcontext(None)
             if engine == 'ramsql':
                 capabilities = json.loads(subprocess.check_output(
                     [str(self.binary), '--capabilities'], text=True, timeout=30))
@@ -304,6 +305,8 @@ class Campaign:
                     if capabilities.get('integral_version_banks') is not True:
                         raise RuntimeError('The pinned executable lacks integral version banks')
                     flags = ['--table-integral-words', ','.join(map(str, integral_words))]
+                    if self.suite == 'size-scaling' and self.ramsql_source.get('canonical_lookup') is True:
+                        flags.append('--mixed-version-banks')
                     argv += flags
                     dense = json.loads(subprocess.check_output(probe, text=True, timeout=30))
                     self.report['ramsql_dense_startup_bytes'] = dense['legacy_startup_bytes']
@@ -312,6 +315,13 @@ class Campaign:
                     if planned.get('table_integral_words') != integral_words:
                         raise RuntimeError('RAMSQL did not admit the pinned integral table banks')
                     self.report['ramsql_backing_bytes'] = planned['backing_bytes']
+                    if '--mixed-version-banks' in flags:
+                        from canonical_lookup import attachment
+                        size = planned['experimental_table_map_bytes']
+                        if planned['mixed_version_banks'] is not True or type(size) is not int or size <= 0:
+                            raise RuntimeError('RAMSQL did not admit the canonical mixed row arena')
+                        sessions = self.report.setdefault('canonical_lookup_sessions', [])
+                        canonical = attachment(self.port[engine], size, self.out / f'canonical-kernel-{len(sessions)}.log')
                 cache_request = source_read_cache_bytes(self.ramsql_source)
                 if cache_request:
                     flags = ['--read-cache-bytes', str(cache_request)]
@@ -332,20 +342,30 @@ class Campaign:
                 (self.work / 'irdb-data').mkdir(exist_ok=True)
                 (self.work / 'irdb-logs').mkdir(exist_ok=True)
                 argv = ['dotnet', str(server), str(ini)]
-            log = (self.out / (engine + '-server.log')).open('ab')
-            child = subprocess.Popen(argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, pass_fds=pass_fds)
-            try:
-                wait_port(self.port[engine], child)
-                yield child
-            finally:
-                if child.poll() is None:
-                    child.terminate()
+            evidence = None
+            with canonical as direct:
+                if direct is not None:
+                    pass_fds, evidence = direct
+                    arena, flows = pass_fds
+                    argv += ['--experimental-table-map-fd', str(arena), '--experimental-flow-map-fd', str(flows)]
+                    self.report['ramsql_server_arguments'] = argv[1:]
+                    self.save()
+                with (self.out / (engine + '-server.log')).open('ab') as log:
+                    child = subprocess.Popen(argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, pass_fds=pass_fds)
                     try:
-                        child.wait(timeout=15)
-                    except subprocess.TimeoutExpired:
-                        child.kill()
-                        child.wait(timeout=15)
-                log.close()
+                        wait_port(self.port[engine], child)
+                        yield child
+                    finally:
+                        if child.poll() is None:
+                            child.terminate()
+                            try:
+                                child.wait(timeout=15)
+                            except subprocess.TimeoutExpired:
+                                child.kill()
+                                child.wait(timeout=15)
+            if evidence is not None:
+                sessions.append(evidence)
+                self.save()
 
     def irdb_settings(self):
         return irdb_settings()

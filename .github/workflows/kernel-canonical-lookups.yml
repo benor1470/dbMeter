@@ -1,0 +1,124 @@
+name: Canonical PostgreSQL reads on the original lookup gate
+
+on:
+  push:
+    branches: [ci/kernel-canonical-lookups]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the harness and build the pinned executable
+        run: |
+          python -m unittest discover -s ci -p 'test_*.py'
+          python ci/bootstrap.py ramsql
+      - name: Build the pure Sig canonical socket launcher
+        run: |
+          if ! command -v llvm-mc-18 || ! command -v llvm-objcopy-18; then
+            sudo apt-get update
+            sudo apt-get install -y llvm-18
+          fi
+          python ci/canonical_lookup.py build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: canonical-ramsql-benchmark-binary
+          path: |
+            .ci-runtime/ramsql/bin/ramsql
+            .ci-runtime/ramsql-provenance.json
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: canonical-ramsql-launcher
+          path: |
+            .ci-runtime/canonical-launcher/pg-local-launcher
+            .ci-runtime/canonical-launcher/provenance.json
+          if-no-files-found: error
+          retention-days: 30
+
+  lookup:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        rows: [100000, 1000000]
+    env:
+      LOOKUP_ROWS: ${{ matrix.rows }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: canonical-ramsql-benchmark-binary
+          path: .ci-runtime/downloaded-ramsql
+      - uses: actions/download-artifact@v4
+        with:
+          name: canonical-ramsql-launcher
+          path: .ci-runtime/canonical-launcher
+      - name: Restore pinned references and build the frozen JDBC harness
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: |
+          chmod 755 .ci-runtime/canonical-launcher/pg-local-launcher
+          python ci/bootstrap.py dependencies
+          sh build.sh
+      - name: Run the original eight-client lookup against PostgreSQL and IRDB
+        id: timings
+        run: |
+          test "$(nproc)" -eq 4
+          python ci/live_benchmark.py --suite size-scaling --profile qualification --size-partition "$LOOKUP_ROWS" --lookup-clients 8
+      - name: Score the unchanged per-case thresholds
+        if: always() && (steps.timings.outcome == 'success' || steps.timings.outcome == 'failure')
+        run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
+      - name: Require direct replies for the original clients in every timed session
+        if: always() && steps.timings.outcome == 'success'
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          folder = Path(f"reports/live/size-scaling-{os.environ['LOOKUP_ROWS']}")
+          campaign = json.loads((folder / 'campaign.json').read_text())
+          sessions = campaign['canonical_lookup_sessions']
+          if len(sessions) != 1 + campaign['policy']['trials']:
+              raise SystemExit("Missing scoped lookup sessions")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("\n### Direct PostgreSQL replies\n", file=summary)
+              for index, session in enumerate(sessions[1:], 1):
+                  sockets, replies = session['direct_sockets'], session['direct_replies']
+                  print(f"- Trial {index} served {replies:,} direct replies on {sockets:,} sockets.", file=summary)
+                  if sockets < 8 or replies < 8:
+                      raise SystemExit(f"Expected all eight original JDBC clients to use direct replies in trial {index}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: canonical-original-${{ matrix.rows }}-row-lookup
+          path: reports/live/size-scaling-${{ matrix.rows }}/
+          if-no-files-found: warn
+          retention-days: 30
