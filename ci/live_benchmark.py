@@ -287,11 +287,10 @@ class Campaign:
                     if workers < 2 or workers != available_cpus:
                         raise RuntimeError('RAMSQL receive-CPU locality requires one worker per available CPU (2–8 CPUs)')
                     argv.append('--reactor-cpu-locality')
-                slice_us = self.ramsql_source.get('reactor_slice_us')
-                if slice_us is not None:
-                    if type(slice_us) is not int or slice_us <= 0 or workers != 4:
-                        raise RuntimeError('The fair-slice diagnostic requires four pinned reactors')
-                    argv += ['--reactor-slice-us', str(slice_us)]
+                if self.ramsql_source.get('reactor_paced_wait') is True:
+                    if workers != 4:
+                        raise RuntimeError('The receive pacing comparison requires four reactors')
+                    argv.append('--reactor-paced-wait')
                 capacity_flags = ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows', '--result-rows')
                 probe = [str(self.binary), '--machine-capacity']
                 for flag in capacity_flags:

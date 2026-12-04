@@ -79,16 +79,12 @@ class LoopbackCampaign(Campaign):
         if len(runs) != self.policy['trials'] or len(runs) != len(self.control['runs']):
             raise ValueError('Missing paired original-duration RAMSQL windows')
         candidate_args = list(self.report['ramsql_server_arguments'])
-        slice_us = self.ramsql_source.get('reactor_slice_us')
-        if slice_us is not None:
-            option = candidate_args.index('--reactor-slice-us')
-            if candidate_args[option + 1] != str(slice_us):
-                raise ValueError('The candidate did not receive the pinned fair-slice option')
-            del candidate_args[option:option + 2]
+        if self.ramsql_source.get('reactor_paced_wait') is True:
+            candidate_args.remove('--reactor-paced-wait')
             proof = (self.out / 'ramsql-server.log').read_text()
-            if any(f'reactor {worker} fair scheduling slice {slice_us * 1000} ns' not in proof
+            if any(f'reactor {worker} adaptive receive pacing enabled' not in proof
                    for worker in range(4)):
-                raise ValueError('Missing kernel confirmation for all four reactor slices')
+                raise ValueError('Missing receive pacing confirmation for all four reactors')
         if candidate_args != self.control['ramsql_server_arguments']:
             raise ValueError('The candidate and release control ran with different server arguments')
         pairs = []
