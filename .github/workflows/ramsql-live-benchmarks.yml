@@ -5,6 +5,12 @@ on:
     branches: [ci/published-wide-full-suite-20261124]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+  workflow_call:
+    inputs:
+      reuse_canonical_candidate:
+        description: 'Use the exact candidate that passed both focused gates in the calling run'
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       qualification:
@@ -57,6 +63,7 @@ jobs:
         id: matrices
         env:
           PAIRED_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.paired_only }}
+          REUSE_CANONICAL: ${{ inputs.reuse_canonical_candidate }}
         run: python3 ci/bootstrap.py workflow-matrices >> "$GITHUB_OUTPUT"
 
   build:
@@ -76,11 +83,20 @@ jobs:
       - name: Test the evidence gate, including false-green cases
         run: python -m unittest discover -s ci -p 'test_*.py' -v
       - name: Install pinned RAMSQL benchmark binary
+        if: '!inputs.reuse_canonical_candidate'
         env:
           BUILD_VARIANT: ${{ matrix.variant }}
         run: python ci/bootstrap.py "$BUILD_VARIANT"
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_canonical_candidate
+        with:
+          name: ramsql-benchmark-binary
+          path: .ci-runtime
+      - name: Restore the qualified binary's executable permission
+        if: inputs.reuse_canonical_candidate
+        run: chmod 755 .ci-runtime/ramsql/bin/ramsql
       - name: Build the pinned ZPM loopback helper
-        if: matrix.variant == 'ramsql'
+        if: matrix.variant == 'ramsql' && !inputs.reuse_canonical_candidate
         run: python ci/build_loopback_probe.py
       - uses: actions/setup-java@v4
         if: matrix.variant == 'ramsql'
@@ -98,6 +114,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v4
+        if: '!inputs.reuse_canonical_candidate'
         with:
           name: ${{ matrix.variant }}-benchmark-binary
           path: |
@@ -106,7 +123,7 @@ jobs:
           include-hidden-files: true
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: matrix.variant == 'ramsql'
+        if: matrix.variant == 'ramsql' && !inputs.reuse_canonical_candidate
         with:
           name: ramsql-loopback-probe
           path: .ci-runtime/loopback/
@@ -124,7 +141,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.benchmark) }}
     env:
-      BENCHMARK_PROFILE: ${{ (github.event_name != 'workflow_dispatch' || inputs.qualification) && 'qualification' || 'smoke' }}
+      BENCHMARK_PROFILE: ${{ (inputs.reuse_canonical_candidate || github.event_name != 'workflow_dispatch' || inputs.qualification) && 'qualification' || 'smoke' }}
       BENCHMARK_SIZE_PARTITION: ${{ matrix.size_partition || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -145,10 +162,15 @@ jobs:
           name: ramsql-benchmark-binary
           path: .ci-runtime/downloaded-ramsql
       - uses: actions/download-artifact@v4
-        if: matrix.kind == 'live'
+        if: matrix.kind == 'live' && !inputs.reuse_canonical_candidate
         with:
           name: ramsql-loopback-probe
           path: .ci-runtime/loopback
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_canonical_candidate && matrix.kind == 'live' && matrix.suite == 'size-scaling'
+        with:
+          name: canonical-ramsql-launcher
+          path: .ci-runtime/canonical-launcher
       - uses: actions/download-artifact@v4
         if: matrix.kind == 'paired'
         with:
@@ -168,11 +190,19 @@ jobs:
         if: matrix.kind == 'live'
         env:
           BENCHMARK_SUITE: ${{ matrix.suite }}
+          REUSE_CANONICAL: ${{ inputs.reuse_canonical_candidate }}
         run: |
           partition=()
           if [[ -n "$BENCHMARK_SIZE_PARTITION" ]]; then partition=(--size-partition "$BENCHMARK_SIZE_PARTITION"); fi
-          python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe \
-            --suite "$BENCHMARK_SUITE" --profile "$BENCHMARK_PROFILE" "${partition[@]}"
+          if [[ "$REUSE_CANONICAL" == true ]]; then
+            if [[ "$BENCHMARK_SUITE" == size-scaling ]]; then
+              chmod 755 .ci-runtime/canonical-launcher/pg-local-launcher
+            fi
+            python ci/live_benchmark.py --suite "$BENCHMARK_SUITE" --profile "$BENCHMARK_PROFILE" "${partition[@]}"
+          else
+            python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe \
+              --suite "$BENCHMARK_SUITE" --profile "$BENCHMARK_PROFILE" "${partition[@]}"
+          fi
       - name: Selected original reads for optimization diagnostics, never merge qualification
         if: matrix.kind == 'diagnostic'
         env:
@@ -222,9 +252,15 @@ jobs:
           name: ramsql-benchmark-binary
           path: .ci-runtime/downloaded-ramsql
       - uses: actions/download-artifact@v4
+        if: '!inputs.reuse_canonical_candidate'
         with:
           name: ramsql-loopback-probe
           path: .ci-runtime/loopback
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_canonical_candidate
+        with:
+          name: canonical-ramsql-launcher
+          path: .ci-runtime/canonical-launcher
       - name: Restore pinned real vendor clients
         env:
           IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
@@ -236,7 +272,15 @@ jobs:
       - name: Build the unchanged reviewer and adapter
         run: sh build.sh
       - name: Require complete results from all six original fetch-all SQL scenarios
-        run: python ci/fetch_all_correctness.py --socket-probe .ci-runtime/loopback/tcp-loopback-probe
+        env:
+          REUSE_CANONICAL: ${{ inputs.reuse_canonical_candidate }}
+        run: |
+          if [[ "$REUSE_CANONICAL" == true ]]; then
+            chmod 755 .ci-runtime/canonical-launcher/pg-local-launcher
+            python ci/fetch_all_correctness.py
+          else
+            python ci/fetch_all_correctness.py --socket-probe .ci-runtime/loopback/tcp-loopback-probe
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

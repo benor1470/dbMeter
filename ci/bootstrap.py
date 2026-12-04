@@ -149,7 +149,10 @@ def install_release(spec, runtime):
 
 def main():
     if sys.argv[1] == 'workflow-matrices':
-        build, benchmark = workflow_matrices(VERSIONS, paired_only=os.environ.get('PAIRED_ONLY') == 'true')
+        versions = VERSIONS
+        if os.environ.get('REUSE_CANONICAL') == 'true':
+            versions = {name: pin for name, pin in VERSIONS.items() if name != 'ramsql_baseline'}
+        build, benchmark = workflow_matrices(versions, paired_only=os.environ.get('PAIRED_ONLY') == 'true')
         print('build=' + json.dumps(build, separators=(',', ':')))
         print('benchmark=' + json.dumps(benchmark, separators=(',', ':')))
         return

@@ -30,11 +30,12 @@ jobs:
           python ci/canonical_lookup.py build
       - uses: actions/upload-artifact@v4
         with:
-          name: canonical-ramsql-benchmark-binary
+          name: ramsql-benchmark-binary
           path: |
             .ci-runtime/ramsql/bin/ramsql
             .ci-runtime/ramsql-provenance.json
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
@@ -43,6 +44,7 @@ jobs:
             .ci-runtime/canonical-launcher/pg-local-launcher
             .ci-runtime/canonical-launcher/provenance.json
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30
 
   lookup:
@@ -69,7 +71,7 @@ jobs:
           dotnet-version: '10.0.x'
       - uses: actions/download-artifact@v4
         with:
-          name: canonical-ramsql-benchmark-binary
+          name: ramsql-benchmark-binary
           path: .ci-runtime/downloaded-ramsql
       - uses: actions/download-artifact@v4
         with:
@@ -122,3 +124,10 @@ jobs:
           path: reports/live/size-scaling-${{ matrix.rows }}/
           if-no-files-found: warn
           retention-days: 30
+
+  full-original-suite:
+    needs: lookup
+    uses: ./.github/workflows/ramsql-live-benchmarks.yml
+    with:
+      reuse_canonical_candidate: true
+    secrets: inherit
