@@ -1,5 +1,5 @@
 name: Live RAMSQL comparison
-run-name: ${{ inputs.request_id != '' && format('Production benchmark {0}', inputs.request_id) || '' }}
+run-name: ${{ inputs.production_workload != '' && inputs.production_workload != 'original' && format('Production benchmark {0}', inputs.request_id || format('{0} · {1}', inputs.production_workload, inputs.production_profile)) || '' }}
 
 on:
   push:
