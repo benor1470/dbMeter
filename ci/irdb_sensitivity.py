@@ -25,6 +25,7 @@ SETTINGS = {
 }
 POLICY = dict(trials=2, ramp=3, warmup=8, seconds=30, rows=2000000)
 WORKLOADS.update({f'paired-{workload}': WORKLOADS[workload] for workload in ('rollups', 'subqueries')})
+WORKLOADS['paired-categories'] = ('analytics', ('q04_segment_country_discount',))
 
 
 class Sensitivity(ProductionCampaign):
