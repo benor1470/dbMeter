@@ -3,7 +3,7 @@ name: RamSQL BI patch evidence
 on:
   workflow_dispatch:
   push:
-    branches: [ci/ramsql-nested-aggregate-thresholds]
+    branches: [ci/ramsql-grouped-membership-antijoin]
     paths:
       - .github/workflows/ramsql-bi-patch.yml
       - ci/versions.json
@@ -19,5 +19,5 @@ jobs:
       workload: analytics
       profile: standard
       clients: '8'
-      sensitivity: paired-threshold
+      sensitivity: paired-antijoin
     secrets: inherit
