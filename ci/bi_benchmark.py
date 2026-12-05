@@ -34,6 +34,10 @@ PORTS = dict(pg=5432, irdb=5060, ramsql=5433)
 # Same budgets as examples/bi/start_ramsql.ps1, in CREATE order; padded to the build's table slot count.
 RAMSQL_TABLE_ROWS = [16, 512, 64, 4096, 131072, 1024, 2_000_000, 256]
 RAMSQL_MAX_CLIENTS = 56
+# --work-rows defaults to the largest table (2M rows): a 4.1 GB query workspace plus 4.4 GB per extra read worker,
+# 15 GB at startup, which a 16 GB runner cannot hold. 262,144 rows keeps it at ~11 GB and every BI check passes
+# (checked locally on 0.4.3). Workers as in ci/live_benchmark.py: one per CPU, at most 8.
+RAMSQL_WORK_ROWS = 262144
 
 
 def log(message):
@@ -147,7 +151,12 @@ def server(argv, port, logfile, cwd=ROOT):
     with open(logfile, 'ab') as f:
         child = subprocess.Popen(list(map(str, argv)), cwd=cwd, stdout=f, stderr=subprocess.STDOUT)
         try:
-            wait_port(port, child=child)
+            try:
+                wait_port(port, child=child)
+            except (RuntimeError, TimeoutError) as error:
+                f.flush()
+                tail = Path(logfile).read_text(errors='replace')[-2500:]
+                raise RuntimeError(f'{error} (exit code {child.poll()}); server output:\n{tail}') from None
             yield child
         finally:
             if child.poll() is None:
@@ -179,8 +188,9 @@ def ramsql_args():
     binary = ramsql_binary()
     slots = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))['tables']
     rows = RAMSQL_TABLE_ROWS + [64] * (slots - len(RAMSQL_TABLE_ROWS))
+    workers = min(8, len(os.sched_getaffinity(0)))
     return ['--memory', '--insecure-local', '--port', str(PORTS['ramsql']), '--max-clients', str(RAMSQL_MAX_CLIENTS),
-            '--table-rows', ','.join(map(str, rows))]
+            '--workers', str(workers), '--work-rows', str(RAMSQL_WORK_ROWS), '--table-rows', ','.join(map(str, rows))]
 
 
 # ---------------------------------------------------------------- loading
@@ -325,6 +335,12 @@ def main():
             return run_suite('irdb', clients, a.duration, a.warmup, a.rw_clients, {})
 
     def ramsql_phase():
+        cap = info['ramsql_machine_capacity']
+        annotate('notice', 'RAMSQL capacity', f"startup_fits={cap.get('startup_fits')}, startup region "
+                 f"{cap.get('startup_region_bytes', 0) / 2**30:.2f} GB, available {cap.get('available_physical', 0) / 2**30:.2f} GB, "
+                 f"read_workers={cap.get('read_workers')}; args: {' '.join(info['ramsql_args'])}")
+        if cap.get('startup_fits') is False:
+            raise RuntimeError('RAMSQL reports that its startup region does not fit this machine')
         with server([ramsql_binary()] + info['ramsql_args'], PORTS['ramsql'], meta / 'ramsql-server.log'):
             t0 = time.monotonic()
             load_ramsql()
@@ -340,8 +356,12 @@ def main():
         phase('RAMSQL', ramsql_phase)
 
     run([sys.executable, '-I', ROOT / 'results/collect.py'])
-    if 'ramsql' in engines:
+    # results/latest_comparison.md is tracked (the local runs); only use it if compare.py rewrote it in this run.
+    comparison = ROOT / 'results/latest_comparison.md'
+    before = comparison.stat().st_mtime if comparison.exists() else None
+    if 'ramsql' in engines and 'RAMSQL' not in errors:
         run([sys.executable, '-I', ROOT / 'results/compare.py', '--engine', label], check=False)
+    fresh = comparison.exists() and comparison.stat().st_mtime != before
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         h = info['host']
@@ -349,10 +369,8 @@ def main():
             f.write(f"Runner: {h.get('cpus')} CPUs ({h.get('cpu_model', '?')}), {h.get('mem_total_gb', '?')} GB RAM, "
                     f"{h.get('image', '')}. IRDB nocache={str(info['irdb_nocache']).lower()}. "
                     f"RAMSQL server: `{' '.join(info['ramsql_args'])}`\n\n")
-            comparison = ROOT / 'results/latest_comparison.md'
-            f.write(comparison.read_text(encoding='utf-8') if comparison.exists() else 'No comparison was produced.\n')
-    comparison = ROOT / 'results/latest_comparison.md'
-    if comparison.exists():
+            f.write(comparison.read_text(encoding='utf-8') if fresh else 'No comparison was produced in this run.\n')
+    if fresh:
         text = comparison.read_text(encoding='utf-8')
         m = re.search(r'## Throughput.*?(?=\n## Latency)', text, re.S)
         annotate('notice', 'Throughput (q/s)', m.group(0) if m else text[:3000])
