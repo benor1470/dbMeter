@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dbMeter Benchmark Lab</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <aside class="rail" aria-label="Workspace">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>dbMeter</span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <button class="nav active" type="button" data-view="compare">▥ <span>Compare engines</span></button>
+    <button class="nav" type="button" data-view="history">◷ <span>Run history</span></button>
+    <div class="rail-footer"><span class="dot"></span> GitHub Actions <a href="https://github.com/benor1470/dbMeter/actions">↗</a></div>
+  </aside>
+  <main>
+    <header class="top"><span>Performance <span class="slash">/</span> Benchmark lab</span><a href="https://github.com/benor1470/dbMeter">Repository ↗</a></header>
+    <div class="content">
+      <section class="intro">
+        <div><h1>Benchmark lab<span>.</span></h1><p>Measure throughput, tail latency and correctness across RamSQL, PostgreSQL and IRDB.</p></div>
+        <button id="configure" class="primary" type="button"><span aria-hidden="true">▶</span> Configure run</button>
+      </section>
+      <div id="notice" role="status" hidden></div>
+      <section class="panel detail-panel local-monitor" id="local-monitor" hidden>
+        <div class="panel-head">
+          <div><div class="eyebrow">LOCAL BENCHMARK</div><h2 id="local-title">Local run</h2><p id="local-stage" role="status"></p></div>
+          <button class="quiet-button" id="stop-local" type="button">Stop run</button>
+        </div>
+        <div class="local-progress"><progress id="local-progress" aria-label="Completed benchmark windows"></progress><span id="local-count"></span></div>
+        <details class="local-output"><summary>Live runner log</summary><pre id="local-output"></pre></details>
+      </section>
+      <section id="comparison">
+        <div class="panel chart-panel">
+          <div class="panel-head">
+            <div><div class="eyebrow" id="result-kind">PUBLISHED QUALIFICATION</div><h2 id="result-title">RamSQL 0.4.3</h2><p id="result-detail">Loading the published comparison…</p></div>
+            <a class="quiet-button" id="evidence" href="https://github.com/benor1470/dbMeter/actions/runs/47433913142">CI evidence ↗</a>
+          </div>
+          <div class="controls">
+            <label>Workload <select id="case-select"></select></label>
+            <label>Clients <select id="client-select"></select></label>
+            <div class="segments" aria-label="Chart metric">
+              <button type="button" data-metric="rate" aria-pressed="true">Throughput</button>
+              <button type="button" data-metric="p99_ms" aria-pressed="false">p99 latency</button>
+            </div>
+          </div>
+          <div id="chart" class="chart" aria-live="polite"></div>
+          <div class="axis" id="axis"></div>
+        </div>
+        <div id="numbers" class="numbers"></div>
+        <section class="panel detail-panel">
+          <div class="panel-head"><div><h2 id="table-title">Workload results</h2><p id="table-detail">Throughput in operations per second. p99 is shown in milliseconds.</p></div><button id="export" class="quiet-button" type="button">Download JSON</button></div>
+          <div class="scroll"><table><thead id="result-head"></thead><tbody id="result-rows"></tbody></table></div>
+        </section>
+      </section>
+      <section id="history" hidden>
+        <section class="panel detail-panel">
+          <div class="panel-head"><div><h2>Local benchmark runs</h2><p>Runs on this machine, with results and logs saved in this checkout.</p></div></div>
+          <div id="local-list" class="runs"></div>
+        </section>
+        <section class="panel detail-panel">
+          <div class="panel-head"><div><h2>Production CI runs</h2><p>Open a completed run to inspect its measured results.</p></div><button class="quiet-button" id="refresh" type="button">Refresh</button></div>
+          <div id="run-list" class="runs"></div>
+        </section>
+        <section class="panel detail-panel">
+          <div class="panel-head"><div><h2>Historical BI measurements</h2><p>Individual measurements from the repository’s result history. Sessions ran independently.</p></div></div>
+          <div class="history-controls"><label>Engine <select id="historical-engine"><option value="">All engines</option></select></label></div>
+          <div class="scroll"><table><thead><tr><th>Query</th><th>Engine</th><th>Clients</th><th>Ops/s</th><th>p99 ms</th><th>Errors</th></tr></thead><tbody id="historical-rows"></tbody></table></div>
+        </section>
+      </section>
+    </div>
+  </main>
+  <dialog id="setup">
+    <form id="run-form">
+      <div class="dialog-title"><div><h2>Configure benchmark</h2><p>Time each engine separately on the selected host.</p></div><button type="button" id="close" class="close" aria-label="Close">×</button></div>
+      <label>Run on <select id="target"><option value="ci">GitHub Actions</option><option value="local">This machine</option></select></label>
+      <label>Workload <select id="workload" name="workload"></select></label>
+      <p id="workload-info" class="field-hint"></p>
+      <div id="local-options" class="checks" hidden><label><input type="checkbox" id="include-irdb" checked> Include IRDB</label></div>
+      <label>Measurement plan <select name="profile" id="profile"></select></label>
+      <fieldset><legend>Concurrent clients</legend><div id="client-options" class="checks"></div></fieldset>
+      <p id="plan-info" class="field-hint"></p>
+      <p id="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="quiet-button" id="cancel">Cancel</button><button type="submit" class="primary" id="start">Start CI run</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,364 @@
+{
+  "schema": 1,
+  "workload": "original",
+  "profile": "qualification",
+  "version": "0.4.3",
+  "rows": [
+    {
+      "case": "size-scaling:s1000000_filter",
+      "clients": 1,
+      "ratio": 5.196785619689744,
+      "engines": {
+        "ramsql": {
+          "rate": 2633.383333333333,
+          "p99_ms": 0.491,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 58.28542864283929,
+          "p99_ms": 18.687,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 506.7331088963701,
+          "p99_ms": 8.319,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s1000000_filter",
+      "clients": 8,
+      "ratio": 6.203460592822342,
+      "engines": {
+        "ramsql": {
+          "rate": 4213.039348032598,
+          "p99_ms": 4.543,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 77.62382173666856,
+          "p99_ms": 186.367,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 679.1434047162736,
+          "p99_ms": 27.391,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s1000000_pk",
+      "clients": 1,
+      "ratio": 7.3304086197705205,
+      "engines": {
+        "ramsql": {
+          "rate": 237575.68333333332,
+          "p99_ms": 0.005,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 32409.609839836005,
+          "p99_ms": 0.055,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 971.5333333333333,
+          "p99_ms": 7.743,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s1000000_pk",
+      "clients": 8,
+      "ratio": 4.841917554173937,
+      "engines": {
+        "ramsql": {
+          "rate": 872638.85,
+          "p99_ms": 0.006,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 180225.87956867387,
+          "p99_ms": 0.066,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 1454.8105928036932,
+          "p99_ms": 17.151,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s1000000_topn",
+      "clients": 1,
+      "ratio": 67.23000538922156,
+      "engines": {
+        "ramsql": {
+          "rate": 1870.3,
+          "p99_ms": 0.695,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 27.81942362152257,
+          "p99_ms": 37.375,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 14.191721495794122,
+          "p99_ms": 76.799,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s1000000_topn",
+      "clients": 8,
+      "ratio": 122.32566299891582,
+      "engines": {
+        "ramsql": {
+          "rate": 4644.995166827773,
+          "p99_ms": 3.487,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 33.421971081934515,
+          "p99_ms": 462.847,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 37.97236861793213,
+          "p99_ms": 299.007,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s100000_filter",
+      "clients": 1,
+      "ratio": 5.643397505956666,
+      "engines": {
+        "ramsql": {
+          "rate": 12933.683333333332,
+          "p99_ms": 0.104,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 414.65975567073883,
+          "p99_ms": 2.783,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 2291.825681193234,
+          "p99_ms": 4.063,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s100000_filter",
+      "clients": 8,
+      "ratio": 6.682541423425046,
+      "engines": {
+        "ramsql": {
+          "rate": 28452.533333333333,
+          "p99_ms": 0.695,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 931.2223981334888,
+          "p99_ms": 12.927,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 4257.741408619712,
+          "p99_ms": 10.111,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s100000_pk",
+      "clients": 1,
+      "ratio": 7.098037698557472,
+      "engines": {
+        "ramsql": {
+          "rate": 241574.73333333334,
+          "p99_ms": 0.005,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 34034.01666666667,
+          "p99_ms": 0.055,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 2440.016666666667,
+          "p99_ms": 4.927,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s100000_pk",
+      "clients": 8,
+      "ratio": 4.574852190325436,
+      "engines": {
+        "ramsql": {
+          "rate": 869905.5515741404,
+          "p99_ms": 0.006,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 190149.43333333332,
+          "p99_ms": 0.064,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 4188.066666666667,
+          "p99_ms": 11.391,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s100000_topn",
+      "clients": 1,
+      "ratio": 83.04593282120959,
+      "engines": {
+        "ramsql": {
+          "rate": 13242.616666666667,
+          "p99_ms": 0.1,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 153.88461153884612,
+          "p99_ms": 6.847,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 159.4613512882904,
+          "p99_ms": 14.207,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "size-scaling:s100000_topn",
+      "clients": 8,
+      "ratio": 86.96850418309664,
+      "engines": {
+        "ramsql": {
+          "rate": 36600.77332044466,
+          "p99_ms": 0.551,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 367.53432875616585,
+          "p99_ms": 27.903,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 420.8509007282484,
+          "p99_ms": 37.375,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "sales-subset:mixed",
+      "clients": 1,
+      "ratio": 3.580474304528319,
+      "engines": {
+        "ramsql": {
+          "rate": 1250.6,
+          "p99_ms": 1.935,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 4.845597897503285,
+          "p99_ms": 1261.567,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 349.28333333333336,
+          "p99_ms": 12.415,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "sales-subset:mixed",
+      "clients": 8,
+      "ratio": 3.874836220296623,
+      "engines": {
+        "ramsql": {
+          "rate": 2011.54923005133,
+          "p99_ms": 10.879,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 10.154754566395225,
+          "p99_ms": 6881.279,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 519.1314201913142,
+          "p99_ms": 42.495,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "sales-full:mixed",
+      "clients": 1,
+      "ratio": 4.25757347876126,
+      "engines": {
+        "ramsql": {
+          "rate": 312.017732446711,
+          "p99_ms": 5.439,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 1.1631964638827497,
+          "p99_ms": 5386.219,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 73.28534293141372,
+          "p99_ms": 50.687,
+          "status": "verified"
+        }
+      }
+    },
+    {
+      "case": "sales-full:mixed",
+      "clients": 8,
+      "ratio": 3.749727656688594,
+      "engines": {
+        "ramsql": {
+          "rate": 374.65436252790084,
+          "p99_ms": 55.807,
+          "status": "verified"
+        },
+        "postgres": {
+          "rate": 1.6538120367446965,
+          "p99_ms": 28049.407,
+          "status": "verified"
+        },
+        "irdb": {
+          "rate": 99.91508632889895,
+          "p99_ms": 255.999,
+          "status": "verified"
+        }
+      }
+    }
+  ],
+  "source_revision": "51ac1ea00f3d8dddb38c2d7047afc23d50e0d54f",
+  "binary_sha256": "15ca6b2756e85f31643becea699c70be13b2ace37ca22b3c93668cff123e1f7e",
+  "url": "https://github.com/benor1470/dbMeter/actions/runs/47433913142",
+  "note": "Exact published Linux image, three 60-second trials per engine."
+}

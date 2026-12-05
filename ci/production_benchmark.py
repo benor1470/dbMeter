@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import csv
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -48,7 +49,7 @@ def measure(raw, policy, clients, engine, scenarios):
     if raw['nodes'][0]['settings'] != settings or set(raw['scenarios']) != set(scenarios):
         raise ValueError('JDBC report differs from the requested phases or scenarios')
     seconds = (raw['measuredEnd'] - raw['measuredStart']) / 1000
-    if seconds < policy['seconds'] - .001:
+    if not math.isfinite(seconds) or seconds < policy['seconds'] - .001:
         raise ValueError('Incomplete measurement window')
     problems, details, histograms = [], {}, []
     for name, stats in raw['scenarios'].items():
@@ -72,11 +73,14 @@ def measure(raw, policy, clients, engine, scenarios):
 
 
 class ProductionCampaign(Campaign):
-    def __init__(self, workload, level, clients):
-        super().__init__('sales-subset', 'qualification', artifact_scope=f'production/{workload}')
+    def __init__(self, workload, level, clients, *, local=None):
+        scope = f'local/{local["id"]}/results' if local else f'production/{workload}'
+        super().__init__('sales-subset', 'qualification', artifact_scope=scope, local=local)
         self.workload, self.level, self.clients = workload, level, clients
         self.policy = POLICIES[level]
-        self.engines = WORKLOADS[workload]['engines']
+        self.local = local
+        scheduled = WORKLOADS[workload]['engines']
+        self.engines = tuple(engine for engine in scheduled if engine != 'irdb' or not local or local['irdb'])
         self.bi = self.work / 'input/examples/bi'
         self.data = self.work / 'input/build/bi'
         self.bi.parent.mkdir(parents=True)
@@ -93,6 +97,7 @@ class ProductionCampaign(Campaign):
                            scope='Synchronous durable commits' if workload == 'transactions' else
                            'Memory-resident reads over ordinary loopback TCP',
                            engine_support={engine: 'scheduled' if engine in self.engines else
+                                           'IRDB was excluded from this run' if engine in scheduled else
                                            'IRDB does not provide SQL transactions' for engine in ENGINES})
         self.save()
 
@@ -139,10 +144,10 @@ class ProductionCampaign(Campaign):
         self.save()
 
     def sql(self, engine, name, stmt, source=None):
-        command = ['docker', 'run', '--rm', '--network', 'host', '-i', '--entrypoint', 'psql',
-                   VERSIONS['postgres_image'], '-X', '-h', '127.0.0.1', '-p', str(self.port[engine]),
-                   '-U', 'postgres', '-d', 'postgres' if engine == 'postgres' else 'ramsql',
-                   '-v', 'ON_ERROR_STOP=1', '-c', stmt]
+        command = [self.local['postgres_bin'] / 'psql'] if self.local else [
+            'docker', 'run', '--rm', '--network', 'host', '-i', '--entrypoint', 'psql', VERSIONS['postgres_image']]
+        command += ['-X', '-h', '127.0.0.1', '-p', str(self.port[engine]), '-U', 'postgres',
+                    '-d', 'postgres' if engine == 'postgres' else 'ramsql', '-v', 'ON_ERROR_STOP=1', '-c', stmt]
         with (source.open('rb') if source else contextlib.nullcontext()) as stream:
             if self.command(name, command, stdin=stream, timeout=1200):
                 raise RuntimeError(f'{engine} failed {name}')
@@ -232,6 +237,7 @@ class ProductionCampaign(Campaign):
             self.check(engine, f'{engine}-{trial}-baseline', ('z_accounts',) if self.workload == 'transactions' else FINGERPRINTS)
             for clients in self.clients:
                 name = f'{engine}-{trial}-{clients}'
+                print(f'{engine}, trial {trial}/{self.policy["trials"]}, {clients} clients', flush=True)
                 raw = self.out / name / 'local.json'
                 tail = ['--only', ','.join(self.scenarios), '--run-id', name, '--node', 'local', '--out', raw.parent,
                         '--set', f'load.threads={clients}', '--set', f'load.rampUp={self.policy["ramp"]}s',
@@ -246,6 +252,8 @@ class ProductionCampaign(Campaign):
                         self.check(engine, name + '-balance', ('z_accounts',))
                 except (OSError, ValueError, KeyError, RuntimeError) as error:
                     observation['issues'].append(str(error))
+                for issue in observation['issues']:
+                    print(f'{name}: {issue}', flush=True)
                 self.report['observations'].append(observation)
                 self.save()
 
@@ -274,7 +282,7 @@ class ProductionCampaign(Campaign):
         for clients in self.clients:
             for engine in ENGINES:
                 windows = [row for row in self.report['observations'] if row['clients'] == clients and row['engine'] == engine]
-                status = 'unsupported' if engine not in self.engines else (
+                status = ('excluded' if engine in WORKLOADS[self.workload]['engines'] else 'unsupported') if engine not in self.engines else (
                     'verified' if len(windows) == self.policy['trials'] and not any(window['issues'] for window in windows) else 'incomplete')
                 row = dict(engine=engine, clients=clients, status=status, windows=windows)
                 if status == 'verified':
@@ -282,9 +290,17 @@ class ProductionCampaign(Campaign):
                         row[metric] = statistics.median(window[metric] for window in windows)
                 rows.append(row)
         result = {key: self.report[key] for key in ('workload', 'profile', 'dataset', 'scope', 'ci', 'ramsql', 'gaps', 'engine_support')}
-        result.update(schema=1, completed=all(row['status'] in ('verified', 'unsupported') for row in rows),
+        result.update(schema=1, completed=all(row['status'] in ('verified', 'unsupported', 'excluded') for row in rows),
                       policy=self.policy, cpu_count=self.report['environment']['logical_cpus'],
                       memory_bytes=self.report['environment']['memory_total_bytes'], rows=rows)
+        if self.local:
+            result['local'] = dict(id=self.local['id'], platform=self.report['environment']['platform'],
+                                   checkout_revision=self.local['revision'], checkout_dirty=self.local['dirty'],
+                                   dependencies=self.local['dependencies'])
+        result['reference'] = (dict(postgres=self.local['dependencies']['postgres']) if self.local else
+                               dict(postgres_image=VERSIONS['postgres_image']))
+        if 'irdb' in self.engines:
+            result['reference']['irdb'] = dict(version=VERSIONS['irdb']['version'], settings=self.irdb_settings().splitlines())
         (self.out / 'dashboard.json').write_text(json.dumps(result, indent=2) + '\n')
         return result['completed']
 

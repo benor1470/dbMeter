@@ -187,16 +187,16 @@ def fresh_seed(original, target):
 
 
 class Campaign:
-    def __init__(self, suite, profile, size_partition=None, *, artifact_scope=None):
-        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-        ci_context = actions_context(revision)
+    def __init__(self, suite, profile, size_partition=None, *, artifact_scope=None, local=None):
+        revision = local['revision'] if local else subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        ci_context = None if local else actions_context(revision)
         self.suite, self.profile = suite, profile
         self.policy = PROFILES[profile]
         self.cases = cases(suite, size_partition)
         scope = campaign_scope(suite, size_partition)
         self.out = ROOT / 'reports' / (artifact_scope or f'live/{scope}')
         self.out.mkdir(parents=True, exist_ok=False)
-        self.work = RUNTIME / (artifact_scope or scope)
+        self.work = local['work'] if local else RUNTIME / (artifact_scope or scope)
         self.work.mkdir(parents=True, exist_ok=False)
         self.port = {}
         for engine in ENGINES:
@@ -206,9 +206,10 @@ class Campaign:
             self.port[engine] = port
         self.container = 'dbmeter-' + uuid.uuid4().hex[:12]
         self.pg_created = False
-        self.binary = RUNTIME / 'downloaded-ramsql/ramsql/bin/ramsql'
+        binary_root = RUNTIME if local else RUNTIME / 'downloaded-ramsql'
+        self.binary = binary_root / 'ramsql/bin/ramsql'
         self.binary.chmod(0o755)
-        self.ram_provenance = json.loads((RUNTIME / 'downloaded-ramsql/ramsql-provenance.json').read_text())
+        self.ram_provenance = json.loads((binary_root / 'ramsql-provenance.json').read_text())
         if digest(self.binary) != self.ram_provenance['binary_sha256']:
             raise ValueError('Downloaded RAMSQL artifact changed')
         self.ramsql_source = self.ram_provenance['source']
@@ -221,7 +222,7 @@ class Campaign:
                            environment=dict(platform=platform.platform(), logical_cpus=os.cpu_count(),
                                             memory_total_bytes=os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES'),
                                             runner=host_snapshot()),
-                           ramsql=self.ram_provenance, dependencies=json.loads((RUNTIME / 'dependencies.json').read_text()),
+                           ramsql=self.ram_provenance, dependencies=local['dependencies'] if local else json.loads((RUNTIME / 'dependencies.json').read_text()),
                            scope='memory-resident read-only JDBC workloads; not durable-commit or 100M-row qualification',
                            checks={}, runs=[], gaps=[], commands=[])
         self.save()
