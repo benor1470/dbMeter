@@ -38,7 +38,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: actions/setup-dotnet@v4
-        if: inputs.workload != 'transactions'
+        if: inputs.workload != 'transactions' && inputs.sensitivity != 'ramsql-layout'
         with:
           dotnet-version: '10.0.x'
       - name: Install the verified released RamSQL binary
@@ -54,7 +54,7 @@ jobs:
           IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
           IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
         run: |
-          python ci/bootstrap.py "$([[ "$WORKLOAD" == transactions ]] && printf postgres-dependency || printf dependencies)"
+          python ci/bootstrap.py "$([[ "$WORKLOAD" == transactions || "$SENSITIVITY" == ramsql-layout ]] && printf postgres-dependency || printf dependencies)"
           sh build.sh
       - name: Run matched JDBC trials with correctness checks
         run: |

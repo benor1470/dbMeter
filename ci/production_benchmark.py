@@ -172,8 +172,8 @@ class ProductionCampaign(Campaign):
             self.sql(engine, f'postgres-{trial}-analyze', 'ANALYZE')
 
     @contextlib.contextmanager
-    def running_ramsql(self, trial):
-        target = self.out / f'ramsql-{trial}-server.log'
+    def running_ramsql(self, trial, variant=None):
+        target = self.out / f'{variant or "ramsql"}-{trial}-server.log'
         caps = json.loads(subprocess.check_output([self.binary, '--capabilities']))
         budgets = [max(rows, 16) for rows in self.rows.values()] + [1] * (caps['tables'] - len(self.rows))
         versions = [max(2, min(rows, 16000000) + 65536) if table == 'sales' else max(rows * 2, 256)
@@ -188,9 +188,12 @@ class ProductionCampaign(Campaign):
                 '--table-versions', ','.join(map(str, versions)),
                 '--work-rows', '262144' if self.workload == 'analytics' else '65536', '--result-rows', '4096']
         if 'sales' in self.rows:
-            argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables'])),
-                     '--tx-writes', '1048576']
+            argv += ['--tx-writes', '1048576']
+            if variant not in ('ramsql-row', 'ramsql-row-indexed'):
+                argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables']))]
         self.report['ramsql_arguments'] = list(map(str, argv[1:]))
+        if variant:
+            self.report.setdefault('ramsql_variant_arguments', {})[variant] = self.report['ramsql_arguments']
         self.save()
         with target.open('wb') as log, subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT) as process:
             try:
@@ -235,7 +238,7 @@ class ProductionCampaign(Campaign):
 
     def run_trial(self, engine, trial, variant=None):
         label = variant or engine
-        with (self.running_ramsql(trial) if engine == 'ramsql' else self.running(engine)):
+        with (self.running_ramsql(trial, variant) if engine == 'ramsql' else self.running(engine)):
             if engine == 'ramsql' or (engine == 'postgres' and (trial == 1 or self.workload == 'transactions')):
                 if engine == 'postgres':
                     self.sql(engine, f'postgres-{trial}-reset', 'DROP SCHEMA IF EXISTS bi CASCADE')

@@ -2,7 +2,7 @@ name: IRDB tuning and workload sensitivity
 
 on:
   push:
-    branches: [ci/irdb-sensitivity, ci/irdb-indexed-drilldown]
+    branches: [ci/irdb-sensitivity, ci/irdb-indexed-drilldown, ci/ramsql-index-layout]
     paths:
       - .github/workflows/irdb-sensitivity.yml
       - ci/irdb_sensitivity.py
@@ -10,7 +10,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [cache, indexed-drilldown]
+        options: [cache, indexed-drilldown, ramsql-layout]
         default: cache
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        workload: ${{ fromJSON((github.ref_name == 'ci/irdb-indexed-drilldown' || inputs.scope == 'indexed-drilldown') && '["indexed"]' || '["lookup", "drilldown", "rollups", "subqueries", "repeated"]') }}
+        workload: ${{ fromJSON((github.ref_name == 'ci/ramsql-index-layout' || inputs.scope == 'ramsql-layout') && '["ramsql-layout"]' || (github.ref_name == 'ci/irdb-indexed-drilldown' || inputs.scope == 'indexed-drilldown') && '["indexed"]' || '["lookup", "drilldown", "rollups", "subqueries", "repeated"]') }}
     uses: ./.github/workflows/production-benchmarks.yml
     with:
       workload: analytics

@@ -13,6 +13,7 @@ WORKLOADS = {
     'lookup': ('service', ('customer_lookup',)),
     'drilldown': ('analytics', ('q16_store_drilldown',)),
     'indexed': ('analytics', ('q16_store_drilldown',)),
+    'ramsql-layout': ('analytics', ('q16_store_drilldown',)),
     'rollups': ('analytics', ('q03_top_products', 'q04_segment_country_discount', 'q14_brand_weekend')),
     'subqueries': ('analytics', ('q05_above_avg_customers', 'q06_nested_in', 'q09_store_month_stats')),
     'repeated': ('analytics', ('q03_top_products', 'q04_segment_country_discount', 'q09_store_month_stats')),
@@ -33,10 +34,12 @@ class Sensitivity(ProductionCampaign):
         self.policy = POLICY
         self.variant = 'irdb-reviewer'
         self.variants = {'ramsql': 'ramsql', 'postgres': 'postgres', **{name: 'irdb' for name in SETTINGS}}
-        if case == 'indexed':
+        if case in ('indexed', 'ramsql-layout'):
             self.clients = [8]
-            self.variants = {'ramsql': 'ramsql', 'postgres': 'postgres', 'irdb-reviewer': 'irdb',
-                             'ramsql-indexed': 'ramsql', 'postgres-indexed': 'postgres', 'irdb-indexed': 'irdb'}
+            self.variants = {'ramsql': 'ramsql', 'ramsql-row': 'ramsql', 'ramsql-row-indexed': 'ramsql'}
+            if case == 'indexed':
+                self.variants.update({'postgres': 'postgres', 'irdb-reviewer': 'irdb',
+                                      'postgres-indexed': 'postgres', 'irdb-indexed': 'irdb'})
         self.report.update(suite='irdb-sensitivity', case=case, policy=POLICY, cases=scenarios,
                            clients=self.clients,
                            sql='repeated classic statements' if case == 'repeated' else 'reviewer BI variable SQL',
@@ -56,18 +59,19 @@ class Sensitivity(ProductionCampaign):
         return 'sql' if self.case == 'repeated' else super().sql_folder(engine)
 
     def prepare_trial(self, engine, variant, trial):
-        if self.case != 'indexed':
+        if self.case not in ('indexed', 'ramsql-layout'):
             return
         label = f'{variant}-{trial}'
         if engine == 'postgres':
             self.sql(engine, label + '-reset-index', 'DROP INDEX IF EXISTS bi.sensitivity_sales_store')
-        if variant in ('ramsql-indexed', 'postgres-indexed'):
+        if variant in ('ramsql-row-indexed', 'postgres-indexed'):
             sales = 'bi.sales' if engine == 'postgres' else 'sales'
             self.sql(engine, label + '-create-index', f'CREATE INDEX sensitivity_sales_store ON {sales} (store_id)')
 
     def run(self):
         self.generate()
-        self.prepare_irdb()
+        if 'irdb' in self.variants.values():
+            self.prepare_irdb()
         if self.case == 'indexed':
             self.prepare_irdb_indexes({'sales': self.rows['sales']}, columns={'sales': 'store_id'}, rewrite_config=False)
         for trial in range(1, self.policy['trials'] + 1):
