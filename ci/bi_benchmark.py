@@ -189,8 +189,16 @@ def ramsql_args():
     slots = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))['tables']
     rows = RAMSQL_TABLE_ROWS + [64] * (slots - len(RAMSQL_TABLE_ROWS))
     workers = min(8, len(os.sched_getaffinity(0)))
+    sales = TABLES.index('sales')
+    versions = [max(256, count * 2) for count in rows]
+    versions[sales] = rows[sales] + 65536
+    versions[TABLES.index('accounts')] = 262144
+    integral_words = ['0'] * slots
+    integral_words[sales] = '7'
     return ['--memory', '--insecure-local', '--port', str(PORTS['ramsql']), '--max-clients', str(RAMSQL_MAX_CLIENTS),
-            '--workers', str(workers), '--work-rows', str(RAMSQL_WORK_ROWS), '--table-rows', ','.join(map(str, rows))]
+            '--workers', str(workers), '--work-rows', str(RAMSQL_WORK_ROWS), '--result-rows', '4096',
+            '--tx-writes', '1048576', '--table-rows', ','.join(map(str, rows)),
+            '--table-versions', ','.join(map(str, versions)), '--table-integral-words', ','.join(integral_words)]
 
 
 # ---------------------------------------------------------------- loading
