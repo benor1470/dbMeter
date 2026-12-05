@@ -3,7 +3,7 @@ name: RamSQL BI patch evidence
 on:
   workflow_dispatch:
   push:
-    branches: [ci/ramsql-bi-044, ci/ramsql-bi-044-categories]
+    branches: [ci/ramsql-bi-044, ci/ramsql-bi-044-categories, ci/ramsql-grouped-semijoin-bitmap]
     paths:
       - .github/workflows/ramsql-bi-patch.yml
       - ci/versions.json
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        workload: ${{ fromJSON(github.ref_name == 'ci/ramsql-bi-044-categories' && '["paired-categories"]' || '["paired-rollups", "paired-subqueries"]') }}
+        workload: ${{ fromJSON(github.ref_name == 'ci/ramsql-grouped-semijoin-bitmap' && '["paired-semijoin"]' || github.ref_name == 'ci/ramsql-bi-044-categories' && '["paired-categories"]' || '["paired-rollups", "paired-subqueries"]') }}
     uses: ./.github/workflows/production-benchmarks.yml
     with:
       workload: analytics
