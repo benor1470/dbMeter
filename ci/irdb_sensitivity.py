@@ -27,6 +27,8 @@ POLICY = dict(trials=2, ramp=3, warmup=8, seconds=30, rows=2000000)
 WORKLOADS.update({f'paired-{workload}': WORKLOADS[workload] for workload in ('rollups', 'subqueries')})
 WORKLOADS['paired-categories'] = ('analytics', ('q04_segment_country_discount',))
 WORKLOADS['paired-semijoin'] = ('analytics', ('q06_nested_in',))
+WORKLOADS['paired-threshold'] = ('analytics', ('q05_above_avg_customers',))
+CLASSIC = ('repeated', 'paired-threshold')
 
 
 class Sensitivity(ProductionCampaign):
@@ -56,7 +58,7 @@ class Sensitivity(ProductionCampaign):
             self.report['ramsql_candidate'] = provenance
         self.report.update(suite='irdb-sensitivity', case=case, policy=POLICY, cases=scenarios,
                            clients=self.clients,
-                           sql='repeated classic statements' if case == 'repeated' else 'reviewer BI variable SQL',
+                           sql='repeated classic statements' if case in CLASSIC else 'reviewer BI variable SQL',
                            reference=dict(version=VERSIONS['irdb']['version'], settings={name: SETTINGS.get(name, SETTINGS['irdb-reviewer'])
                                           for name, engine in self.variants.items() if engine == 'irdb'}))
         self.save()
@@ -70,7 +72,7 @@ class Sensitivity(ProductionCampaign):
         return super().irdb_database()
 
     def sql_folder(self, engine):
-        return 'sql' if self.case == 'repeated' else super().sql_folder(engine)
+        return 'sql' if self.case in CLASSIC else super().sql_folder(engine)
 
     def prepare_trial(self, engine, variant, trial):
         if self.case not in ('indexed', 'ramsql-layout'):
