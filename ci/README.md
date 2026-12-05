@@ -197,6 +197,7 @@ The `indexed-drilldown` scope compares each engine with and without an index
 on `sales.store_id` at eight clients. RamSQL and PostgreSQL use a secondary
 index. The RamSQL 0.4.3 compact integral layout rejects secondary-index DDL, so
 the comparison includes the general row layout both with and without the index.
+Both general row configurations reserve a full-size spare slot for the index build.
 The `ramsql-layout` scope repeats only the three RamSQL configurations. IRDB uses
 its clustered index while keeping the caches disabled.
 Indexes are built and the loaded data checked before each configuration is

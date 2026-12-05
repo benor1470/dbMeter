@@ -178,6 +178,11 @@ class ProductionCampaign(Campaign):
         budgets = [max(rows, 16) for rows in self.rows.values()] + [1] * (caps['tables'] - len(self.rows))
         versions = [max(2, min(rows, 16000000) + 65536) if table == 'sales' else max(rows * 2, 256)
                     for table, rows in self.rows.items()]
+        if variant in ('ramsql-row', 'ramsql-row-indexed'):
+            # RamSQL 0.4.3 rebuilds the table into a spare slot when adding an index.
+            rebuild_slot = len(self.rows)
+            budgets[rebuild_slot] = self.rows['sales']
+            versions.append(versions[list(self.rows).index('sales')])
         if self.workload == 'transactions':
             versions = [65536]
         versions += [2] * (caps['tables'] - len(versions))

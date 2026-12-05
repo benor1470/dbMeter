@@ -102,7 +102,8 @@ class Sensitivity(ProductionCampaign):
                 rows.append(row)
         complete = not self.report['gaps'] and all(row['verified'] for row in rows)
         result = {key: self.report[key] for key in ('case', 'cases', 'policy', 'dataset', 'sql', 'ci', 'ramsql', 'reference', 'gaps')}
-        result.update(complete=complete, rows=rows)
+        result.update(complete=complete, rows=rows,
+                      ramsql_variant_arguments=self.report.get('ramsql_variant_arguments', {}))
         (self.out / 'sensitivity.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
         heading = f'## IRDB sensitivity · {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {POLICY["trials"]} × {POLICY["seconds"]}s per condition.\n'
         lines = [heading, '| Clients | Engine configuration | Ops/s | p99 ms |', '| ---: | --- | ---: | ---: |']
