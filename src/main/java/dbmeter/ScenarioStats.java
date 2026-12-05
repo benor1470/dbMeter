@@ -12,6 +12,10 @@ final class ScenarioStats {
 
     final Histogram latency = new Histogram();
     long errors;
+    /** Executions whose result differed from scenario.<name>.expect.csv. */
+    long wrong;
+    /** Measured executions compared with scenario.<name>.expect.csv (0 when the scenario has none). */
+    long verified;
     long rows;
     final Map<String, Long> errorMessages = new LinkedHashMap<>();
     /** epoch second -> {count, errors, sumMicros, maxMicros}; wall-clock keys line up across machines. */
@@ -24,6 +28,11 @@ final class ScenarioStats {
         t[0]++;
         t[2] += micros;
         t[3] = Math.max(t[3], micros);
+    }
+
+    void wrong(String message) {
+        wrong++;
+        addMessage("WRONG RESULT: " + message, 1);
     }
 
     void error(String message, long endMs) {
@@ -46,6 +55,8 @@ final class ScenarioStats {
     void merge(ScenarioStats o) {
         latency.merge(o.latency);
         errors += o.errors;
+        wrong += o.wrong;
+        verified += o.verified;
         rows += o.rows;
         o.errorMessages.forEach(this::addMessage);
         for (Map.Entry<Long, long[]> e : o.timeline.entrySet()) {
@@ -62,6 +73,8 @@ final class ScenarioStats {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("count", latency.count);
         m.put("errors", errors);
+        m.put("wrong", wrong);
+        m.put("verified", verified);
         m.put("rows", rows);
         m.put("latencyMicros", latency.toJson());
         m.put("errorMessages", new LinkedHashMap<>(errorMessages));
@@ -81,6 +94,8 @@ final class ScenarioStats {
         ScenarioStats s = new ScenarioStats();
         s.latency.merge(Histogram.fromJson(Json.obj(m.get("latencyMicros"))));
         s.errors = Json.num(m.get("errors"));
+        s.wrong = Json.num(m.get("wrong"));
+        s.verified = Json.num(m.get("verified"));
         s.rows = Json.num(m.get("rows"));
         Json.obj(m.get("errorMessages")).forEach((k, v) -> s.errorMessages.put(k, Json.num(v)));
         for (Map.Entry<String, Object> e : Json.obj(m.get("timeline")).entrySet()) {

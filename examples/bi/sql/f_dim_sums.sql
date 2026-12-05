@@ -1,0 +1,11 @@
+SELECT (SELECT SUM(region_id) FROM stores) AS store_regions,
+       (SELECT SUM(category_id) FROM products) AS product_cats,
+       (SELECT SUM(unit_price_cents) FROM products) AS prices,
+       (SELECT SUM(unit_cost_cents) FROM products) AS costs,
+       (SELECT SUM(launch_year) FROM products) AS launch_years,
+       (SELECT SUM(signup_year) FROM customers) AS signup_years,
+       (SELECT SUM(yr) FROM days) AS day_yrs,
+       (SELECT SUM(qtr) FROM days) AS day_qtrs,
+       (SELECT SUM(mon) FROM days) AS day_mons,
+       (SELECT SUM(dow) FROM days) AS day_dows,
+       (SELECT SUM(is_weekend) FROM days) AS weekend_days

@@ -25,6 +25,7 @@ Drivers live in `drivers/`. The examples are:
 - **`examples/sales-agg`**: large aggregations over a deterministic 5M-row star schema on PostgreSQL. It uses joins, `ROLLUP`, window functions, `COUNT(DISTINCT)`, CTEs and a parameterized query. `gen_expected.py` recomputes every expected result in Python from the same formulas as the schema, so `check` validates the database against an independent implementation. Run `check` first, because it builds the data. After that, run `load`.
 - **`examples/ramsql`**: [RAMSQL](https://github.com/SB0LTD/ramsql) through the stock PostgreSQL JDBC driver. Start it with `ramsql.exe --memory --insecure-local --port 5433`. RAMSQL 0.3.0-alpha.2 has no joins or aggregates yet, and its default profile allows 512 rows per table. So the workload uses PK lookups, filtered scans, single-row updates and transactions. `gen.py` produces the data and the expected results. To run the same workload on PostgreSQL for comparison, add `--set jdbc.url=jdbc:postgresql://localhost:5432/postgres --set "connection.init.sql=CREATE SCHEMA IF NOT EXISTS dbmeter_ramsql; SET search_path TO dbmeter_ramsql" --set check.z_gap_aggregates.enabled=false --set run.databaseLabel=`.
 
+- **`examples/bi`**: a BI workload for many concurrent users on PostgreSQL, IRDB and RAMSQL with identical data. `gen.py` writes a deterministic retail star schema (2M sales rows by default) as CSV files and computes every expected result in plain Python; `load.ps1 -Engine pg|ramsql|irdb` loads the same files into each engine, and fingerprint checks (`f_*`) prove the data is identical. The 16 queries cover many aggregates, CASE pivots, `COUNT(DISTINCT)`, HAVING, CROSS JOIN + LEFT JOIN grids, scalar, `IN`, `NOT IN` and correlated subqueries, CTEs, `RANK()` and a manual rollup with `UNION ALL`. Every load scenario carries `expect.csv`, so each execution under concurrency is verified. `rw_transfer` + `rw_audit` test isolation: concurrent transfers must never change the total that an audit sees. `run_load.ps1 -Engine X` runs 1/8/32/48 users plus the read/write test; `summarize.py` puts the engines side by side. Start one server at a time (`start_ramsql.ps1` for RAMSQL). To test a new RAMSQL build against PostgreSQL and IRDB in one command, see [Testing a new RAMSQL build](#testing-a-new-ramsql-build-the-usual-workflow).
 - **`examples/sales-agg/irdb.properties`**: the same 5M-row workload and the same expected results on InMemory.Net IRDB, through the adapter described below. The queries in `sql-irdb/` change only what IRDB's dialect requires. IRDB has no `ROLLUP` (q4 uses `UNION ALL` instead), no `to_char` (it uses `FORMAT`), no `DATE '…'` literals, no `NULLS LAST`, and no window functions over CTE columns. Two aliases don't work as written: `rows` is reserved, and an alias of `month` comes back as `m`. The data is copied from PostgreSQL with `CopyToIrdb`; the command is in the config header.
 
 `tools/` (git-ignored) holds local database servers: the RAMSQL release binary and the InMemory.Net IRDB server. IRDB's subquery cache is on by default. It made q5 look about 10× faster when the same query was repeated, so `irdb.ini` sets `nocache=true` for honest load numbers.
@@ -40,7 +41,7 @@ IRDB ships only a Java client, `jirdb` (`irdb.IPClient`), not a JDBC driver. `ir
 
 ## Configuration (`.properties`)
 
-Relative paths resolve against the config file's directory. Use forward slashes in paths, because `\` is an escape character in `.properties` files. Values can reference `${env:NAME}`, `${sys:name}` or `${other.key}`, each with an optional default: `${env:PGHOST:-localhost}`. You can override any key from the command line with `--set key=value`.
+Relative paths resolve against the config file's directory. `include=common.properties[,more.properties]` loads shared files first; the including file overrides them, and relative paths still resolve against the including file's directory. Use forward slashes in paths, because `\` is an escape character in `.properties` files. Values can reference `${env:NAME}`, `${sys:name}` or `${other.key}`, each with an optional default: `${env:PGHOST:-localhost}`. You can override any key from the command line with `--set key=value`.
 
 ### Connection
 
@@ -82,6 +83,7 @@ Parameters use `:{name[:type]}` and are bound as real JDBC parameters, so statem
 | `load.setup.*` / `load.teardown.*` | – | `.file`/`.sql` scripts, `.continueOnError=true` |
 | `load.startAt` | now | synchronized start time (same as `--start-at`) |
 | `run.id`, `run.node`, `run.out` | timestamp, host name, `reports` | report identity and location |
+| `run.tag.<name>` | – | free-form labels saved in the report's `tags` (e.g. `run.tag.variant=nocache`) |
 
 Each scenario is defined as `scenario.<name>.*`:
 
@@ -93,8 +95,10 @@ Each scenario is defined as `scenario.<name>.*`:
 | `.rollback` | roll back instead of commit, so write tests leave no data behind |
 | `.params.file`, `.params.mode` | CSV file with a header row; `sequential` (shared cursor) or `random` |
 | `.thinkTime` | pause after each execution |
+| `.expect.csv` (+ `.expect.ordered=true`) | verify the last result set of **every** execution, compared like `check`; mismatches are counted in the `wrong` column and listed as `WRONG RESULT: …` |
+| `.expect.column` | a column of the params file naming each row's own expected CSV (relative to the params file), so queries whose answer depends on the parameter are verified too; this catches caches that ignore parameters |
 
-Every result set is read to the end, so each timing includes the fetch. Errors are counted and grouped by message, the transaction is rolled back, and a broken connection is reopened.
+Every result set is read to the end, so each timing includes the fetch. With `.expect.csv`, its values are also captured and compared, so thread-safety bugs that return wrong answers under concurrency show up as `wrong`, separately from errors. Errors are counted and grouped by message, the transaction is rolled back, and a broken connection is reopened.
 
 ### Checks
 
@@ -139,6 +143,29 @@ dbmeter compare reports/pg-agg reports/irdb-agg-nocache reports/ramsql-agg --out
 ```
 
 Some servers report another product's identity; RAMSQL, for example, reports PostgreSQL 16.0. For those, set `run.databaseLabel` so that reports name the real database.
+
+## Results history (`results/all_runs.csv`)
+
+`python -I results/collect.py` reads every run report under `reports/` (which is git-ignored) and merges it into `results/all_runs.csv`: one row per run and scenario plus a TOTAL row, with engine (label or product + version), users, queries/s, latency percentiles, verified, wrong and errors, and the run's tags. Check logs (`checks.txt` next to reports) go to `results/all_checks.csv`. Rows stay in the CSVs even after their report folder is deleted, so they are the permanent record across database versions. `examples/bi/run_load.ps1` runs it after every test.
+
+### Testing a new RAMSQL build (the usual workflow)
+
+```powershell
+cd examples\bi
+.\run_ramsql.ps1 -Exe ..\..\tools\ramsql-bin\<build>\ramsql.exe        # ~10 min; -Label "RAMSQL x.y (commit)" optional
+```
+
+It stops IRDB, starts the build alone, loads the BI data, runs the cache-proof mix at 1/8/32/48 users plus the read/write test, stops the server, keeps the PC awake meanwhile, and then runs `results/compare.py`. That report (`results/latest_comparison.md`) puts the build next to the newest PostgreSQL and IRDB baselines: queries/s and latency per user count, correctness (verified/wrong/errors, checks), per-query latency at 32 users, read/write isolation, and the change from the previous RAMSQL build. Baselines are re-used until they are re-run with `.\run_baselines.ps1` (needed only when PostgreSQL, IRDB or the suite changes). `python -I results/compare.py --dashboard DIR` also writes the dashboard's CSV files.
+
+### The cache-proof BI mix
+
+Each user picks one of 19 queries at random per execution. A result cache cannot make them look faster:
+
+- `sql-nocache/` (generated by `make_nocache.py`) adds an always-true `s.id <> :{$rand(...)}` to every scan of `sales`, so no statement and parameter set repeats. CTEs are inlined as derived tables; q10 uses a hand-written equivalent (`nocache-src/`) because plain inlining makes PostgreSQL re-aggregate per store.
+- p01/p11/p12/q16 take random parameters whose answers differ, each checked against its own expected file (`expect.column`), which catches a cache that ignores parameters.
+- IRDB fails q05 and q09 with any bound parameter, so `sql-nocache-irdb/` keeps those two as written (tagged `not_busted`). IRDB's subquery cache is off (`nocache=true`).
+
+`run_load.ps1 -Classic` runs the earlier fixed-text 16-query mix. Every run is tagged `variant=cacheproof` or `classic`, and `compare.py` only compares runs of the same variant.
 
 ## Reports
 

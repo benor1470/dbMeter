@@ -56,6 +56,18 @@ final class ParamSource {
         return new Row(index, rows.get(i));
     }
 
+    /** Distinct non-empty values of one column, in file order. */
+    java.util.Set<String> distinct(String column) {
+        int i = index.get(column);
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (String[] r : rows) {
+            if (i < r.length && r[i] != null && !r[i].isEmpty()) {
+                out.add(r[i]);
+            }
+        }
+        return out;
+    }
+
     boolean hasColumn(String name) {
         return index.containsKey(name);
     }

@@ -21,7 +21,7 @@ final class Compare {
         sb.append('\n');
         StringBuilder head = new StringBuilder(String.format(Locale.ROOT, "%-24s", "scenario"));
         for (int i = 0; i < runs.size(); i++) {
-            head.append(String.format(Locale.ROOT, " | %-3s %9s %8s %8s %7s", letter(i), "tps", "p50 ms", "p99 ms", "errors"));
+            head.append(String.format(Locale.ROOT, " | %-3s %9s %8s %8s %7s", letter(i), "tps", "p50 ms", "p99 ms", "err+bad"));
         }
         sb.append(head).append('\n');
         for (String scenario : scenarios(runs)) {
@@ -36,7 +36,7 @@ final class Compare {
                 boolean ok = h.count > 0;
                 sb.append(String.format(Locale.ROOT, " | %-3s %9s %8s %8s %7d", "",
                         String.format(Locale.ROOT, "%.1f", h.count / r.windowSeconds()),
-                        ok ? Util.ms(h.percentile(50)) : "-", ok ? Util.ms(h.percentile(99)) : "-", s.errors));
+                        ok ? Util.ms(h.percentile(50)) : "-", ok ? Util.ms(h.percentile(99)) : "-", s.errors + s.wrong));
             }
             sb.append('\n');
         }

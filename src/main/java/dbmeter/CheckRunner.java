@@ -257,65 +257,17 @@ final class CheckRunner {
     }
 
     private static void compareCsv(Path file, Captured actual, boolean ordered, Result r) throws IOException {
-        if (!Files.isRegularFile(file)) {
-            r.failures.add("expected CSV not found: " + file);
+        Expected expected;
+        try {
+            expected = Expected.load(file, ordered);
+        } catch (ConfigException e) {
+            r.failures.add(e.getMessage());
             return;
         }
-        List<List<String>> data = Csv.read(file);
-        if (data.isEmpty()) {
-            r.failures.add("expected CSV is empty (it needs a header row): " + file);
-            return;
-        }
-        List<String> header = data.get(0);
-        List<List<String>> expected = data.subList(1, data.size());
-        if (header.size() != actual.columns.size()) {
-            r.failures.add("expected " + header.size() + " column(s) " + header + ", got " + actual.columns.size()
-                    + " " + actual.columns);
-            return;
-        }
-        for (int i = 0; i < header.size(); i++) {
-            if (header.get(i) == null || !header.get(i).equalsIgnoreCase(actual.columns.get(i))) {
-                r.failures.add("column " + (i + 1) + ": expected '" + header.get(i) + "', got '" + actual.columns.get(i) + "'");
-            }
-        }
-        if (expected.size() != actual.rows.size()) {
-            r.failures.add("expected " + expected.size() + " row(s), got " + actual.rows.size());
-        }
-        if (ordered) {
-            int diffs = 0;
-            for (int i = 0; i < Math.max(expected.size(), actual.rows.size()) && diffs < MAX_DIFFS; i++) {
-                List<String> e = i < expected.size() ? expected.get(i) : null;
-                List<String> a = i < actual.rows.size() ? actual.rows.get(i) : null;
-                if (e == null || a == null || !key(e).equals(key(a))) {
-                    r.failures.add("row " + (i + 1) + ": expected " + show(e) + ", got " + show(a));
-                    diffs++;
-                }
-            }
-        } else {
-            Map<String, List<String>> shown = new LinkedHashMap<>();
-            Map<String, Integer> balance = new LinkedHashMap<>();
-            for (List<String> e : expected) {
-                shown.putIfAbsent(key(e), e);
-                balance.merge(key(e), 1, Integer::sum);
-            }
-            for (List<String> a : actual.rows) {
-                shown.putIfAbsent(key(a), a);
-                balance.merge(key(a), -1, Integer::sum);
-            }
-            int missing = 0;
-            int unexpected = 0;
-            for (Map.Entry<String, Integer> e : balance.entrySet()) {
-                int n = e.getValue();
-                if (n > 0 && missing++ < MAX_DIFFS) {
-                    r.failures.add("missing row" + (n > 1 ? " (x" + n + ")" : "") + ": " + show(shown.get(e.getKey())));
-                } else if (n < 0 && unexpected++ < MAX_DIFFS) {
-                    r.failures.add("unexpected row" + (n < -1 ? " (x" + -n + ")" : "") + ": " + show(shown.get(e.getKey())));
-                }
-            }
-        }
+        r.failures.addAll(expected.diff(actual.columns, actual.rows));
     }
 
-    private static String key(List<String> row) {
+    static String key(List<String> row) {
         StringBuilder sb = new StringBuilder();
         for (String v : row) {
             sb.append(canon(v)).append('\u001f');
@@ -323,7 +275,7 @@ final class CheckRunner {
         return sb.toString();
     }
 
-    private static String show(List<String> row) {
+    static String show(List<String> row) {
         return row == null ? "(no row)" : Arrays.toString(row.toArray());
     }
 
@@ -340,7 +292,7 @@ final class CheckRunner {
         return v;
     }
 
-    private static String normalize(Object o) throws SQLException {
+    static String normalize(Object o) throws SQLException {
         if (o == null) {
             return null;
         }

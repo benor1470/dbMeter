@@ -32,11 +32,36 @@ final class Config {
     static Config load(Path file, Map<String, String> overrides) throws IOException {
         Path abs = file.toAbsolutePath().normalize();
         Config c = new Config(abs.getParent());
-        try (Reader r = Files.newBufferedReader(abs, StandardCharsets.UTF_8)) {
-            c.props.load(r);
-        }
+        c.props.putAll(read(abs, 0));
         c.props.putAll(overrides);
         return c;
+    }
+
+    /**
+     * Reads a file plus the files named by its include=a.properties,b.properties (relative to it, loaded first,
+     * so the including file overrides them). Relative paths in included files resolve against the main config's
+     * directory, so keep them side by side.
+     */
+    private static Properties read(Path file, int depth) throws IOException {
+        if (depth > 8) {
+            throw new ConfigException("include nested too deeply at " + file);
+        }
+        Properties own = new Properties();
+        try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            own.load(r);
+        }
+        Properties all = new Properties();
+        String inc = own.getProperty("include");
+        if (inc != null) {
+            for (String name : inc.split(",")) {
+                if (!name.trim().isEmpty()) {
+                    all.putAll(read(file.getParent().resolve(name.trim()).normalize(), depth + 1));
+                }
+            }
+        }
+        all.putAll(own);
+        all.remove("include");
+        return all;
     }
 
     String get(String key) {

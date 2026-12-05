@@ -29,6 +29,7 @@ final class LoadRunner {
     private final Db db;
     private final List<Scenario> scenarios;
     private final String runId;
+    private final java.util.Properties tags;
     private final String node;
     private final long startAtMs;
 
@@ -46,6 +47,8 @@ final class LoadRunner {
 
     private final LongAdder ops = new LongAdder();
     private final LongAdder errs = new LongAdder();
+    private final LongAdder wrongs = new LongAdder();
+    private final LongAdder verified = new LongAdder();
     private final AtomicInteger active = new AtomicInteger();
     private final CountDownLatch completed = new CountDownLatch(1);
     private volatile boolean stop;
@@ -58,6 +61,7 @@ final class LoadRunner {
         this.db = db;
         this.scenarios = scenarios;
         this.runId = runId;
+        this.tags = c.withPrefix("run.tag.");
         this.node = node;
         this.startAtMs = startAtMs;
         threads = c.getInt("load.threads", 1);
@@ -136,6 +140,7 @@ final class LoadRunner {
 
         RunResult result = new RunResult();
         result.runId = runId;
+        tags.forEach((k, v) -> result.tags.put((String) k, v));
         result.database.putAll(dbInfo);
         if (databaseLabel != null && !databaseLabel.isEmpty()) {
             result.database.put("label", databaseLabel);
@@ -211,9 +216,9 @@ final class LoadRunner {
             if (!alive || now - lastPrint >= reportIntervalMs * 1_000_000L) {
                 long total = ops.sum();
                 double secs = (now - lastPrint) / 1e9;
-                System.out.printf(Locale.ROOT, "[%7.1fs] %-8s ops %10d  %9.1f/s  errors %6d  active %d/%d%n",
+                System.out.printf(Locale.ROOT, "[%7.1fs] %-8s ops %10d  %9.1f/s  errors %6d  wrong %6d/%d  active %d/%d%n",
                         (now - baseNanos) / 1e9, phase(now), total, (total - lastOps) / Math.max(secs, 0.001),
-                        errs.sum(), active.get(), threads);
+                        errs.sum(), wrongs.sum(), verified.sum(), active.get(), threads);
                 lastOps = total;
                 lastPrint = now;
             }
@@ -332,6 +337,9 @@ final class LoadRunner {
                     autoCommit = !s.transaction;
                 }
                 long rows = 0;
+                captured = null;
+                Expected exp = s.expectedFor(row);
+                capture = exp != null;
                 for (BoundSql b : s.statements) {
                     PreparedStatement ps = prepare(b);
                     b.bind(ps, row, this);
@@ -349,6 +357,21 @@ final class LoadRunner {
                     st.success(micros, rows, System.currentTimeMillis());
                 }
                 ops.increment();
+                if (exp != null) {
+                    List<String> diff = captured == null
+                            ? java.util.Collections.singletonList("no result set")
+                            : exp.diff(capturedColumns, captured);
+                    verified.increment();
+                    if (measured) {
+                        st.verified++;
+                    }
+                    if (!diff.isEmpty()) {
+                        wrongs.increment();
+                        if (measured) {
+                            st.wrong(Util.truncate(String.join("; ", diff), 300));
+                        }
+                    }
+                }
             } catch (Exception e) {
                 if (measured) {
                     st.error(Util.truncate(Util.describe(e), 300), System.currentTimeMillis());
@@ -377,14 +400,38 @@ final class LoadRunner {
             return ps;
         }
 
-        /** Reads every result set to the end and returns rows fetched plus rows updated. */
+        private boolean capture;
+        private List<String> capturedColumns;
+        private List<List<String>> captured;
+
+        /**
+         * Reads every result set to the end and returns rows fetched plus rows updated. With capture on, the
+         * values of each result set are kept (normalized like check), so the last one can be verified.
+         */
         private long consume(Statement st, boolean isResultSet) throws SQLException {
             long rows = 0;
             while (true) {
                 if (isResultSet) {
                     try (ResultSet rs = st.getResultSet()) {
-                        while (rs.next()) {
-                            rows++;
+                        if (capture) {
+                            int n = rs.getMetaData().getColumnCount();
+                            capturedColumns = new ArrayList<>(n);
+                            for (int i = 1; i <= n; i++) {
+                                capturedColumns.add(rs.getMetaData().getColumnLabel(i));
+                            }
+                            captured = new ArrayList<>();
+                            while (rs.next()) {
+                                rows++;
+                                List<String> r = new ArrayList<>(n);
+                                for (int i = 1; i <= n; i++) {
+                                    r.add(CheckRunner.normalize(rs.getObject(i)));
+                                }
+                                captured.add(r);
+                            }
+                        } else {
+                            while (rs.next()) {
+                                rows++;
+                            }
                         }
                     }
                 } else {

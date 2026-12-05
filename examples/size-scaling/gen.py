@@ -140,7 +140,7 @@ HEADERS = {
         "jdbc.user=postgres",
         "jdbc.password=",
         "jdbc.prop.sslmode=disable",
-        "run.databaseLabel=RAMSQL 0.3.0-beta.1",
+        "run.databaseLabel=${env:RAMSQL_LABEL:-RAMSQL}",
         "",
     ],
 }

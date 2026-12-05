@@ -18,6 +18,8 @@ final class RunResult {
     String runId;
     final List<Map<String, Object>> nodes = new ArrayList<>();
     final Map<String, Object> database = new LinkedHashMap<>();
+    /** run.tag.<name>=value from the config: free-form labels such as the query variant or data size. */
+    final Map<String, Object> tags = new LinkedHashMap<>();
     long measuredStartMs;
     long measuredEndMs;
     final Map<String, ScenarioStats> scenarios = new LinkedHashMap<>();
@@ -46,6 +48,9 @@ final class RunResult {
         if (database.isEmpty()) {
             database.putAll(o.database);
         }
+        if (tags.isEmpty()) {
+            tags.putAll(o.tags);
+        }
         measuredStartMs = Math.min(measuredStartMs, o.measuredStartMs);
         measuredEndMs = Math.max(measuredEndMs, o.measuredEndMs);
         for (Map.Entry<String, ScenarioStats> e : o.scenarios.entrySet()) {
@@ -71,6 +76,9 @@ final class RunResult {
         m.put("measuredEnd", measuredEndMs);
         m.put("nodes", nodes);
         m.put("database", database);
+        if (!tags.isEmpty()) {
+            m.put("tags", tags);
+        }
         Map<String, Object> sc = new LinkedHashMap<>();
         scenarios.forEach((k, v) -> sc.put(k, v.toJson()));
         m.put("scenarios", sc);
@@ -90,6 +98,9 @@ final class RunResult {
             r.nodes.add(new LinkedHashMap<>(Json.obj(n)));
         }
         r.database.putAll(Json.obj(m.get("database")));
+        if (m.get("tags") != null) {
+            r.tags.putAll(Json.obj(m.get("tags")));
+        }
         Json.obj(m.get("scenarios")).forEach((k, v) -> r.scenarios.put(k, ScenarioStats.fromJson(Json.obj(v))));
         return r;
     }
@@ -115,8 +126,8 @@ final class RunResult {
                     (start - measuredStartMs) / 1000.0, (end - measuredStartMs) / 1000.0));
         }
         sb.append('\n');
-        String fmt = "%-24s %10s %8s %11s %10s %9s %9s %9s %9s %9s %9s%n";
-        sb.append(String.format(Locale.ROOT, fmt, "scenario", "count", "errors", "rows", "tps", "avg ms",
+        String fmt = "%-24s %10s %8s %8s %11s %10s %9s %9s %9s %9s %9s %9s%n";
+        sb.append(String.format(Locale.ROOT, fmt, "scenario", "count", "errors", "wrong", "rows", "tps", "avg ms",
                 "p50 ms", "p90 ms", "p95 ms", "p99 ms", "max ms"));
         for (Map.Entry<String, ScenarioStats> e : scenarios.entrySet()) {
             row(sb, fmt, e.getKey(), e.getValue(), window);
@@ -139,7 +150,7 @@ final class RunResult {
 
     private static void row(StringBuilder sb, String fmt, String name, ScenarioStats s, double window) {
         Histogram h = s.latency;
-        sb.append(String.format(Locale.ROOT, fmt, Util.truncate(name, 24), h.count, s.errors, s.rows,
+        sb.append(String.format(Locale.ROOT, fmt, Util.truncate(name, 24), h.count, s.errors, s.wrong, s.rows,
                 String.format(Locale.ROOT, "%.1f", h.count / window), Util.ms(h.mean()), Util.ms(h.percentile(50)),
                 Util.ms(h.percentile(90)), Util.ms(h.percentile(95)), Util.ms(h.percentile(99)), Util.ms(h.max)));
     }
