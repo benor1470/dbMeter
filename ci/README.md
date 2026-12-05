@@ -176,6 +176,35 @@ uses segment/discount for dimension group IDs. Changing the diagnostic focus
 does not change any original SQL, expected CSV, weighted mix or advantage-gate
 case. The focused scenario and all trial settings remain in every report.
 
+## IRDB workload and tuning comparison
+
+The **IRDB tuning and workload sensitivity** workflow runs the pinned release,
+PostgreSQL and IRDB against the 2M-row BI fixture. Each case compares all its
+configurations on one runner. The first trial's order is reversed for the
+second trial. Connection setup, ramp-up and warmup precede timing, and dbMeter
+checks every returned result against the existing independent oracle.
+
+The `cache` scope runs prepared customer lookups, changing store drilldowns,
+scan-heavy rollups, subqueries, and a repeated classic SQL mix at one and eight
+clients. It tests Benor's recorded `nocache=true` setting with whole-result
+caching disabled, `nocache=false` with whole-result caching disabled, and both
+caches enabled. Logging is reduced and the IRDB CPU ceiling is left at its
+default. The customer table has an IRDB clustered index on the customer ID.
+In the varying subquery mix, Q05 and Q09 use the unchanged IRDB-compatible
+forms because the vendor driver rejects bound values in those queries.
+
+The `indexed-drilldown` scope compares each engine with and without an index
+on `sales.store_id` at eight clients. RamSQL and PostgreSQL use a secondary
+index. IRDB uses its clustered index while keeping the caches disabled.
+Indexes are built and the loaded data checked before each configuration is
+timed. The full-results cache on repeated read-only SQL and the physical index
+comparison answer different questions about production deployments.
+
+Each `irdb-sensitivity-*` artifact includes `sensitivity.json`, individual
+JDBC reports, correctness checks, settings, and engine provenance. A missing
+trial, failed check or SQL error marks the comparison incomplete. These cases
+are exploratory and have their own report outside the frozen qualification.
+
 ## Evidence for a performance claim
 
 The **Require complete significant-advantage evidence** job fails unless all three
