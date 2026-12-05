@@ -51,6 +51,8 @@ class Sensitivity(ProductionCampaign):
             self.clients = [8]
             self.variants = {'ramsql': 'ramsql', 'ramsql-candidate': 'ramsql',
                              'irdb-reviewer': 'irdb', 'irdb-result-cache': 'irdb'}
+            if case == 'paired-threshold':
+                self.variants.update({'ramsql-cached': 'ramsql', 'ramsql-candidate-cached': 'ramsql'})
             self.candidate = RUNTIME / 'candidate-build/ramsql/bin/ramsql'
             provenance = json.loads((RUNTIME / 'candidate-build/ramsql-provenance.json').read_text())
             if digest(self.candidate) != provenance['binary_sha256']:
@@ -98,7 +100,7 @@ class Sensitivity(ProductionCampaign):
                 if self.variants[variant] == 'irdb':
                     self.variant = variant
                 if self.paired:
-                    self.binary = self.candidate if variant == 'ramsql-candidate' else self.published
+                    self.binary = self.candidate if variant.startswith('ramsql-candidate') else self.published
                 try:
                     self.run_trial(self.variants[variant], trial, variant=variant)
                 except (OSError, KeyError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
@@ -125,10 +127,10 @@ class Sensitivity(ProductionCampaign):
         if self.paired:
             result['ramsql_candidate'] = self.report['ramsql_candidate']
         (self.out / 'sensitivity.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-        heading = f'## IRDB sensitivity · {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {POLICY["trials"]} × {POLICY["seconds"]}s per condition.\n'
+        heading = f'## IRDB sensitivity Â· {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {POLICY["trials"]} Ã— {POLICY["seconds"]}s per condition.\n'
         lines = [heading, '| Clients | Engine configuration | Ops/s | p99 ms |', '| ---: | --- | ---: | ---: |']
         for row in rows:
-            values = f'{row["rate"]:.2f} | {row["p99_ms"]:.2f}' if row['verified'] else 'Incomplete | —'
+            values = f'{row["rate"]:.2f} | {row["p99_ms"]:.2f}' if row['verified'] else 'Incomplete | â€”'
             lines.append(f'| {row["clients"]} | {row["variant"]} | {values} |')
         if self.report['gaps']:
             lines.extend(['', *[f'- {gap}' for gap in self.report['gaps']]])
