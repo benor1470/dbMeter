@@ -19,7 +19,7 @@ permissions:
 jobs:
   measure:
     runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 210
+    timeout-minutes: 240
     env:
       WORKLOAD: ${{ inputs.workload }}
       PROFILE: ${{ inputs.profile }}
