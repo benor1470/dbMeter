@@ -104,11 +104,13 @@ class ProductionCampaign(Campaign):
     def sql_folder(self, engine):
         return 'sql-nocache-irdb' if engine == 'irdb' else 'sql-nocache'
 
+    def irdb_database(self):
+        return 'live_sales_subset' + ('_clustered' if self.workload == 'service' else '')
+
     def jdbc(self, engine, verb, extra):
         config = self.bi / ('pg' if engine == 'postgres' else engine)
         if engine == 'irdb':
-            db = 'live_sales_subset' + ('_clustered' if self.workload == 'service' else '')
-            url = f'jdbc:irdb://127.0.0.1:{self.port[engine]}/{db}'
+            url = f'jdbc:irdb://127.0.0.1:{self.port[engine]}/{self.irdb_database()}'
         else:
             database = 'ramsql' if engine == 'ramsql' else 'postgres'
             url = f'jdbc:postgresql://127.0.0.1:{self.port[engine]}/{database}?sslmode=disable'
@@ -228,6 +230,9 @@ class ProductionCampaign(Campaign):
             raise RuntimeError(f'{name} failed')
         check_xml(report, set(cases))
 
+    def prepare_trial(self, engine, label, trial):
+        """Apply workload-specific database settings before the correctness check."""
+
     def run_trial(self, engine, trial, variant=None):
         label = variant or engine
         with (self.running_ramsql(trial) if engine == 'ramsql' else self.running(engine)):
@@ -235,6 +240,7 @@ class ProductionCampaign(Campaign):
                 if engine == 'postgres':
                     self.sql(engine, f'postgres-{trial}-reset', 'DROP SCHEMA IF EXISTS bi CASCADE')
                 self.seed(engine, trial)
+            self.prepare_trial(engine, label, trial)
             if self.workload == 'transactions' and engine == 'postgres':
                 self.sql(engine, f'postgres-{trial}-durability', "DO $$ BEGIN IF current_setting('fsync') <> 'on' OR current_setting('synchronous_commit') <> 'on' OR current_setting('full_page_writes') <> 'on' THEN RAISE EXCEPTION 'Durable settings are required'; END IF; END $$")
             self.check(engine, f'{label}-{trial}-baseline', ('z_accounts',) if self.workload == 'transactions' else FINGERPRINTS)

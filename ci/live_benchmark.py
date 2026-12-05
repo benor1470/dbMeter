@@ -368,28 +368,33 @@ class Campaign:
     def irdb_settings(self):
         return irdb_settings()
 
-    def prepare_irdb_indexes(self, tables=None):
+    def prepare_irdb_indexes(self, tables=None, *, columns=None, rewrite_config=True):
         source = 'live_' + self.suite.replace('-', '_')
         indexed = source + '_clustered'
         if tables is None:
             tables = irdb_index_tables(self.suite)
         classpath = os.pathsep.join(str(ROOT / f'drivers/{name}') for name in
                                    ('jirdb-2025-02-02.jar', 'fastutil-8.5.15.jar'))
+        definitions = [f'{table}:{rows}' + (f':{columns[table]}' if columns and table in columns else '')
+                       for table, rows in tables.items()]
         command = ['java', '-Xms32m', '-Xmx256m', '-cp', classpath,
                    ROOT / 'ci/IrdbClusteredReference.java', str(self.port['irdb']), source, indexed,
-                   ','.join(f'{table}:{rows}' for table, rows in tables.items())]
+                   ','.join(definitions)]
         with self.running('irdb'):
             if self.command('irdb-clustered-index-setup', command):
                 raise RuntimeError('Vendor clustered index preparation or verification failed')
-        config = self.configs['irdb']
-        original = config.read_text()
-        old = f'jdbc:irdb://127.0.0.1:{self.port["irdb"]}/{source}'
-        if original.count(old) != 1:
-            raise ValueError('Expected exactly one original IRDB JDBC URL')
-        config.write_text(original.replace(old, old + '_clustered'))
+        if rewrite_config:
+            config = self.configs['irdb']
+            original = config.read_text()
+            old = f'jdbc:irdb://127.0.0.1:{self.port["irdb"]}/{source}'
+            if original.count(old) != 1:
+                raise ValueError('Expected exactly one original IRDB JDBC URL')
+            config.write_text(original.replace(old, old + '_clustered'))
         self.report['irdb_reference'] = dict(pin=VERSIONS['irdb'], clustered_indexes=tables,
                                              database=indexed, settings=self.irdb_settings().splitlines(),
                                              setup_log='irdb-clustered-index-setup.log')
+        if columns:
+            self.report['irdb_reference']['columns'] = columns
         self.save()
 
     def prepare_configs(self):

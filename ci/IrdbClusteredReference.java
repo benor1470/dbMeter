@@ -23,13 +23,17 @@ class IrdbClusteredReference {
         String temporary = null;
         String[] definitions = (args.length == 4 ? args[3] : "t_1000000:1000000").split(",");
         String[] tables = new String[definitions.length];
+        String[] columns = new String[definitions.length];
         long[] expected = new long[definitions.length];
         for (int i = 0; i < definitions.length; i++) {
             String[] definition = definitions[i].split(":", -1);
-            if (definition.length != 2 || !definition[0].matches("[a-z][a-z0-9_]*"))
+            if (definition.length < 2 || definition.length > 3 || !definition[0].matches("[a-z][a-z0-9_]*"))
                 throw new IllegalArgumentException("Invalid original table definition");
             tables[i] = definition[0];
             expected[i] = Long.parseLong(definition[1]);
+            columns[i] = definition.length == 3 ? definition[2] : "id";
+            if (!columns[i].matches("[a-z][a-z0-9_]*"))
+                throw new IllegalArgumentException("Invalid clustered index column");
             if (expected[i] <= 0) throw new IllegalArgumentException("Expected positive original row count");
         }
         try {
@@ -40,7 +44,7 @@ class IrdbClusteredReference {
             for (int i = 0; i < tables.length; i++) {
                 String counts = "SELECT COUNT(*) AS n, MIN(id) AS lo, MAX(id) AS hi FROM " + tables[i];
                 verifyRows(client.executeTempDB(temporary, counts), client, "verify original " + tables[i], expected[i]);
-                String index = "CREATE CLUSTERED INDEX ON " + tables[i] + " (id)";
+                String index = "CREATE CLUSTERED INDEX ON " + tables[i] + " (" + columns[i] + ")";
                 verifyRows(client.executeTempDB(temporary, index + ";\n" + counts), client, "build index " + tables[i], expected[i]);
                 System.out.println(index);
             }
