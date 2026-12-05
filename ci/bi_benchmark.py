@@ -21,6 +21,7 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 
 ROOT = Path(__file__).resolve().parent.parent
 BI = ROOT / 'examples/bi'
@@ -39,6 +40,12 @@ def log(message):
     print(message, flush=True)
 
 
+def annotate(level, title, message):
+    """A GitHub annotation (error/warning/notice): readable on the run page without signing in, unlike the log."""
+    text = message.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+    print(f'::{level} title={title}::{text}', flush=True)
+
+
 def run(argv, logfile=None, check=True, env=None, stdin=None):
     """Runs a command, echoing its output to the job log and (optionally) to a file."""
     log('$ ' + ' '.join(map(str, argv)))
@@ -48,9 +55,11 @@ def run(argv, logfile=None, check=True, env=None, stdin=None):
         proc.stdin.write(stdin)
         proc.stdin.close()
     sink = open(logfile, 'a', encoding='utf-8') if logfile else None
+    tail = []
     try:
         for line in proc.stdout:
             sys.stdout.write(line)
+            tail = (tail + [line.rstrip()])[-40:]
             if sink:
                 sink.write(line)
     finally:
@@ -58,7 +67,7 @@ def run(argv, logfile=None, check=True, env=None, stdin=None):
             sink.close()
     code = proc.wait()
     if check and code:
-        raise RuntimeError(f'command failed ({code}): {argv[0]} {argv[1] if len(argv) > 1 else ""}')
+        raise RuntimeError(f'command failed ({code}): ' + ' '.join(map(str, argv))[:300] + '\n' + '\n'.join(tail))
     return code
 
 
@@ -232,7 +241,20 @@ def run_suite(engine, clients, duration, warmup, rw_clients, env):
                                                    '--set', 'run.tag.host=github-actions'],
         out / 'rw.txt', check=False, env=env)
     run(java + ['check', '-c', cfg, '--only', 'z_accounts'], out / 'rw-final.txt', check=False, env=env)
+    annotate('notice', f'{engine} results', engine_summary(out, clients))
     return failures
+
+
+def engine_summary(out, clients):
+    """The checks line and each run's TOTAL row (count, errors, wrong, rows, q/s, latencies), as dbMeter printed them."""
+    lines = []
+    for name in ['checks'] + [f'bi-{n}' for n in clients] + ['rw', 'rw-final']:
+        with contextlib.suppress(OSError):
+            text = (out / f'{name}.txt').read_text(encoding='utf-8', errors='replace')
+            picked = [l for l in text.splitlines() if re.match(r'\s*\d+ check\(s\)', l) or l.startswith(('TOTAL', 'rw_'))
+                      or l.startswith('  rw_transfer ') or 'Exception' in l or l.startswith('FAIL')]
+            lines.append(f'[{name}] ' + (' / '.join(re.sub(r'\s+', ' ', l.strip()) for l in picked[:6]) or 'no summary line'))
+    return '\n'.join(lines)
 
 
 def host_info():
@@ -278,27 +300,44 @@ def main():
     (meta / 'ci-run.json').write_text(json.dumps(info, indent=2) + '\n')
     log(json.dumps(info['host']))
 
-    failures = 0
-    pg_created = False
-    if 'pg' in engines or 'irdb' in engines:
+    failures, errors = 0, []
+
+    def phase(name, body):
+        nonlocal failures
+        log(f'\n########## {name} ##########')
+        try:
+            failures += body() or 0
+        except Exception as error:  # report it, then go on with the other engines
+            errors.append(name)
+            annotate('error', f'{name} failed', ''.join(traceback.format_exception_only(error))[-3500:])
+            traceback.print_exc()
+
+    def pg_phase():
         with postgres(meta):
-            pg_created = True
             load_pg()
             if 'pg' in engines:
-                failures += run_suite('pg', clients, a.duration, a.warmup, a.rw_clients, {})
-    if 'irdb' in engines:
+                return run_suite('pg', clients, a.duration, a.warmup, a.rw_clients, {})
+
+    def irdb_phase():
         with irdb(work, meta, nocache=not a.irdb_subquery_cache):
             with postgres_again(meta):                      # source for CopyToIrdb only, stopped before timing
                 load_irdb()
-            failures += run_suite('irdb', clients, a.duration, a.warmup, a.rw_clients, {})
-    if pg_created:
-        subprocess.run(['docker', 'rm', '-f', PG_CONTAINER], stdout=subprocess.DEVNULL)
-    if 'ramsql' in engines:
+            return run_suite('irdb', clients, a.duration, a.warmup, a.rw_clients, {})
+
+    def ramsql_phase():
         with server([ramsql_binary()] + info['ramsql_args'], PORTS['ramsql'], meta / 'ramsql-server.log'):
             t0 = time.monotonic()
             load_ramsql()
             log(f'Loaded in {time.monotonic() - t0:.0f} s')
-            failures += run_suite('ramsql', clients, a.duration, a.warmup, a.rw_clients, dict(RAMSQL_LABEL=label))
+            return run_suite('ramsql', clients, a.duration, a.warmup, a.rw_clients, dict(RAMSQL_LABEL=label))
+
+    if 'pg' in engines or 'irdb' in engines:
+        phase('PostgreSQL' if 'pg' in engines else 'PostgreSQL load (IRDB source)', pg_phase)
+    if 'irdb' in engines:
+        phase('IRDB', irdb_phase)
+    subprocess.run(['docker', 'rm', '-f', PG_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if 'ramsql' in engines:
+        phase('RAMSQL', ramsql_phase)
 
     run([sys.executable, '-I', ROOT / 'results/collect.py'])
     if 'ramsql' in engines:
@@ -312,6 +351,13 @@ def main():
                     f"RAMSQL server: `{' '.join(info['ramsql_args'])}`\n\n")
             comparison = ROOT / 'results/latest_comparison.md'
             f.write(comparison.read_text(encoding='utf-8') if comparison.exists() else 'No comparison was produced.\n')
+    comparison = ROOT / 'results/latest_comparison.md'
+    if comparison.exists():
+        text = comparison.read_text(encoding='utf-8')
+        m = re.search(r'## Throughput.*?(?=\n## Latency)', text, re.S)
+        annotate('notice', 'Throughput (q/s)', m.group(0) if m else text[:3000])
+    if errors:
+        sys.exit('failed phases: ' + ', '.join(errors))
     if failures:
         sys.exit(f'{failures} engine(s) failed their correctness checks')
 
