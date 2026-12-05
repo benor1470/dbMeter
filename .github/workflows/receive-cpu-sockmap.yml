@@ -1,0 +1,63 @@
+name: Scoped Linux socket redirection vs native references
+
+on:
+  push:
+    branches: [ci/receive-cpu-sockmap-gate]
+
+permissions:
+  contents: read
+
+jobs:
+  lookup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        rows: [100000, 1000000]
+    env:
+      LOOKUP_ROWS: ${{ matrix.rows }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify the harness and install the immutable release
+        run: |
+          python -m unittest discover -s ci -p 'test_*.py'
+          python ci/bootstrap.py ramsql
+          install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
+          cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
+      - name: Build the scoped native socket probe
+        run: python ci/build_loopback_probe.py
+      - name: Restore the pinned native references and build the original JDBC runner
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: |
+          python ci/bootstrap.py dependencies
+          sh build.sh
+      - name: Run the original eight-client lookup against PostgreSQL and IRDB
+        run: >-
+          python ci/qualify_receive_cpu_loopback.py .ci-runtime/loopback/tcp-loopback-probe
+          --suite size-scaling --profile qualification --size-partition "$LOOKUP_ROWS" --lookup-clients 8
+      - name: Score the unchanged per-case thresholds
+        if: always()
+        run: python ci/evidence.py suite --suite size-scaling --size-partition "$LOOKUP_ROWS" --lookup-clients 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-${{ matrix.rows }}-row-lookup-8-clients
+          path: reports/live/size-scaling-${{ matrix.rows }}/
+          if-no-files-found: warn
+          retention-days: 30
