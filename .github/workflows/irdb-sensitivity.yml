@@ -1,0 +1,27 @@
+name: IRDB tuning and workload sensitivity
+
+on:
+  push:
+    branches: [ci/irdb-sensitivity]
+    paths:
+      - .github/workflows/irdb-sensitivity.yml
+      - ci/irdb_sensitivity.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        workload: [lookup, drilldown, rollups, subqueries, repeated]
+    uses: ./.github/workflows/production-benchmarks.yml
+    with:
+      workload: analytics
+      profile: standard
+      clients: '1,8'
+      sensitivity: ${{ matrix.workload }}
+    secrets: inherit

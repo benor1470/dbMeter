@@ -101,6 +101,9 @@ class ProductionCampaign(Campaign):
                                            'IRDB does not provide SQL transactions' for engine in ENGINES})
         self.save()
 
+    def sql_folder(self, engine):
+        return 'sql-nocache-irdb' if engine == 'irdb' else 'sql-nocache'
+
     def jdbc(self, engine, verb, extra):
         config = self.bi / ('pg' if engine == 'postgres' else engine)
         if engine == 'irdb':
@@ -110,11 +113,10 @@ class ProductionCampaign(Campaign):
             database = 'ramsql' if engine == 'ramsql' else 'postgres'
             url = f'jdbc:postgresql://127.0.0.1:{self.port[engine]}/{database}?sslmode=disable'
         drivers = ('build/irdb-jdbc.jar', 'drivers/jirdb-2025-02-02.jar', 'drivers/fastutil-8.5.15.jar') if engine == 'irdb' else ('drivers/postgresql-42.7.4.jar',)
-        sql_folder = 'sql-nocache-irdb' if engine == 'irdb' else 'sql-nocache'
         return ['java', '-Duser.timezone=UTC', '-Xmx512m', '-jar', ROOT / 'build/dbmeter.jar', verb,
                 '--skip-setup', '-c', config.with_suffix('.properties'), '--set', f'run.databaseLabel={engine}',
                 '--set', f'jdbc.url={url}', '--set', 'driver.jar=' + ','.join(str(ROOT / path) for path in drivers),
-                '--set', 'bi.sql=' + sql_folder, *(['--set', 'jdbc.password='] if engine != 'irdb' else []), *extra]
+                '--set', 'bi.sql=' + self.sql_folder(engine), *(['--set', 'jdbc.password='] if engine != 'irdb' else []), *extra]
 
     def generate(self):
         if self.workload == 'transactions':
@@ -226,7 +228,8 @@ class ProductionCampaign(Campaign):
             raise RuntimeError(f'{name} failed')
         check_xml(report, set(cases))
 
-    def run_trial(self, engine, trial):
+    def run_trial(self, engine, trial, variant=None):
+        label = variant or engine
         with (self.running_ramsql(trial) if engine == 'ramsql' else self.running(engine)):
             if engine == 'ramsql' or (engine == 'postgres' and (trial == 1 or self.workload == 'transactions')):
                 if engine == 'postgres':
@@ -234,16 +237,18 @@ class ProductionCampaign(Campaign):
                 self.seed(engine, trial)
             if self.workload == 'transactions' and engine == 'postgres':
                 self.sql(engine, f'postgres-{trial}-durability', "DO $$ BEGIN IF current_setting('fsync') <> 'on' OR current_setting('synchronous_commit') <> 'on' OR current_setting('full_page_writes') <> 'on' THEN RAISE EXCEPTION 'Durable settings are required'; END IF; END $$")
-            self.check(engine, f'{engine}-{trial}-baseline', ('z_accounts',) if self.workload == 'transactions' else FINGERPRINTS)
+            self.check(engine, f'{label}-{trial}-baseline', ('z_accounts',) if self.workload == 'transactions' else FINGERPRINTS)
             for clients in self.clients:
-                name = f'{engine}-{trial}-{clients}'
-                print(f'{engine}, trial {trial}/{self.policy["trials"]}, {clients} clients', flush=True)
+                name = f'{label}-{trial}-{clients}'
+                print(f'{label}, trial {trial}/{self.policy["trials"]}, {clients} clients', flush=True)
                 raw = self.out / name / 'local.json'
                 tail = ['--only', ','.join(self.scenarios), '--run-id', name, '--node', 'local', '--out', raw.parent,
                         '--set', f'load.threads={clients}', '--set', f'load.rampUp={self.policy["ramp"]}s',
                         '--set', f'load.warmup={self.policy["warmup"]}s', '--set', f'load.duration={self.policy["seconds"]}s']
                 code = self.command(name, self.jdbc(engine, 'load', tail), timeout=self.policy['seconds'] + 600)
                 observation = dict(engine=engine, trial=trial, clients=clients, issues=[])
+                if variant:
+                    observation['variant'] = variant
                 try:
                     observation.update(measure(json.loads(raw.read_text()), self.policy, clients, engine, self.scenarios))
                     if code and not observation['issues']:

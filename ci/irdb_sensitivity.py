@@ -1,0 +1,107 @@
+"""Same-host IRDB tuning and workload sensitivity for the published RamSQL binary."""
+import argparse
+import json
+import os
+from statistics import median
+import subprocess
+
+from bootstrap import VERSIONS
+from production_benchmark import ProductionCampaign
+
+
+WORKLOADS = {
+    'lookup': ('service', ('customer_lookup',)),
+    'drilldown': ('analytics', ('q16_store_drilldown',)),
+    'rollups': ('analytics', ('q03_top_products', 'q04_segment_country_discount', 'q14_brand_weekend')),
+    'subqueries': ('analytics', ('q05_above_avg_customers', 'q06_nested_in', 'q09_store_month_stats')),
+    'repeated': ('analytics', ('q03_top_products', 'q04_segment_country_discount', 'q09_store_month_stats')),
+}
+SETTINGS = {
+    'irdb-reviewer': 'nocache=true\nQuerycache=false\nLogAll=false\n',
+    'irdb-subquery': 'nocache=false\nQuerycache=false\nLogAll=false\n',
+    'irdb-result-cache': 'nocache=false\nQuerycache=true\nQuerycache_timeout=20\nLogAll=false\n',
+}
+POLICY = dict(trials=2, ramp=3, warmup=8, seconds=30, rows=2000000)
+
+
+class Sensitivity(ProductionCampaign):
+    def __init__(self, case):
+        workload, scenarios = WORKLOADS[case]
+        super().__init__(workload, 'standard', [1, 8])
+        self.case, self.scenarios = case, scenarios
+        self.policy = POLICY
+        self.variant = 'irdb-reviewer'
+        self.variants = {'ramsql': 'ramsql', 'postgres': 'postgres', **{name: 'irdb' for name in SETTINGS}}
+        self.report.update(suite='irdb-sensitivity', case=case, policy=POLICY, cases=scenarios,
+                           sql='repeated classic statements' if case == 'repeated' else 'reviewer BI variable SQL',
+                           reference=dict(version=VERSIONS['irdb']['version'], settings=SETTINGS))
+        self.save()
+
+    def irdb_settings(self):
+        return SETTINGS[self.variant]
+
+    def sql_folder(self, engine):
+        return 'sql' if self.case == 'repeated' else super().sql_folder(engine)
+
+    def run(self):
+        self.generate()
+        self.prepare_irdb()
+        for trial in range(1, self.policy['trials'] + 1):
+            # The second trial mirrors the first engine order and the client order.
+            order = list(self.variants) if trial == 1 else list(reversed(self.variants))
+            self.clients.sort(reverse=trial != 1)
+            for variant in order:
+                if variant in SETTINGS:
+                    self.variant = variant
+                try:
+                    self.run_trial(self.variants[variant], trial, variant=variant)
+                except (OSError, KeyError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                    self.report['gaps'].append(f'{variant} trial {trial}: {error}')
+                    self.save()
+
+    def publish(self):
+        rows = []
+        for clients in sorted(self.clients):
+            for variant, engine in self.variants.items():
+                windows = [row for row in self.report['observations'] if row['clients'] == clients and row['variant'] == variant]
+                verified = len(windows) == self.policy['trials'] and all(not row['issues'] for row in windows)
+                row = dict(variant=variant, engine=engine, clients=clients, verified=verified, windows=windows)
+                if verified:
+                    for field in ('rate', 'p99_ms'):
+                        row[field] = median(window[field] for window in windows)
+                    row['query_p99_ms'] = {name: median(window['scenarios'][name]['p99_ms'] for window in windows)
+                                           for name in self.scenarios}
+                rows.append(row)
+        complete = not self.report['gaps'] and all(row['verified'] for row in rows)
+        result = {key: self.report[key] for key in ('case', 'cases', 'policy', 'dataset', 'sql', 'ci', 'ramsql', 'reference', 'gaps')}
+        result.update(complete=complete, rows=rows)
+        (self.out / 'sensitivity.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+        heading = f'## IRDB sensitivity · {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {POLICY["trials"]} × {POLICY["seconds"]}s per condition.\n'
+        lines = [heading, '| Clients | Engine configuration | Ops/s | p99 ms |', '| ---: | --- | ---: | ---: |']
+        for row in rows:
+            values = f'{row["rate"]:.2f} | {row["p99_ms"]:.2f}' if row['verified'] else 'Incomplete | —'
+            lines.append(f'| {row["clients"]} | {row["variant"]} | {values} |')
+        if self.report['gaps']:
+            lines.extend(['', *[f'- {gap}' for gap in self.report['gaps']]])
+        summary = '\n'.join(lines) + '\n'
+        print(summary, flush=True)
+        if path := os.environ.get('GITHUB_STEP_SUMMARY'):
+            with open(path, 'a', encoding='utf-8') as target:
+                target.write(summary)
+        return complete
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('workload', choices=WORKLOADS)
+    campaign = Sensitivity(parser.parse_args().workload)
+    try:
+        campaign.run()
+    finally:
+        complete = campaign.publish()
+    if not complete:
+        raise SystemExit('Incomplete comparisons. See sensitivity.json and individual trial reports.')
+
+
+if __name__ == '__main__':
+    main()

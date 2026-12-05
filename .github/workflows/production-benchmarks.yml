@@ -12,6 +12,9 @@ on:
       clients:
         required: true
         type: string
+      sensitivity:
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -24,6 +27,7 @@ jobs:
       WORKLOAD: ${{ inputs.workload }}
       PROFILE: ${{ inputs.profile }}
       CLIENTS: ${{ inputs.clients }}
+      SENSITIVITY: ${{ inputs.sensitivity }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,11 +57,16 @@ jobs:
           python ci/bootstrap.py "$([[ "$WORKLOAD" == transactions ]] && printf postgres-dependency || printf dependencies)"
           sh build.sh
       - name: Run matched JDBC trials with correctness checks
-        run: python ci/production_benchmark.py --workload "$WORKLOAD" --profile "$PROFILE" --clients "$CLIENTS"
+        run: |
+          if [[ -n "$SENSITIVITY" ]]; then
+            python ci/irdb_sensitivity.py "$SENSITIVITY"
+          else
+            python ci/production_benchmark.py --workload "$WORKLOAD" --profile "$PROFILE" --clients "$CLIENTS"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: production-benchmark
+          name: ${{ inputs.sensitivity != '' && format('irdb-sensitivity-{0}', inputs.sensitivity) || 'production-benchmark' }}
           path: reports/production/
           if-no-files-found: warn
           retention-days: 30
