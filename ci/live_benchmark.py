@@ -187,16 +187,16 @@ def fresh_seed(original, target):
 
 
 class Campaign:
-    def __init__(self, suite, profile, size_partition=None):
+    def __init__(self, suite, profile, size_partition=None, *, artifact_scope=None):
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         ci_context = actions_context(revision)
         self.suite, self.profile = suite, profile
         self.policy = PROFILES[profile]
         self.cases = cases(suite, size_partition)
         scope = campaign_scope(suite, size_partition)
-        self.out = ROOT / 'reports/live' / scope
+        self.out = ROOT / 'reports' / (artifact_scope or f'live/{scope}')
         self.out.mkdir(parents=True, exist_ok=False)
-        self.work = RUNTIME / scope
+        self.work = RUNTIME / (artifact_scope or scope)
         self.work.mkdir(parents=True, exist_ok=False)
         self.port = {}
         for engine in ENGINES:
@@ -367,10 +367,11 @@ class Campaign:
     def irdb_settings(self):
         return irdb_settings()
 
-    def prepare_irdb_indexes(self):
+    def prepare_irdb_indexes(self, tables=None):
         source = 'live_' + self.suite.replace('-', '_')
         indexed = source + '_clustered'
-        tables = irdb_index_tables(self.suite)
+        if tables is None:
+            tables = irdb_index_tables(self.suite)
         classpath = os.pathsep.join(str(ROOT / f'drivers/{name}') for name in
                                    ('jirdb-2025-02-02.jar', 'fastutil-8.5.15.jar'))
         command = ['java', '-Xms32m', '-Xmx256m', '-cp', classpath,
