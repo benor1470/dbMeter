@@ -176,7 +176,8 @@ class ProductionCampaign(Campaign):
         argv = [self.binary, '--serve', '--insecure-local', '--port', str(self.port['ramsql']), *storage,
                 '--max-clients', str(max(self.clients) + 4), '--workers', str(min(4, len(os.sched_getaffinity(0)))),
                 '--idle-ms', '300000', '--table-rows', ','.join(map(str, budgets)),
-                '--table-versions', ','.join(map(str, versions)), '--work-rows', '65536', '--result-rows', '4096']
+                '--table-versions', ','.join(map(str, versions)),
+                '--work-rows', '262144' if self.workload == 'analytics' else '65536', '--result-rows', '4096']
         if 'sales' in self.rows:
             argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables'])),
                      '--tx-writes', '1048576']
