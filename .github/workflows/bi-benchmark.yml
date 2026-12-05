@@ -1,0 +1,86 @@
+name: BI suite (PostgreSQL / IRDB / RAMSQL)
+
+# The examples/bi flow from the local Windows runs (run_baselines.ps1 + run_ramsql.ps1) on a Linux runner:
+# 24 checks, the cache-proof 19-query BI mix at 1/8/32/48 users with every execution verified, and the
+# read/write invariant test, one engine active at a time. The job summary is results/latest_comparison.md.
+on:
+  push:
+    branches: [main]
+    paths: [ci/bi_benchmark.py, .github/workflows/bi-benchmark.yml]
+  workflow_dispatch:
+    inputs:
+      engines:
+        description: 'Engines, in run order'
+        default: 'pg,irdb,ramsql'
+      clients:
+        description: 'Client counts for the BI mix'
+        default: '1,8,32,48'
+      duration:
+        description: 'Measured time per client count'
+        default: '60s'
+      warmup:
+        description: 'Warmup per client count'
+        default: '15s'
+      irdb_subquery_cache:
+        description: 'IRDB subquery cache on (local runs keep it off: nocache=true)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bi-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bi:
+    name: BI suite, one engine at a time
+    # Same runner selection as the live comparison: a larger runner via the repository variable.
+    runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the pinned RAMSQL release (ci/versions.json)
+        run: python ci/bootstrap.py ramsql
+      - name: Restore the IRDB Java client and pinned dependencies
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: python ci/bootstrap.py dependencies
+      - name: Build dbMeter and the IRDB adapter
+        run: sh build.sh
+      - name: Run the BI suite
+        env:
+          ENGINES: ${{ inputs.engines || 'pg,irdb,ramsql' }}
+          CLIENTS: ${{ inputs.clients || '1,8,32,48' }}
+          DURATION: ${{ inputs.duration || '60s' }}
+          WARMUP: ${{ inputs.warmup || '15s' }}
+          IRDB_CACHE: ${{ inputs.irdb_subquery_cache && '--irdb-subquery-cache' || '' }}
+        run: |
+          python ci/bi_benchmark.py --engines "$ENGINES" --clients "$CLIENTS" \
+            --duration "$DURATION" --warmup "$WARMUP" $IRDB_CACHE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bi-results
+          path: |
+            reports/bi/
+            results/all_runs.csv
+            results/all_checks.csv
+            results/latest_comparison.md
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,320 @@
+"""Runs the BI suite (examples/bi) on a Linux GitHub runner the way it runs locally on Windows.
+
+Same flow as examples/bi/run_baselines.ps1 followed by run_ramsql.ps1: one engine active at a time, the 24 data
+and query checks, the cache-proof 19-query mix at each client count (every execution verified), then the read/write
+invariant test. Reports land in reports/bi/<engine>/<timestamp>-cacheproof/ exactly as locally, and
+results/collect.py + results/compare.py turn them into results/latest_comparison.md.
+
+Prerequisites (see .github/workflows/bi-benchmark.yml): python ci/bootstrap.py ramsql, python ci/bootstrap.py
+dependencies, sh build.sh. Engines: PostgreSQL in Docker (host network, port 5432), IRDB with .NET (port 5060),
+RAMSQL from the pinned release (port 5433; results/collect.py recognises RAMSQL by that port).
+"""
+import argparse
+import contextlib
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+BI = ROOT / 'examples/bi'
+DATA = ROOT / 'build/bi'
+RUNTIME = ROOT / '.ci-runtime'
+VERSIONS = json.loads((ROOT / 'ci/versions.json').read_text())
+PG_IMAGE = VERSIONS['postgres_image']
+PG_CONTAINER = 'dbmeter-bi-postgres'
+PORTS = dict(pg=5432, irdb=5060, ramsql=5433)
+# Same budgets as examples/bi/start_ramsql.ps1, in CREATE order; padded to the build's table slot count.
+RAMSQL_TABLE_ROWS = [16, 512, 64, 4096, 131072, 1024, 2_000_000, 256]
+RAMSQL_MAX_CLIENTS = 56
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def run(argv, logfile=None, check=True, env=None, stdin=None):
+    """Runs a command, echoing its output to the job log and (optionally) to a file."""
+    log('$ ' + ' '.join(map(str, argv)))
+    proc = subprocess.Popen(list(map(str, argv)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            env=dict(os.environ, **(env or {})), stdin=subprocess.PIPE if stdin is not None else None)
+    if stdin is not None:
+        proc.stdin.write(stdin)
+        proc.stdin.close()
+    sink = open(logfile, 'a', encoding='utf-8') if logfile else None
+    try:
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            if sink:
+                sink.write(line)
+    finally:
+        if sink:
+            sink.close()
+    code = proc.wait()
+    if check and code:
+        raise RuntimeError(f'command failed ({code}): {argv[0]} {argv[1] if len(argv) > 1 else ""}')
+    return code
+
+
+def wait_port(port, seconds=120, child=None):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        with socket.socket() as s:
+            s.settimeout(.2)
+            if s.connect_ex(('127.0.0.1', port)) == 0:
+                return
+        if child is not None and child.poll() is not None:
+            raise RuntimeError(f'server on port {port} exited before accepting connections')
+        time.sleep(.2)
+    raise TimeoutError(f'nothing listening on port {port}')
+
+
+def load_ps1_ddl():
+    """The CREATE TABLE statements from examples/bi/load.ps1, so the schema has a single source."""
+    text = (BI / 'load.ps1').read_text(encoding='utf-8')
+    m = re.search(r"\$ddl = @'\r?\n(.*?)\r?\n'@", text, re.S)
+    if not m:
+        raise ValueError('could not find the $ddl here-string in examples/bi/load.ps1')
+    tables = re.search(r"^\$tables = (.*)$", text, re.M).group(1)
+    return m.group(1), re.findall(r"'(\w+)'", tables)
+
+
+DDL, TABLES = load_ps1_ddl()
+
+
+def psql(conn, script=None, command=None, env=None):
+    """psql from the pinned PostgreSQL image (host network), with build/bi mounted at /data."""
+    argv = ['docker', 'run', '--rm', '-i', '--network', 'host', '-v', f'{DATA}:/data:ro']
+    for k, v in (env or {}).items():
+        argv += ['-e', f'{k}={v}']
+    argv += [PG_IMAGE, 'psql', conn, '-v', 'ON_ERROR_STOP=1', '-q']
+    if command:
+        argv += ['-c', command]
+    run(argv, stdin=script)
+
+
+# ---------------------------------------------------------------- engines
+
+@contextlib.contextmanager
+def postgres(out):
+    subprocess.run(['docker', 'rm', '-f', PG_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    run(['docker', 'create', '--name', PG_CONTAINER, '--network', 'host', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust',
+         PG_IMAGE, 'postgres', '-c', 'listen_addresses=127.0.0.1'])
+    yield from _postgres_started(out)
+
+
+def _postgres_started(out):
+    run(['docker', 'start', PG_CONTAINER])
+    try:
+        wait_port(PORTS['pg'])
+        for _ in range(600):
+            if subprocess.run(['docker', 'exec', PG_CONTAINER, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError('PostgreSQL did not finish starting')
+        yield
+    finally:
+        with open(out / 'postgres-server.log', 'ab') as f:
+            subprocess.run(['docker', 'logs', PG_CONTAINER], stdout=f, stderr=subprocess.STDOUT)
+        subprocess.run(['docker', 'stop', '-t', '30', PG_CONTAINER], stdout=subprocess.DEVNULL)
+
+
+@contextlib.contextmanager
+def postgres_again(out):
+    """Restarts the PostgreSQL container created earlier (its data is kept)."""
+    yield from _postgres_started(out)
+
+
+@contextlib.contextmanager
+def server(argv, port, logfile, cwd=ROOT):
+    with open(logfile, 'ab') as f:
+        child = subprocess.Popen(list(map(str, argv)), cwd=cwd, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            wait_port(port, child=child)
+            yield child
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait(timeout=20)
+
+
+def irdb(work, out, nocache):
+    dll = next((RUNTIME / 'irdb').rglob('irdbServerConsole.dll'))
+    (work / 'irdb-data').mkdir(parents=True, exist_ok=True)
+    (work / 'irdb-logs').mkdir(parents=True, exist_ok=True)
+    ini = work / 'irdb.ini'
+    # The vendor's public lab defaults; local runs use nocache=true too (its subquery cache inflated q5 ~10x).
+    ini.write_text(f'[general]\ndata_dir={(work / "irdb-data").as_posix()}\nport={PORTS["irdb"]}\n'
+                   f'password=!TopSecret\nlog_dir={(work / "irdb-logs").as_posix()}\n'
+                   f'nocache={str(nocache).lower()}\nLogAll=false\n')
+    return server(['dotnet', dll, ini], PORTS['irdb'], out / 'irdb-server.log')
+
+
+def ramsql_binary():
+    return RUNTIME / 'ramsql/bin/ramsql'
+
+
+def ramsql_args():
+    binary = ramsql_binary()
+    slots = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))['tables']
+    rows = RAMSQL_TABLE_ROWS + [64] * (slots - len(RAMSQL_TABLE_ROWS))
+    return ['--memory', '--insecure-local', '--port', str(PORTS['ramsql']), '--max-clients', str(RAMSQL_MAX_CLIENTS),
+            '--table-rows', ','.join(map(str, rows))]
+
+
+# ---------------------------------------------------------------- loading
+
+def load_pg():
+    conn = 'host=127.0.0.1 port=5432 user=postgres dbname=postgres'
+    psql(conn, 'DROP SCHEMA IF EXISTS bi CASCADE; CREATE SCHEMA bi; SET search_path TO bi;\n' + DDL + '\n')
+    for t in TABLES:
+        t0 = time.monotonic()
+        psql(conn, command=f"\\copy bi.{t} FROM '/data/{t}.csv' WITH (FORMAT csv)")
+        log(f'{t:<11} {time.monotonic() - t0:6.1f} s')
+    psql(conn, command='VACUUM ANALYZE ' + ', '.join('bi.' + t for t in TABLES))
+
+
+def load_ramsql():
+    conn = f'host=127.0.0.1 port={PORTS["ramsql"]} user=postgres dbname=ramsql sslmode=disable'
+    env = dict(PGTZ='UTC')
+    psql(conn, DDL + '\n', env=env)
+    for t in TABLES:
+        t0 = time.monotonic()
+        files = sorted(DATA.glob('sales_*.csv')) if t == 'sales' else [DATA / f'{t}.csv']
+        for f in files:  # sales in 1M-row chunks: one RAMSQL transaction writes <= ~1M rows
+            psql(conn, command=f"\\copy {t} FROM '/data/{f.name}' WITH (FORMAT csv)", env=env)
+        log(f'{t:<11} {time.monotonic() - t0:6.1f} s')
+
+
+def load_irdb():
+    cp = ':'.join(str(ROOT / p) for p in ('build/irdb-jdbc.jar', 'drivers/jirdb-2025-02-02.jar',
+                                          'drivers/fastutil-8.5.15.jar', 'drivers/postgresql-42.7.4.jar'))
+    run(['java', '-Xmx8g', '-cp', cp, 'dbmeter.irdb.CopyToIrdb', '--source', 'jdbc:postgresql://127.0.0.1:5432/postgres',
+         '--source-user', 'postgres', '--source-password', '', '--source-schema', 'bi',
+         '--target', f'jdbc:irdb://127.0.0.1:{PORTS["irdb"]}/bi', '--tables', ','.join(TABLES)])
+
+
+# ---------------------------------------------------------------- the suite (= run_load.ps1)
+
+def run_suite(engine, clients, duration, warmup, rw_clients, env):
+    out = ROOT / 'reports/bi' / engine / (datetime.datetime.now().strftime('%Y%m%d-%H%M%S') + '-cacheproof')
+    out.mkdir(parents=True, exist_ok=True)
+    cfg = BI / f'{engine}.properties'
+    sql_dir = 'sql-nocache-irdb' if engine == 'irdb' else 'sql-nocache'
+    tags = ['--set', f'bi.sql={sql_dir}', '--set', 'run.tag.variant=cacheproof',
+            '--set', 'run.tag.dataset=bi-2M-sales', '--set', 'run.tag.mix=bi19', '--set', 'run.tag.host=github-actions']
+    if engine == 'irdb':
+        tags += ['--set', 'run.tag.not_busted=q05;q09']
+    java = ['java', '-Duser.timezone=UTC', '-jar', ROOT / 'build/dbmeter.jar']
+    failures = 0
+    failures += bool(run(java + ['check', '-c', cfg, '--junit', out / 'checks.xml'], out / 'checks.txt', check=False, env=env))
+    for n in clients:
+        log(f'\n===== {engine} BI mix (cacheproof), {n} client(s) =====')
+        run(java + ['load', '-c', cfg, '--set', f'load.threads={n}', '--set', f'load.duration={duration}',
+                    '--set', f'load.warmup={warmup}', '--run-id', f'cacheproof-bi-{engine}-{n}', '--node', 'local',
+                    '--out', out / f'bi-{n}'] + tags, out / f'bi-{n}.txt', check=False, env=env)
+    log(f'\n===== {engine} read/write invariant, {rw_clients} clients =====')
+    run(java + ['load', '-c', cfg, '--only', 'rw_transfer,rw_audit', '--set', f'load.threads={rw_clients}',
+                '--set', 'load.duration=30s', '--set', 'load.warmup=5s', '--run-id', f'rw-{engine}', '--node', 'local',
+                '--out', out / 'rw'] + tags[:4] + ['--set', 'run.tag.dataset=bi-2M-sales', '--set', 'run.tag.mix=rw',
+                                                   '--set', 'run.tag.host=github-actions'],
+        out / 'rw.txt', check=False, env=env)
+    run(java + ['check', '-c', cfg, '--only', 'z_accounts'], out / 'rw-final.txt', check=False, env=env)
+    return failures
+
+
+def host_info():
+    info = dict(cpus=os.cpu_count(), affinity=len(os.sched_getaffinity(0)))
+    with contextlib.suppress(OSError):
+        mem = Path('/proc/meminfo').read_text()
+        info['mem_total_gb'] = round(int(re.search(r'MemTotal:\s+(\d+)', mem).group(1)) / 1024 / 1024, 1)
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        info['cpu_model'] = re.search(r'model name\s*:\s*(.*)', Path('/proc/cpuinfo').read_text()).group(1)
+    info['runner'] = os.environ.get('RUNNER_NAME', '')
+    info['image'] = f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip()
+    return info
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--engines', default='pg,irdb,ramsql')
+    ap.add_argument('--clients', default='1,8,32,48')
+    ap.add_argument('--duration', default='60s')
+    ap.add_argument('--warmup', default='15s')
+    ap.add_argument('--rw-clients', type=int, default=32)
+    ap.add_argument('--irdb-subquery-cache', action='store_true', help='IRDB nocache=false (local runs use nocache=true)')
+    a = ap.parse_args()
+    engines = [e.strip() for e in a.engines.split(',') if e.strip()]
+    clients = [int(c) for c in a.clients.split(',')]
+    work = RUNTIME / 'bi-work'
+    work.mkdir(parents=True, exist_ok=True)
+    meta = ROOT / 'reports/bi'
+    meta.mkdir(parents=True, exist_ok=True)
+    # Only this run's results: the tracked history holds local Windows runs, which must not mix into the comparison.
+    for name in ('all_runs.csv', 'all_checks.csv'):
+        with contextlib.suppress(FileNotFoundError):
+            (ROOT / 'results' / name).unlink()
+
+    run([sys.executable, '-I', BI / 'gen.py'])
+    version = subprocess.check_output([ramsql_binary(), '--version'], text=True).split()[-1]
+    label = f'RAMSQL {version} (Linux CI)'
+    info = dict(host=host_info(), ramsql_label=label, ramsql_args=ramsql_args(), postgres_image=PG_IMAGE,
+                irdb=VERSIONS['irdb']['version'], irdb_nocache=not a.irdb_subquery_cache,
+                clients=clients, duration=a.duration, warmup=a.warmup)
+    info['ramsql_machine_capacity'] = json.loads(subprocess.check_output(
+        [ramsql_binary(), '--machine-capacity'] + info['ramsql_args'], text=True))
+    (meta / 'ci-run.json').write_text(json.dumps(info, indent=2) + '\n')
+    log(json.dumps(info['host']))
+
+    failures = 0
+    pg_created = False
+    if 'pg' in engines or 'irdb' in engines:
+        with postgres(meta):
+            pg_created = True
+            load_pg()
+            if 'pg' in engines:
+                failures += run_suite('pg', clients, a.duration, a.warmup, a.rw_clients, {})
+    if 'irdb' in engines:
+        with irdb(work, meta, nocache=not a.irdb_subquery_cache):
+            with postgres_again(meta):                      # source for CopyToIrdb only, stopped before timing
+                load_irdb()
+            failures += run_suite('irdb', clients, a.duration, a.warmup, a.rw_clients, {})
+    if pg_created:
+        subprocess.run(['docker', 'rm', '-f', PG_CONTAINER], stdout=subprocess.DEVNULL)
+    if 'ramsql' in engines:
+        with server([ramsql_binary()] + info['ramsql_args'], PORTS['ramsql'], meta / 'ramsql-server.log'):
+            t0 = time.monotonic()
+            load_ramsql()
+            log(f'Loaded in {time.monotonic() - t0:.0f} s')
+            failures += run_suite('ramsql', clients, a.duration, a.warmup, a.rw_clients, dict(RAMSQL_LABEL=label))
+
+    run([sys.executable, '-I', ROOT / 'results/collect.py'])
+    if 'ramsql' in engines:
+        run([sys.executable, '-I', ROOT / 'results/compare.py', '--engine', label], check=False)
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        h = info['host']
+        with open(summary, 'a', encoding='utf-8') as f:
+            f.write(f"Runner: {h.get('cpus')} CPUs ({h.get('cpu_model', '?')}), {h.get('mem_total_gb', '?')} GB RAM, "
+                    f"{h.get('image', '')}. IRDB nocache={str(info['irdb_nocache']).lower()}. "
+                    f"RAMSQL server: `{' '.join(info['ramsql_args'])}`\n\n")
+            comparison = ROOT / 'results/latest_comparison.md'
+            f.write(comparison.read_text(encoding='utf-8') if comparison.exists() else 'No comparison was produced.\n')
+    if failures:
+        sys.exit(f'{failures} engine(s) failed their correctness checks')
+
+
+if __name__ == '__main__':
+    main()

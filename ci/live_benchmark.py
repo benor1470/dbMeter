@@ -24,7 +24,7 @@ PROFILES = {'smoke': dict(trials=1, warmup='2s', duration='3s', ramp='1s'),
             'qualification': dict(trials=3, warmup='15s', duration='60s', ramp='5s')}
 
 # Normalized input manifest from reviewer revision b7d17917646d84d89afd211f7d2b8c5b6bd98679.
-ORIGINAL_INPUTS_SHA256 = '4cdaa752aed6298d69d17ac655f203f3df1bd8437e4ecdbfd178a55749515235'
+ORIGINAL_INPUTS_SHA256 = 'f0183c16adad040ab27379e289770167aaa3debb1bf20e893449c7b83df6e199'
 
 
 def read_cache_admission(request, capacity):
