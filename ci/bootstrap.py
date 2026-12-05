@@ -171,10 +171,11 @@ def main():
         print('canonical=' + json.dumps(VERSIONS['ramsql'].get('canonical_lookup') is True))
         return
     RUNTIME.mkdir(exist_ok=True)
-    if sys.argv[1] in ('ramsql', 'ramsql-baseline'):
-        runtime = RUNTIME if sys.argv[1] == 'ramsql' else RUNTIME / 'baseline-build'
+    if sys.argv[1] in ('ramsql', 'ramsql-baseline', 'ramsql-candidate'):
+        roots = {'ramsql': RUNTIME, 'ramsql-baseline': RUNTIME / 'baseline-build', 'ramsql-candidate': RUNTIME / 'candidate-build'}
+        runtime = roots[sys.argv[1]]
         runtime.mkdir(exist_ok=True)
-        spec = VERSIONS['ramsql' if sys.argv[1] == 'ramsql' else 'ramsql_baseline']
+        spec = VERSIONS[sys.argv[1].replace('-', '_')]
         if 'release' in spec:
             install_release(spec, runtime)
             return

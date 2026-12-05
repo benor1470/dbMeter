@@ -5,7 +5,7 @@ import os
 from statistics import median
 import subprocess
 
-from bootstrap import VERSIONS
+from bootstrap import RUNTIME, VERSIONS, digest
 from production_benchmark import ProductionCampaign
 
 
@@ -24,6 +24,7 @@ SETTINGS = {
     'irdb-result-cache': 'nocache=false\nQuerycache=true\nQuerycache_timeout=20\nLogAll=false\n',
 }
 POLICY = dict(trials=2, ramp=3, warmup=8, seconds=30, rows=2000000)
+WORKLOADS.update({f'paired-{workload}': WORKLOADS[workload] for workload in ('rollups', 'subqueries')})
 
 
 class Sensitivity(ProductionCampaign):
@@ -33,6 +34,8 @@ class Sensitivity(ProductionCampaign):
         self.case, self.scenarios = case, scenarios
         self.policy = POLICY
         self.variant = 'irdb-reviewer'
+        self.paired = case.startswith('paired-')
+        self.published = self.binary
         self.variants = {'ramsql': 'ramsql', 'postgres': 'postgres', **{name: 'irdb' for name in SETTINGS}}
         if case in ('indexed', 'ramsql-layout'):
             self.clients = [8]
@@ -40,6 +43,15 @@ class Sensitivity(ProductionCampaign):
             if case == 'indexed':
                 self.variants.update({'postgres': 'postgres', 'irdb-reviewer': 'irdb',
                                       'postgres-indexed': 'postgres', 'irdb-indexed': 'irdb'})
+        if self.paired:
+            self.clients = [8]
+            self.variants = {'ramsql': 'ramsql', 'ramsql-candidate': 'ramsql',
+                             'irdb-reviewer': 'irdb', 'irdb-result-cache': 'irdb'}
+            self.candidate = RUNTIME / 'candidate-build/ramsql/bin/ramsql'
+            provenance = json.loads((RUNTIME / 'candidate-build/ramsql-provenance.json').read_text())
+            if digest(self.candidate) != provenance['binary_sha256']:
+                raise ValueError('Candidate RamSQL binary changed')
+            self.report['ramsql_candidate'] = provenance
         self.report.update(suite='irdb-sensitivity', case=case, policy=POLICY, cases=scenarios,
                            clients=self.clients,
                            sql='repeated classic statements' if case == 'repeated' else 'reviewer BI variable SQL',
@@ -81,6 +93,8 @@ class Sensitivity(ProductionCampaign):
             for variant in order:
                 if self.variants[variant] == 'irdb':
                     self.variant = variant
+                if self.paired:
+                    self.binary = self.candidate if variant == 'ramsql-candidate' else self.published
                 try:
                     self.run_trial(self.variants[variant], trial, variant=variant)
                 except (OSError, KeyError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
@@ -104,6 +118,8 @@ class Sensitivity(ProductionCampaign):
         result = {key: self.report[key] for key in ('case', 'cases', 'policy', 'dataset', 'sql', 'ci', 'ramsql', 'reference', 'gaps')}
         result.update(complete=complete, rows=rows,
                       ramsql_variant_arguments=self.report.get('ramsql_variant_arguments', {}))
+        if self.paired:
+            result['ramsql_candidate'] = self.report['ramsql_candidate']
         (self.out / 'sensitivity.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
         heading = f'## IRDB sensitivity · {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {POLICY["trials"]} × {POLICY["seconds"]}s per condition.\n'
         lines = [heading, '| Clients | Engine configuration | Ops/s | p99 ms |', '| ---: | --- | ---: | ---: |']

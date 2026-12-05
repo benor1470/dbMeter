@@ -56,6 +56,9 @@ jobs:
         run: |
           python ci/bootstrap.py "$([[ "$WORKLOAD" == transactions || "$SENSITIVITY" == ramsql-layout ]] && printf postgres-dependency || printf dependencies)"
           sh build.sh
+      - name: Install pinned RamSQL comparison candidate
+        if: startsWith(inputs.sensitivity, 'paired-')
+        run: python ci/bootstrap.py ramsql-candidate
       - name: Run matched JDBC trials with correctness checks
         run: |
           if [[ -n "$SENSITIVITY" ]]; then
