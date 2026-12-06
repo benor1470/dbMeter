@@ -3,7 +3,7 @@ name: RamSQL BI patch evidence
 on:
   workflow_dispatch:
   push:
-    branches: [ci/ramsql-factored-dimension-pivots]
+    branches: [ci/ramsql-proven-range-cache]
     paths:
       - .github/workflows/ramsql-bi-patch.yml
       - .github/workflows/production-benchmarks.yml
@@ -21,5 +21,5 @@ jobs:
       workload: analytics
       profile: standard
       clients: '8'
-      sensitivity: paired-pivot
+      sensitivity: paired-cache-proof
     secrets: inherit
