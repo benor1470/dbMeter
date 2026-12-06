@@ -23,6 +23,8 @@ jobs:
       - name: Build pinned diagnostic binary and install the original JDBC driver
         run: |
           python ci/bootstrap.py ramsql
+          install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
+          cp .ci-runtime/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
           python ci/bootstrap.py postgres-dependency
           sh build.sh
       - name: Verify repeated BI queries and capture result-cache counters
