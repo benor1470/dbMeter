@@ -1,4 +1,5 @@
 name: Live RAMSQL comparison
+run-name: ${{ inputs.production_workload != '' && inputs.production_workload != 'original' && format('Production benchmark {0}', inputs.request_id || format('{0} · {1}', inputs.production_workload, inputs.production_profile)) || '' }}
 
 on:
   push:
@@ -15,15 +16,41 @@ on:
         description: 'Run only the pinned same-runner diagnostic (no advantage decision)'
         type: boolean
         default: false
+      production_workload:
+        description: Production workload, or original for the frozen suite
+        type: choice
+        options: [original, service, analytics, transactions]
+        default: original
+      production_profile:
+        description: Production measurement duration
+        type: choice
+        options: [smoke, standard, sustained]
+        default: standard
+      production_clients:
+        description: Comma-separated client counts
+        type: string
+        default: '1,8,32'
+      request_id:
+        description: Dashboard request identifier
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: live-dbmeter-${{ github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.action }}
+  group: live-dbmeter-${{ github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.action }}${{ inputs.production_workload != 'original' && inputs.production_workload != '' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
+  production:
+    if: github.event_name == 'workflow_dispatch' && inputs.production_workload != 'original'
+    uses: ./.github/workflows/production-benchmarks.yml
+    with:
+      workload: ${{ inputs.production_workload }}
+      profile: ${{ inputs.production_profile }}
+      clients: ${{ inputs.production_clients }}
+    secrets: inherit
+
   harness:
     name: Verify the benchmark harness and frozen inputs
     if: github.event_name == 'pull_request' && github.event.action != 'labeled'
@@ -42,8 +69,9 @@ jobs:
 
   plan:
     if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.label.name == 'full-dbmeter' && github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'workflow_dispatch' || inputs.production_workload == 'original') &&
+      (github.event_name != 'pull_request' ||
+      (github.event.label.name == 'full-dbmeter' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:

@@ -211,33 +211,36 @@ def main():
             runtime_preparation=json.loads((prepared / 'runtime-preparation.json').read_text()),
             capabilities=capabilities,
             build_arguments=build_arguments), indent=2) + '\n')
-    elif sys.argv[1] == 'dependencies':
+    elif sys.argv[1] in ('dependencies', 'postgres-dependency'):
         drivers = ROOT / 'drivers'
         drivers.mkdir(exist_ok=True)
-        encoded = ''.join(os.environ.get(f'IRDB_JDBC_PART_{index}', '') for index in range(1, 6))
-        if not encoded:
-            raise ValueError('The supplied IRDB driver must be configured in the five private repository secrets; no synthetic IRDB results are allowed')
-        jar = drivers / 'jirdb-2025-02-02.jar'
-        jar.write_bytes(base64.b64decode(encoded, validate=True))
-        if digest(jar) != VERSIONS['irdb_jdbc_sha256']:
-            raise ValueError('Private IRDB client checksum mismatch')
         download(VERSIONS['postgres_jdbc'], drivers / 'postgresql-42.7.4.jar')
-        download(VERSIONS['fastutil'], drivers / 'fastutil-8.5.15.jar')
-        archive = download(VERSIONS['irdb'], RUNTIME / 'irdb.zip')
-        with zipfile.ZipFile(archive) as contents:
-            for member in contents.infolist():
-                target = (RUNTIME / 'irdb' / member.filename).resolve()
-                if not target.is_relative_to((RUNTIME / 'irdb').resolve()):
-                    raise ValueError('Unsafe server archive path')
-            contents.extractall(RUNTIME / 'irdb')
+        dotnet = None
+        if sys.argv[1] == 'dependencies':
+            encoded = ''.join(os.environ.get(f'IRDB_JDBC_PART_{index}', '') for index in range(1, 6))
+            if not encoded:
+                raise ValueError('The supplied IRDB driver must be configured in the five private repository secrets; no synthetic IRDB results are allowed')
+            jar = drivers / 'jirdb-2025-02-02.jar'
+            jar.write_bytes(base64.b64decode(encoded, validate=True))
+            if digest(jar) != VERSIONS['irdb_jdbc_sha256']:
+                raise ValueError('Private IRDB client checksum mismatch')
+            download(VERSIONS['fastutil'], drivers / 'fastutil-8.5.15.jar')
+            archive = download(VERSIONS['irdb'], RUNTIME / 'irdb.zip')
+            with zipfile.ZipFile(archive) as contents:
+                for member in contents.infolist():
+                    target = (RUNTIME / 'irdb' / member.filename).resolve()
+                    if not target.is_relative_to((RUNTIME / 'irdb').resolve()):
+                        raise ValueError('Unsafe server archive path')
+                contents.extractall(RUNTIME / 'irdb')
+            dotnet = subprocess.check_output(['dotnet', '--info'], text=True)
         subprocess.run(['docker', 'pull', VERSIONS['postgres_image']], check=True)
         image = json.loads(subprocess.check_output(['docker', 'image', 'inspect', VERSIONS['postgres_image']]))[0]
         (RUNTIME / 'dependencies.json').write_text(json.dumps(dict(
             versions=VERSIONS, postgres_image_id=image['Id'], postgres_image_digests=image['RepoDigests'],
             java=subprocess.check_output(['java', '-version'], stderr=subprocess.STDOUT, text=True),
-            dotnet=subprocess.check_output(['dotnet', '--info'], text=True)), indent=2) + '\n')
+            dotnet=dotnet), indent=2) + '\n')
     else:
-        raise ValueError('Expected ramsql or dependencies')
+        raise ValueError('Expected ramsql, ramsql-baseline, dependencies or postgres-dependency')
 
 
 if __name__ == '__main__':

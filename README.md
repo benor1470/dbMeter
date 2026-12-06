@@ -9,6 +9,11 @@ A command-line tool that tests any SQL database you can reach over JDBC. You sup
 
 ## Build & run
 
+The [benchmark dashboard](dashboard/README.md) compares published results,
+shows historical BI measurements, and runs matched production workloads
+locally or in GitHub Actions. It includes service reads, retail analytics and
+a durable transaction profile.
+
 ```
 ./build.ps1            # or ./build.sh   -> build/dbmeter.jar
 dbmeter info  -c examples/h2/h2.properties
