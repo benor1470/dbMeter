@@ -45,7 +45,32 @@ jobs:
         if: inputs.workload != 'transactions' && inputs.sensitivity != 'ramsql-layout'
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        if: inputs.sensitivity == 'paired-pivot'
+        with:
+          name: ramsql-benchmark-binary
+          path: .ci-runtime/downloaded-ramsql
+          run-id: '47682385227'
+          github-token: ${{ github.token }}
+      - name: Verify the benchmark-qualified baseline
+        if: inputs.sensitivity == 'paired-pivot'
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path('.ci-runtime/downloaded-ramsql')
+          proof = json.loads((root / 'ramsql-provenance.json').read_text())
+          binary = root / 'ramsql/bin/ramsql'
+          expected = '64a70f188cd637211f740a048ae881877e1f9d69e645b74533410b6208bfa03f'
+          if (proof['source']['revision'] != '8d628b3aa7710591a8d774d150a83c73868277a5' or
+              proof['binary_sha256'] != expected or hashlib.sha256(binary.read_bytes()).hexdigest() != expected):
+              raise SystemExit('The baseline differs from the original qualification')
+          binary.chmod(0o755)
+          PY
       - name: Install the verified released RamSQL binary
+        if: inputs.sensitivity != 'paired-pivot'
         run: |
           python ci/bootstrap.py ramsql
           install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
@@ -85,16 +110,16 @@ jobs:
       - name: Install pinned RamSQL comparison candidate
         if: inputs.source_run == '' && startsWith(inputs.sensitivity, 'paired-')
         run: python ci/bootstrap.py ramsql-candidate
-      - name: Check independent dimension aggregation with a 4 MiB stack
-        if: inputs.sensitivity == 'paired-star-period'
+      - name: Check dimension pivots and selective joins with a 4 MiB stack
+        if: inputs.sensitivity == 'paired-pivot'
         run: |
-          revision=cb874360937bc5494995df771fcd4ca858fede28
+          revision=043cdbf56c6d5e8610eac340b323573f4cbc000f
           sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
           export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
-          checks="$RUNNER_TEMP/independent-dimension-contract"
+          checks="$RUNNER_TEMP/dimension-pivot-contract"
           mkdir -p "$checks"
           curl -fsSL --retry 3 "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
-          echo "ff178801d8ab205e10135ec953b77dced6da4fb5574d4d9fdd7f4b6973ab7ea4  $checks/source.tar.gz" | sha256sum --check
+          echo "b650482946c4a483dc336b1549c3587deb19ca9f8ccbbdb6d5ddbd4658fce801  $checks/source.tar.gz" | sha256sum --check
           tar -xf "$checks/source.tar.gz" -C "$checks"
           cd "$checks/zpm-$revision"
           "$sdk" build contract-sql-narrow-scan -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"

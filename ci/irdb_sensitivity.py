@@ -28,6 +28,7 @@ WORKLOADS.update({f'paired-{workload}': WORKLOADS[workload] for workload in ('ro
 WORKLOADS['paired-categories'] = ('analytics', ('q04_segment_country_discount',))
 WORKLOADS['paired-repeated'] = ('analytics', ('q03_top_products', 'q04_segment_country_discount', 'q05_above_avg_customers', 'q09_store_month_stats'))
 WORKLOADS['paired-retail'] = ('analytics', None)
+WORKLOADS['paired-pivot'] = ('analytics', ('q02_category_pivot', 'q08_cross_join_grid'))
 WORKLOADS['paired-star-period'] = ('analytics', ('p01_region_quarter_month',))
 
 

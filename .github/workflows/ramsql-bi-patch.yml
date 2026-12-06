@@ -2,11 +2,13 @@ name: RamSQL BI patch evidence
 
 on:
   workflow_dispatch:
-    inputs:
-      source_run:
-        description: Run ID of the original dbMeter qualification containing the pinned binary
-        required: true
-        type: string
+  push:
+    branches: [ci/ramsql-factored-dimension-pivots]
+    paths:
+      - .github/workflows/ramsql-bi-patch.yml
+      - .github/workflows/production-benchmarks.yml
+      - ci/versions.json
+      - ci/irdb_sensitivity.py
 
 permissions:
   actions: read
@@ -19,6 +21,5 @@ jobs:
       workload: analytics
       profile: standard
       clients: '8'
-      sensitivity: paired-retail
-      source_run: ${{ inputs.source_run }}
+      sensitivity: paired-pivot
     secrets: inherit
