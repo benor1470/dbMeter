@@ -62,6 +62,33 @@ class ReleaseInputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Checksum mismatch'):
             install_release(self.spec, self.runtime)
 
+    def test_verifies_published_dependency_against_the_source_and_release(self):
+        revision = self.spec['revision']
+        source = self.archive.parent / 'ramsql-source.tar.gz'
+        zpm = dict(archive='https://github.com/SB0LTD/zpm/archive/' + 'b' * 40 + '.tar.gz', sha256='c' * 64)
+        contents = (f'.{{ .zpm = .{{ .url = "{zpm["archive"]}", .hash = "{zpm["sha256"]}" }} }}').encode()
+        with tarfile.open(source, 'w:gz') as archive:
+            member = tarfile.TarInfo(f'ramsql-{revision}/build.sig.zon')
+            member.size = len(contents)
+            archive.addfile(member, io.BytesIO(contents))
+        manifest_digest = hashlib.sha256(contents).hexdigest()
+        self.spec.update(url=f'https://github.com/SB0LTD/ramsql/archive/{revision}.tar.gz',
+                         sha256=digest(source), dependency_manifest_sha256=manifest_digest)
+        provenance = self.manifest['targets'][0]['provenance']
+        provenance['zpm'] = zpm
+        self.write_manifest()
+        install_release(self.spec, self.runtime)
+        proof = json.loads((self.runtime / 'ramsql-provenance.json').read_text(encoding='utf8'))
+        self.assertEqual(proof['dependency_manifest_sha256'], manifest_digest)
+        self.spec['dependency_manifest_sha256'] = 'd' * 64
+        with self.assertRaisesRegex(ValueError, 'dependency manifest differs'):
+            install_release(self.spec, self.runtime)
+        self.spec['dependency_manifest_sha256'] = manifest_digest
+        provenance['zpm']['sha256'] = 'd' * 64
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'ZPM provenance differs'):
+            install_release(self.spec, self.runtime)
+
     def test_retries_rate_limited_public_dependency_then_checks_digest(self):
         url = 'https://example.com/pinned.jar'
         limited = HTTPError(url, 429, 'Too Many Requests', {'Retry-After': '5'}, None)
