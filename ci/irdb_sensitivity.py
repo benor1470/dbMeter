@@ -53,7 +53,7 @@ class Sensitivity(ProductionCampaign):
             self.variants = {'ramsql': 'ramsql', 'ramsql-candidate': 'ramsql',
                              'irdb-reviewer': 'irdb', 'irdb-result-cache': 'irdb'}
             if case == 'paired-repeated':
-                self.variants['ramsql-candidate-cached'] = 'ramsql'
+                self.variants.update({'ramsql-cached': 'ramsql', 'ramsql-candidate-cached': 'ramsql'})
             if case == 'paired-retail':
                 self.variants['postgres'] = 'postgres'
             self.candidate = RUNTIME / 'candidate-build/ramsql/bin/ramsql'

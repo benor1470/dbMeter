@@ -196,7 +196,7 @@ class ProductionCampaign(Campaign):
             argv += ['--tx-writes', '1048576']
             if variant not in ('ramsql-row', 'ramsql-row-indexed'):
                 argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables']))]
-        if variant == 'ramsql-candidate-cached':
+        if variant in ('ramsql-cached', 'ramsql-candidate-cached'):
             argv += ['--read-cache-bytes', str(64 << 20)]
         self.report['ramsql_arguments'] = list(map(str, argv[1:]))
         if variant:
