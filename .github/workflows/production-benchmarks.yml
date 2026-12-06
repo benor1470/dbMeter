@@ -59,6 +59,21 @@ jobs:
       - name: Install pinned RamSQL comparison candidate
         if: startsWith(inputs.sensitivity, 'paired-')
         run: python ci/bootstrap.py ramsql-candidate
+      - name: Qualify UTC-backed result reuse and custom zone isolation
+        if: github.ref_name == 'ci/ramsql-canonical-utc-read-cache'
+        run: |
+          revision=a50ba7affdf234de5cde4799c96cb501b0dca424
+          sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
+          export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
+          checks="$RUNNER_TEMP/utc-cache-contract"
+          mkdir -p "$checks"
+          curl -fsSL "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
+          echo "fd9812f2ee37ab52aacf819f311356c712fa1315e46b70522fffd0f74d57e674  $checks/source.tar.gz" | sha256sum --check
+          tar -xf "$checks/source.tar.gz" -C "$checks"
+          cd "$checks/zpm-$revision"
+          "$sdk" build contract-parallel-read -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
+          ulimit -s 4096
+          "$checks/output/bin/contract-parallel-read"
       - name: Run matched JDBC trials with correctness checks
         run: |
           if [[ -n "$SENSITIVITY" ]]; then
