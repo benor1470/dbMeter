@@ -153,6 +153,19 @@ Some servers report another product's identity; RAMSQL, for example, reports Pos
 
 `python -I results/collect.py` reads every run report under `reports/` (which is git-ignored) and merges it into `results/all_runs.csv`: one row per run and scenario plus a TOTAL row, with engine (label or product + version), users, queries/s, latency percentiles, verified, wrong and errors, and the run's tags. Check logs (`checks.txt` next to reports) go to `results/all_checks.csv`. Rows stay in the CSVs even after their report folder is deleted, so they are the permanent record across database versions. `examples/bi/run_load.ps1` runs it after every test.
 
+### Release performance in CI
+
+Dispatch **Live RAMSQL comparison** with `production_workload=original` and
+`qualification=true`. The workflow checks the frozen original 2× gate and
+fetch-all correctness and requires an IRDB throughput win across the complete
+19-query BI mix. The original and BI jobs use the same pinned executable.
+BI still verifies each timed result against the expected output and runs both
+IRDB cache configurations plus PostgreSQL.
+
+Set `diagnostics=true` when investigating selected-read behavior. These extra
+measurements do not contribute to release qualification. The separate BI
+workflow still supports other table sizes and client counts.
+
 ### Testing a new RAMSQL build (the usual workflow)
 
 ```powershell

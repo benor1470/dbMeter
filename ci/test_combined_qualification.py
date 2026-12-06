@@ -1,0 +1,54 @@
+"""Combined release evidence must cover the same binary and both IRDB modes."""
+import copy
+import unittest
+
+from combined_qualification import BI_CASES, VARIANTS, decide
+
+
+class CombinedQualificationTests(unittest.TestCase):
+    def setUp(self):
+        self.source = dict(revision='a' * 40)
+        self.binary = 'b' * 64
+        self.original = dict(
+            qualified=True, merge_allowed=True, errors=[], minimum_ratio=2.0,
+            max_p99_ratio=1.1, fetch_all_correctness_status='success',
+            suites=[dict(source_revision=self.source['revision'],
+                         binary_sha256=self.binary, rows=[{}] * 4) for _ in range(4)],
+        )
+        scenarios = {case: dict(errors=0, wrong=0, verified=10, completed=10)
+                     for case in BI_CASES}
+        self.bi = dict(
+            case='paired-retail', complete=True, gaps=[], cases=sorted(BI_CASES),
+            ramsql_candidate=dict(source=self.source, binary_sha256=self.binary),
+            policy=dict(trials=2, ramp=3, warmup=8, seconds=60, rows=2000000),
+            rows=[dict(variant=variant, verified=True, clients=8,
+                       windows=[dict(issues=[], clients=8, rate=rate,
+                                     scenarios=copy.deepcopy(scenarios))
+                                for rate in ((80, 90) if variant == 'ramsql-candidate' else (20, 30))])
+                  for variant in sorted(VARIANTS)],
+        )
+
+    def test_compares_weakest_candidate_window_to_strongest_irdb(self):
+        result = decide(self.original, self.bi, self.source)
+        self.assertTrue(result['qualified'])
+        self.assertAlmostEqual(result['bi_ratio'], 80 / 30)
+
+        ir = next(row for row in self.bi['rows'] if row['variant'] == 'irdb-result-cache')
+        ir['windows'][0]['rate'] = 80
+        self.assertFalse(decide(self.original, self.bi, self.source)['qualified'])
+
+    def test_rejects_a_different_binary_even_from_the_same_commit(self):
+        self.original['suites'][0]['binary_sha256'] = 'c' * 64
+        with self.assertRaisesRegex(ValueError, 'different executable pins'):
+            decide(self.original, self.bi, self.source)
+
+    def test_rejects_unverified_bi_scenario(self):
+        window = self.bi['rows'][0]['windows'][0]
+        window['scenarios']['q09_store_month_stats']['verified'] -= 1
+        with self.assertRaisesRegex(ValueError, 'unverified queries'):
+            decide(self.original, self.bi, self.source)
+
+    def test_rejects_missing_irdb_cache_configuration(self):
+        self.bi['rows'] = [row for row in self.bi['rows'] if row['variant'] != 'irdb-result-cache']
+        with self.assertRaisesRegex(ValueError, 'engine configurations'):
+            decide(self.original, self.bi, self.source)
