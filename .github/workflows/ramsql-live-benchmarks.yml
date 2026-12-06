@@ -9,9 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       qualification:
-        description: 'Three original-duration trials; required before any performance claim'
+        description: 'Original-duration trials plus the full 19-query BI qualification'
         type: boolean
         default: true
+      diagnostics:
+        description: Run selected-read diagnostics in addition to the qualification
+        type: boolean
+        default: false
       paired_only:
         description: 'Run only the pinned same-runner diagnostic (no advantage decision)'
         type: boolean
@@ -86,6 +90,7 @@ jobs:
         id: matrices
         env:
           PAIRED_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.paired_only }}
+          DIAGNOSTICS: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostics }}
         run: python3 ci/bootstrap.py workflow-matrices >> "$GITHUB_OUTPUT"
 
   build:
@@ -314,4 +319,83 @@ jobs:
         with:
           name: advantage-decision
           path: reports/advantage*
+          retention-days: 30
+
+  bi:
+    name: Full 19-query BI mix using the original qualification executable
+    needs: [plan, build]
+    if: github.event_name == 'workflow_dispatch' && inputs.production_workload == 'original' && inputs.qualification && !inputs.paired_only
+    runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ad46eaf708b742a6e8a296db5ac4a290d18ad4fe
+          path: bi-meter
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ramsql-benchmark-binary
+          path: bi-meter/.ci-runtime/candidate-build
+      - name: Prepare the shared executable and benchmark dependencies
+        working-directory: bi-meter
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: |
+          chmod +x .ci-runtime/candidate-build/ramsql/bin/ramsql
+          install -D .ci-runtime/candidate-build/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
+          cp .ci-runtime/candidate-build/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
+          python ci/bootstrap.py dependencies
+          sh build.sh
+      - name: Run the complete reviewer BI workload
+        working-directory: bi-meter
+        run: python ci/irdb_sensitivity.py paired-retail --candidate-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-bi-evidence
+          path: bi-meter/reports/production/
+          if-no-files-found: error
+          retention-days: 30
+
+  combined:
+    name: Require the unchanged original gate and an IRDB win on the full BI mix
+    needs: [advantage, bi]
+    if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.production_workload == 'original' && inputs.qualification && !inputs.paired_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: advantage-decision
+          path: combined/original
+      - uses: actions/download-artifact@v4
+        with:
+          name: full-bi-evidence
+          path: combined/bi
+      - name: Score matching artifacts
+        env:
+          ORIGINAL_GATE: ${{ needs.advantage.result }}
+          BI_RESULT: ${{ needs.bi.result }}
+        run: python ci/combined_qualification.py combined/original/advantage.json combined/bi/analytics/sensitivity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-qualification-decision
+          path: combined-qualification.json
+          if-no-files-found: error
           retention-days: 30

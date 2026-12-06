@@ -17,7 +17,9 @@ PORTS = 1 << 16
 
 @contextmanager
 def attachment(launcher, port, size, path):
-    pin = VERSIONS['ramsql']['release']['launcher_sha256']
+    source = VERSIONS['ramsql']
+    release = source if 'release' in source else source['launcher_source']
+    pin = release['release']['launcher_sha256']
     if digest(launcher) != pin:
         raise ValueError('Canonical launcher differs from the pinned release')
     launcher.chmod(0o755)
