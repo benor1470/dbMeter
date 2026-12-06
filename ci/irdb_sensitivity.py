@@ -98,7 +98,9 @@ class Sensitivity(ProductionCampaign):
 
     def run(self):
         self.generate()
-        if 'irdb' in self.variants.values():
+        reference_variant = next((name for name, engine in self.variants.items() if engine == 'irdb'), None)
+        if reference_variant is not None:
+            self.variant = reference_variant
             self.prepare_irdb()
         if self.case == 'indexed':
             self.prepare_irdb_indexes({'sales': self.rows['sales']}, columns={'sales': 'store_id'}, rewrite_config=False)
