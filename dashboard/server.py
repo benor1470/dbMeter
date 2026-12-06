@@ -273,7 +273,7 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8077)
-    parser.add_argument('--ref', default='ui/production-benchmarks', help='GitHub branch containing the benchmark workflow')
+    parser.add_argument('--ref', default='main', help='GitHub branch containing the benchmark workflow')
     parser.add_argument('--wsl-distribution', help='WSL distro for local runs on Windows')
     parser.add_argument('--tool-dir', action='append', default=[], help='Additional Linux executable directory for local runs')
     parser.add_argument('--irdb-driver', type=Path, help='Path to the pinned vendor JDBC jar for local runs')

@@ -139,7 +139,10 @@ class ProductionCampaign(Campaign):
                              'scenario.customer_lookup.params.file=data/customer_reads.csv\n'
                              'scenario.customer_lookup.params.mode=random\nscenario.customer_lookup.expect.column=expect\n'
                              'scenario.customer_lookup.weight=17\nscenario.q16_store_drilldown.weight=3\n')
-        self.report['inputs'] = {name: digest(self.bi / name) for name in ('schema.sql', 'common.properties')}
+        self.report['inputs'] = {
+            'schema.sql': digest(ROOT / 'ci/production-bi-schema.sql'),
+            'common.properties': digest(self.bi / 'common.properties'),
+        }
         self.report['dataset_sha256'] = {table: digest(self.data / f'{table}.csv') for table in self.rows}
         self.save()
 
@@ -153,7 +156,7 @@ class ProductionCampaign(Campaign):
                 raise RuntimeError(f'{engine} failed {name}')
 
     def seed(self, engine, trial):
-        schema = (self.bi / 'schema.sql').read_text()
+        schema = (ROOT / 'ci/production-bi-schema.sql').read_text(encoding='utf8')
         if self.workload == 'transactions':
             schema = 'CREATE TABLE accounts (id INT PRIMARY KEY, bal_cents BIGINT NOT NULL);'
         if engine == 'postgres':

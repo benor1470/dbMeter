@@ -46,7 +46,7 @@ checksums and host information. Throughput runs execute in GitHub Actions.
 
 ```sh
 gh workflow run ramsql-live-benchmarks.yml -R benor1470/dbMeter \
-  --ref ui/production-benchmarks \
+  --ref main \
   -f production_workload=analytics -f production_profile=standard \
   -f production_clients=1,8,32 -f request_id=retail-analytics
 ```
