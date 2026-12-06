@@ -160,6 +160,17 @@ class MatrixAndBankTests(unittest.TestCase):
         self.assertEqual([job['size_partition'] for job in release_jobs['include'] if job['suite'] == 'size-scaling'],
                          [100000, 1000000])
 
+    def test_selected_read_diagnostics_are_opt_in(self):
+        pins = {'ramsql': {'release': {}}}
+        _, regular = workflow_matrices(pins)
+        _, extended = workflow_matrices(pins, diagnostics=True)
+        self.assertEqual(len(regular['include']), 4)
+        self.assertEqual(extended['include'][:4], regular['include'])
+        self.assertEqual(extended['include'][4:], [
+            {'suite': 'sales-subset', 'kind': 'diagnostic'},
+            {'suite': 'sales-full', 'kind': 'diagnostic'},
+        ])
+
     def test_identical_source_profile_does_not_repeat_paired_campaign(self):
         source = {'revision': 'same', 'capacity_profile': {'tables': 32}}
         builds, jobs = workflow_matrices({'ramsql': source, 'ramsql_baseline': dict(source)})

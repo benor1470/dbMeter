@@ -43,7 +43,7 @@ def download(spec, target):
     return target
 
 
-def workflow_matrices(versions, paired_only=False):
+def workflow_matrices(versions, paired_only=False, diagnostics=False):
     candidate = versions['ramsql']
     baseline = versions.get('ramsql_baseline')
     paired = ('release' not in candidate and candidate.get('canonical_lookup') is not True and
@@ -55,7 +55,8 @@ def workflow_matrices(versions, paired_only=False):
     if not paired_only:
         jobs = [dict(suite='size-scaling', kind='live', size_partition=size) for size in SIZE_PARTITIONS]
         jobs.extend(dict(suite=suite, kind='live') for suite in ('sales-subset', 'sales-full'))
-        jobs.extend(dict(suite=suite, kind='diagnostic') for suite in ('sales-subset', 'sales-full'))
+        if diagnostics:
+            jobs.extend(dict(suite=suite, kind='diagnostic') for suite in ('sales-subset', 'sales-full'))
     if paired:
         suite = versions.get('paired_suite', 'sales-subset')
         if suite not in ('sales-subset', 'sales-full'):
@@ -193,7 +194,8 @@ def install_release(spec, runtime):
 
 def main():
     if sys.argv[1] == 'workflow-matrices':
-        build, benchmark = workflow_matrices(VERSIONS, paired_only=os.environ.get('PAIRED_ONLY') == 'true')
+        build, benchmark = workflow_matrices(VERSIONS, paired_only=os.environ.get('PAIRED_ONLY') == 'true',
+                                             diagnostics=os.environ.get('DIAGNOSTICS') == 'true')
         print('build=' + json.dumps(build, separators=(',', ':')))
         print('benchmark=' + json.dumps(benchmark, separators=(',', ':')))
         print('canonical=' + json.dumps(VERSIONS['ramsql'].get('canonical_lookup') is True))

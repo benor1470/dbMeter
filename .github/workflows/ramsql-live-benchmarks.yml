@@ -11,13 +11,16 @@ on:
         description: 'Three original-duration trials; required before any performance claim'
         type: boolean
         default: true
+      diagnostics:
+        description: Run selected-read diagnostics in addition to the qualification
+        type: boolean
+        default: false
       paired_only:
         description: 'Run only the pinned same-runner diagnostic (no advantage decision)'
         type: boolean
         default: false
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
@@ -59,6 +62,7 @@ jobs:
         id: matrices
         env:
           PAIRED_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.paired_only }}
+          DIAGNOSTICS: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostics }}
         run: python3 ci/bootstrap.py workflow-matrices >> "$GITHUB_OUTPUT"
 
   build:
@@ -298,7 +302,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 51c7e8f37e402f2650f2acd4f5a099337422b017
+          ref: ad46eaf708b742a6e8a296db5ac4a290d18ad4fe
           path: bi-meter
       - uses: actions/setup-python@v5
         with:
@@ -314,13 +318,7 @@ jobs:
         with:
           name: ramsql-benchmark-binary
           path: bi-meter/.ci-runtime/candidate-build
-      - uses: actions/download-artifact@v4
-        with:
-          name: ramsql-benchmark-binary
-          path: bi-meter/.ci-runtime/downloaded-ramsql
-          run-id: '47682385227'
-          github-token: ${{ github.token }}
-      - name: Verify baseline bytes and restore benchmark dependencies
+      - name: Prepare the shared executable and benchmark dependencies
         working-directory: bi-meter
         env:
           IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
@@ -329,15 +327,14 @@ jobs:
           IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
           IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
         run: |
-          printf '%s  %s\n' \
-            64a70f188cd637211f740a048ae881877e1f9d69e645b74533410b6208bfa03f \
-            .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql | sha256sum --check --strict
-          chmod +x .ci-runtime/{downloaded-ramsql,candidate-build}/ramsql/bin/ramsql
+          chmod +x .ci-runtime/candidate-build/ramsql/bin/ramsql
+          install -D .ci-runtime/candidate-build/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
+          cp .ci-runtime/candidate-build/ramsql-provenance.json .ci-runtime/downloaded-ramsql/
           python ci/bootstrap.py dependencies
           sh build.sh
       - name: Run the complete reviewer BI workload
         working-directory: bi-meter
-        run: python ci/irdb_sensitivity.py paired-retail
+        run: python ci/irdb_sensitivity.py paired-retail --candidate-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:

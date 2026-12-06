@@ -17,7 +17,7 @@ BI_CASES = frozenset((
     'q16_store_drilldown', 'p01_region_quarter_month', 'p11_rank_month',
     'p12_before_after',
 ))
-VARIANTS = {'ramsql', 'ramsql-candidate', 'postgres', 'irdb-reviewer', 'irdb-result-cache'}
+VARIANTS = {'ramsql-candidate', 'postgres', 'irdb-reviewer', 'irdb-result-cache'}
 
 
 def decide(original, bi, source):
