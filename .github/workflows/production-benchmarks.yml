@@ -62,13 +62,13 @@ jobs:
       - name: Qualify exact DISTINCT results on dense and gapped scans
         if: github.ref_name == 'ci/ramsql-compact-multi-distinct'
         run: |
-          revision=44d16aea4bec9f4ad67125c3d008855330360f7d
+          revision=d612f32cfcba747775412fd553a26a4f7df8d121
           sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
           export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
           checks="$RUNNER_TEMP/dense-distinct-contract"
           mkdir -p "$checks"
           curl -fsSL "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
-          echo "7a150d5270a1b0da117968edfb8d2202bbc1dee8a4145767e45d55889e4d34d7  $checks/source.tar.gz" | sha256sum --check
+          echo "e6fad05f11d296adc7b5aff58268a05a56db3c9b3fd2a8e66d6229d90e4c7f4c  $checks/source.tar.gz" | sha256sum --check
           tar -xf "$checks/source.tar.gz" -C "$checks"
           cd "$checks/zpm-$revision"
           "$sdk" build contract-sql-narrow-scan -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
