@@ -33,7 +33,7 @@ WORKLOADS['paired-star-period'] = ('analytics', ('p01_region_quarter_month',))
 
 
 class Sensitivity(ProductionCampaign):
-    def __init__(self, case):
+    def __init__(self, case, *, candidate_only=False):
         workload, scenarios = WORKLOADS[case]
         super().__init__(workload, 'standard', [1, 8])
         self.case = case
@@ -58,6 +58,8 @@ class Sensitivity(ProductionCampaign):
                 self.variants.update({'ramsql-cached': 'ramsql', 'ramsql-candidate-cached': 'ramsql'})
             if case == 'paired-retail':
                 self.variants['postgres'] = 'postgres'
+                if candidate_only:
+                    self.variants.pop('ramsql')
             self.candidate = RUNTIME / 'candidate-build/ramsql/bin/ramsql'
             provenance = json.loads((RUNTIME / 'candidate-build/ramsql-provenance.json').read_text())
             if digest(self.candidate) != provenance['binary_sha256']:
@@ -150,7 +152,12 @@ class Sensitivity(ProductionCampaign):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('workload', choices=WORKLOADS)
-    campaign = Sensitivity(parser.parse_args().workload)
+    parser.add_argument('--candidate-only', action='store_true',
+                        help='Skip the historical RamSQL baseline when qualifying the full BI mix')
+    arguments = parser.parse_args()
+    if arguments.candidate_only and arguments.workload != 'paired-retail':
+        parser.error('--candidate-only requires paired-retail')
+    campaign = Sensitivity(arguments.workload, candidate_only=arguments.candidate_only)
     try:
         campaign.run()
     finally:
