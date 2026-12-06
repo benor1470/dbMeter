@@ -1,0 +1,54 @@
+name: Profile the analytical JDBC result cache
+
+on:
+  push:
+    branches: [ci/profile-bi-read-cache]
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build pinned diagnostic binary and install the original JDBC driver
+        run: |
+          python ci/bootstrap.py ramsql
+          python ci/bootstrap.py postgres-dependency
+          sh build.sh
+      - name: Verify repeated BI queries and capture result-cache counters
+        run: |
+          PYTHONPATH=ci python - <<'PY'
+          import json
+          import time
+
+          from production_benchmark import ProductionCampaign
+
+          campaign = ProductionCampaign("analytics", "standard", [8])
+          campaign.generate()
+          log = campaign.out / "ramsql-cached-1-server.log"
+          with campaign.running_ramsql(1, "ramsql-cached"):
+              campaign.seed("ramsql", 1)
+              for query in ("q04_segment_country_discount", "q05_above_avg_customers"):
+                  for attempt in range(8):
+                      campaign.check("ramsql", f"{query}-{attempt + 1}", (query,))
+                  time.sleep(0.3)
+                  records = [json.loads(line) for line in log.read_text().splitlines()
+                             if line.startswith(("{\"read_result_cache\":", "{\"reactor_stats\":"))]
+                  totals = [row["read_result_cache"] for row in records if "read_result_cache" in row]
+                  print(json.dumps({"query": query, "verified": 8, "cache_counters": totals[-1] if totals else None}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analytical-result-cache-profile
+          path: reports/production/
