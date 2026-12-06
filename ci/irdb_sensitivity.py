@@ -26,14 +26,18 @@ SETTINGS = {
 POLICY = dict(trials=2, ramp=3, warmup=8, seconds=30, rows=2000000)
 WORKLOADS.update({f'paired-{workload}': WORKLOADS[workload] for workload in ('rollups', 'subqueries')})
 WORKLOADS['paired-categories'] = ('analytics', ('q04_segment_country_discount',))
+WORKLOADS['paired-repeated'] = ('analytics', ('q03_top_products', 'q04_segment_country_discount', 'q05_above_avg_customers', 'q09_store_month_stats'))
+WORKLOADS['paired-retail'] = ('analytics', None)
 
 
 class Sensitivity(ProductionCampaign):
     def __init__(self, case):
         workload, scenarios = WORKLOADS[case]
         super().__init__(workload, 'standard', [1, 8])
-        self.case, self.scenarios = case, scenarios
-        self.policy = POLICY
+        self.case = case
+        if scenarios is not None:
+            self.scenarios = scenarios
+        self.policy = dict(POLICY, seconds=60) if case == 'paired-retail' else POLICY
         self.variant = 'irdb-reviewer'
         self.paired = case.startswith('paired-')
         self.published = self.binary
@@ -48,14 +52,18 @@ class Sensitivity(ProductionCampaign):
             self.clients = [8]
             self.variants = {'ramsql': 'ramsql', 'ramsql-candidate': 'ramsql',
                              'irdb-reviewer': 'irdb', 'irdb-result-cache': 'irdb'}
+            if case == 'paired-repeated':
+                self.variants['ramsql-candidate-cached'] = 'ramsql'
+            if case == 'paired-retail':
+                self.variants['postgres'] = 'postgres'
             self.candidate = RUNTIME / 'candidate-build/ramsql/bin/ramsql'
             provenance = json.loads((RUNTIME / 'candidate-build/ramsql-provenance.json').read_text())
             if digest(self.candidate) != provenance['binary_sha256']:
                 raise ValueError('Candidate RamSQL binary changed')
             self.report['ramsql_candidate'] = provenance
-        self.report.update(suite='irdb-sensitivity', case=case, policy=POLICY, cases=scenarios,
+        self.report.update(suite='irdb-sensitivity', case=case, policy=self.policy, cases=self.scenarios,
                            clients=self.clients,
-                           sql='repeated classic statements' if case == 'repeated' else 'reviewer BI variable SQL',
+                           sql='repeated classic statements' if case.endswith('repeated') else 'reviewer BI variable SQL',
                            reference=dict(version=VERSIONS['irdb']['version'], settings={name: SETTINGS.get(name, SETTINGS['irdb-reviewer'])
                                           for name, engine in self.variants.items() if engine == 'irdb'}))
         self.save()
@@ -69,7 +77,7 @@ class Sensitivity(ProductionCampaign):
         return super().irdb_database()
 
     def sql_folder(self, engine):
-        return 'sql' if self.case == 'repeated' else super().sql_folder(engine)
+        return 'sql' if self.case.endswith('repeated') else super().sql_folder(engine)
 
     def prepare_trial(self, engine, variant, trial):
         if self.case not in ('indexed', 'ramsql-layout'):
@@ -95,7 +103,7 @@ class Sensitivity(ProductionCampaign):
                 if self.variants[variant] == 'irdb':
                     self.variant = variant
                 if self.paired:
-                    self.binary = self.candidate if variant == 'ramsql-candidate' else self.published
+                    self.binary = self.candidate if variant.startswith('ramsql-candidate') else self.published
                 try:
                     self.run_trial(self.variants[variant], trial, variant=variant)
                 except (OSError, KeyError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
@@ -122,7 +130,7 @@ class Sensitivity(ProductionCampaign):
         if self.paired:
             result['ramsql_candidate'] = self.report['ramsql_candidate']
         (self.out / 'sensitivity.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-        heading = f'## IRDB sensitivity · {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {POLICY["trials"]} × {POLICY["seconds"]}s per condition.\n'
+        heading = f'## IRDB sensitivity · {self.case}\n\n{result["dataset"]["sales"]:,} sales rows, {self.policy["trials"]} × {self.policy["seconds"]}s per condition.\n'
         lines = [heading, '| Clients | Engine configuration | Ops/s | p99 ms |', '| ---: | --- | ---: | ---: |']
         for row in rows:
             values = f'{row["rate"]:.2f} | {row["p99_ms"]:.2f}' if row['verified'] else 'Incomplete | —'
