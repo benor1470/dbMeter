@@ -17,6 +17,7 @@ on:
         default: false
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -286,4 +287,90 @@ jobs:
         with:
           name: advantage-decision
           path: reports/advantage*
+          retention-days: 30
+
+  bi:
+    name: Full 19-query BI mix using the original qualification executable
+    needs: [plan, build]
+    if: github.event_name == 'workflow_dispatch' && inputs.qualification && !inputs.paired_only
+    runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 51c7e8f37e402f2650f2acd4f5a099337422b017
+          path: bi-meter
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ramsql-benchmark-binary
+          path: bi-meter/.ci-runtime/candidate-build
+      - uses: actions/download-artifact@v4
+        with:
+          name: ramsql-benchmark-binary
+          path: bi-meter/.ci-runtime/downloaded-ramsql
+          run-id: '47682385227'
+          github-token: ${{ github.token }}
+      - name: Verify baseline bytes and restore benchmark dependencies
+        working-directory: bi-meter
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: |
+          printf '%s  %s\n' \
+            64a70f188cd637211f740a048ae881877e1f9d69e645b74533410b6208bfa03f \
+            .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql | sha256sum --check --strict
+          chmod +x .ci-runtime/{downloaded-ramsql,candidate-build}/ramsql/bin/ramsql
+          python ci/bootstrap.py dependencies
+          sh build.sh
+      - name: Run the complete reviewer BI workload
+        working-directory: bi-meter
+        run: python ci/irdb_sensitivity.py paired-retail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-bi-evidence
+          path: bi-meter/reports/production/
+          if-no-files-found: error
+          retention-days: 30
+
+  combined:
+    name: Require the unchanged original gate and an IRDB win on the full BI mix
+    needs: [advantage, bi]
+    if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.qualification && !inputs.paired_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: advantage-decision
+          path: combined/original
+      - uses: actions/download-artifact@v4
+        with:
+          name: full-bi-evidence
+          path: combined/bi
+      - name: Score matching artifacts
+        env:
+          ORIGINAL_GATE: ${{ needs.advantage.result }}
+          BI_RESULT: ${{ needs.bi.result }}
+        run: python ci/combined_qualification.py combined/original/advantage.json combined/bi/analytics/sensitivity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-qualification-decision
+          path: combined-qualification.json
+          if-no-files-found: error
           retention-days: 30
