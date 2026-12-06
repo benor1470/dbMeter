@@ -59,16 +59,16 @@ jobs:
       - name: Install pinned RamSQL comparison candidate
         if: startsWith(inputs.sensitivity, 'paired-')
         run: python ci/bootstrap.py ramsql-candidate
-      - name: Qualify UTC-backed result reuse and custom zone isolation
-        if: github.ref_name == 'ci/ramsql-canonical-utc-read-cache'
+      - name: Qualify concurrent cache hits, snapshot and zone isolation
+        if: github.ref_name == 'ci/ramsql-shared-read-result-hits'
         run: |
-          revision=a50ba7affdf234de5cde4799c96cb501b0dca424
+          revision=1c0689186afe105fc83c489341a391e40ebe4e70
           sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
           export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
-          checks="$RUNNER_TEMP/utc-cache-contract"
+          checks="$RUNNER_TEMP/shared-read-cache-contract"
           mkdir -p "$checks"
           curl -fsSL "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
-          echo "fd9812f2ee37ab52aacf819f311356c712fa1315e46b70522fffd0f74d57e674  $checks/source.tar.gz" | sha256sum --check
+          echo "dcf0b7f0bd1c2549951476315bd786561bbdca5bd3bcb165318e87edd3e04301  $checks/source.tar.gz" | sha256sum --check
           tar -xf "$checks/source.tar.gz" -C "$checks"
           cd "$checks/zpm-$revision"
           "$sdk" build contract-parallel-read -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
