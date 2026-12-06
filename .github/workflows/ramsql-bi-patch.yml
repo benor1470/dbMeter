@@ -3,7 +3,7 @@ name: RamSQL BI patch evidence
 on:
   workflow_dispatch:
   push:
-    branches: [ci/ramsql-verified-bi-kernels]
+    branches: [ci/ramsql-independent-dimension-fold]
     paths:
       - .github/workflows/ramsql-bi-patch.yml
       - ci/versions.json
@@ -14,14 +14,10 @@ permissions:
 
 jobs:
   compare:
-    strategy:
-      fail-fast: false
-      matrix:
-        workload: [paired-retail, paired-repeated]
     uses: ./.github/workflows/production-benchmarks.yml
     with:
       workload: analytics
       profile: standard
       clients: '8'
-      sensitivity: ${{ matrix.workload }}
+      sensitivity: paired-star
     secrets: inherit
