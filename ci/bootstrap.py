@@ -92,6 +92,30 @@ def source_read_cache_bytes(spec):
     return size
 
 
+def published_dependency_digest(spec, directory, provenance):
+    expected = spec.get('dependency_manifest_sha256')
+    if expected is None:
+        return None
+    revision = spec['revision']
+    if spec.get('url') != f'https://github.com/SB0LTD/ramsql/archive/{revision}.tar.gz':
+        raise ValueError('Published RAMSQL source archive must match its release revision')
+    source = download(spec, directory / 'ramsql-source.tar.gz')
+    with tarfile.open(source, mode='r:gz') as contents:
+        name = f'ramsql-{revision}/build.sig.zon'
+        members = [member for member in contents.getmembers() if member.name == name]
+        if len(members) != 1 or not members[0].isreg():
+            raise ValueError('Pinned RAMSQL source must have one regular build.sig.zon')
+        with contents.extractfile(members[0]) as stream:
+            manifest = stream.read()
+    measured = hashlib.sha256(manifest).hexdigest()
+    if measured != expected:
+        raise ValueError('RAMSQL dependency manifest differs from the source pin')
+    match = re.search(rb'\.zpm\s*=\s*\.\{\s*\.url\s*=\s*"([^"]+)"\s*,\s*\.hash\s*=\s*"([a-f0-9]{64})"', manifest)
+    if match is None or provenance.get('zpm') != dict(archive=match[1].decode('ascii'), sha256=match[2].decode('ascii')):
+        raise ValueError('Published RAMSQL ZPM provenance differs from build.sig.zon')
+    return measured
+
+
 def install_release(spec, runtime):
     """Install only the qualified Linux binary from the pinned release archive."""
     release = spec['release']
@@ -150,6 +174,7 @@ def install_release(spec, runtime):
     image_sha256 = hashlib.sha256(image).hexdigest()
     if not image.startswith(b'\x7fELF') or image_sha256 != proof['image_sha256']:
         raise ValueError('Published RAMSQL binary differs from the tested image')
+    dependency_digest = published_dependency_digest(spec, manifest_path.parent, record['provenance'])
     binary = runtime / 'ramsql/bin/ramsql'
     binary.parent.mkdir(parents=True, exist_ok=True)
     binary.write_bytes(image)
@@ -160,6 +185,8 @@ def install_release(spec, runtime):
         path.chmod(0o755)
     provenance = dict(source=spec, binary_sha256=image_sha256, published_runtime=proof,
                       toolchain=record['provenance']['toolchain'], capabilities=record['provenance']['capabilities'])
+    if dependency_digest is not None:
+        provenance['dependency_manifest_sha256'] = dependency_digest
     (runtime / 'ramsql-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n', encoding='utf8')
 
 
