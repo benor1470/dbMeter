@@ -46,7 +46,8 @@ def download(spec, target):
 def workflow_matrices(versions, paired_only=False):
     candidate = versions['ramsql']
     baseline = versions.get('ramsql_baseline')
-    paired = 'release' not in candidate and baseline is not None and baseline != candidate
+    paired = ('release' not in candidate and candidate.get('canonical_lookup') is not True and
+              baseline is not None and baseline != candidate)
     builds = {'variant': ['ramsql', 'ramsql-baseline'] if paired else ['ramsql']}
     if paired_only and not paired:
         raise ValueError('Paired-only dispatch requires distinct pinned source builds')
@@ -228,6 +229,18 @@ def main():
         build_arguments = ['build', '-Doptimize=ReleaseFast', '-Dtarget=x86_64-linux-musl', '-Dlink-libc=false'] + source_capacity_flags(spec)
         subprocess.run([str(compiler), *build_arguments, '--prefix', str(runtime / 'ramsql')], cwd=checkout, env=env, check=True)
         binary = runtime / 'ramsql/bin/ramsql'
+        if spec.get('canonical_lookup') is True:
+            # This source build uses the same isolated lookup transport as the
+            # qualified release. The original launcher and image remain pinned.
+            launcher_source = spec['launcher_source']
+            if launcher_source.get('canonical_lookup') is not True:
+                raise ValueError('Canonical source build requires a qualified launcher')
+            launcher_runtime = runtime / 'qualified-launcher'
+            install_release(launcher_source, launcher_runtime)
+            launcher = launcher_runtime / 'ramsql/bin/pg-local-launcher'
+            destination = binary.with_name(launcher.name)
+            destination.write_bytes(launcher.read_bytes())
+            destination.chmod(0o755)
         capabilities = json.loads(subprocess.check_output([str(binary), '--capabilities']))
         for name, expected in spec.get('capacity_profile', {}).items():
             if capabilities[name.replace('-', '_')] != expected:
