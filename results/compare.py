@@ -123,9 +123,14 @@ def table(head, body):
     return "\n".join(out)
 
 
+# dataset tag of the sessions compared, e.g. bi-2M-sales -> "2M sales rows"
+_ds = sorted({kv.split("=", 1)[1] for r in latest.values() for kv in r["scen"]["TOTAL"]["tags"].split(";")
+              if kv.startswith("dataset=")})
+datasets = ", ".join(re.sub(r"^bi-(.+)-sales$", lambda m: m.group(1) + " sales rows", d) for d in _ds) or "2M sales rows"
+
 md = ["# %s vs %s" % (feat, " / ".join(cols[1:]) or "(no baselines)"),
       "",
-      "BI suite, %s mix, 2M sales rows. Newest test session per engine. Generated from results/all_runs.csv." % a.variant,
+      "BI suite, %s mix, %s. Newest test session per engine. Generated from results/all_runs.csv." % (a.variant, datasets),
       ""]
 md.append("Sessions used: " + "; ".join("%s %s (`%s`)" % (e, min(latest[(e, n)]["started"] for n in users if (e, n) in latest)[:10], session[e])
                                        for e in cols if any((e, n) in latest for n in users)))

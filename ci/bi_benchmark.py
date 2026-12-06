@@ -184,13 +184,28 @@ def ramsql_binary():
     return RUNTIME / 'ramsql/bin/ramsql'
 
 
-def ramsql_args():
+SALES_SLOT = 6           # sales is the 7th table created (load.ps1); all 9 of its columns are integers
+SALES_INTEGRAL_WORDS = 9
+
+
+def ramsql_args(sales_rows, storage):
+    """Server arguments; storage 'dense' (default row storage), 'compact' (integer row banks for sales, ~4x less
+    memory) or 'auto' (dense if it fits this machine, else compact). Returns (args, storage used)."""
     binary = ramsql_binary()
     slots = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))['tables']
-    rows = RAMSQL_TABLE_ROWS + [64] * (slots - len(RAMSQL_TABLE_ROWS))
+    budgets = list(RAMSQL_TABLE_ROWS)
+    budgets[SALES_SLOT] = sales_rows
+    rows = budgets + [64] * (slots - len(budgets))
     workers = min(8, len(os.sched_getaffinity(0)))
-    return ['--memory', '--insecure-local', '--port', str(PORTS['ramsql']), '--max-clients', str(RAMSQL_MAX_CLIENTS),
+    args = ['--memory', '--insecure-local', '--port', str(PORTS['ramsql']), '--max-clients', str(RAMSQL_MAX_CLIENTS),
             '--workers', str(workers), '--work-rows', str(RAMSQL_WORK_ROWS), '--table-rows', ','.join(map(str, rows))]
+    words = [0] * slots
+    words[SALES_SLOT] = SALES_INTEGRAL_WORDS
+    compact = args + ['--table-integral-words', ','.join(map(str, words))]
+    if storage == 'auto':
+        fits = json.loads(subprocess.check_output([binary, '--machine-capacity'] + args, text=True)).get('startup_fits')
+        storage = 'dense' if fits else 'compact'
+    return (compact if storage == 'compact' else args), storage
 
 
 # ---------------------------------------------------------------- loading
@@ -225,15 +240,74 @@ def load_irdb():
          '--target', f'jdbc:irdb://127.0.0.1:{PORTS["irdb"]}/bi', '--tables', ','.join(TABLES)])
 
 
+# ---------------------------------------------------------------- memory
+
+def process_memory(pid):
+    """Resident memory of one server process: now (VmRSS) and its peak so far (VmHWM), in bytes."""
+    status = Path(f'/proc/{pid}/status').read_text()
+    kb = lambda key: int(re.search(rf'^{key}:\s+(\d+) kB', status, re.M).group(1)) * 1024
+    return dict(rss=kb('VmRSS'), peak=kb('VmHWM'))
+
+
+def postgres_memory():
+    """The PostgreSQL container's memory (cgroup v2): all of it incl. page cache, its peak, and private (anon +
+    shared buffers in use), plus the database size on disk."""
+    read = lambda name: subprocess.check_output(['docker', 'exec', PG_CONTAINER, 'cat', f'/sys/fs/cgroup/{name}'], text=True)
+    stat = dict(line.split() for line in read('memory.stat').splitlines())
+    size = subprocess.check_output(['docker', 'exec', PG_CONTAINER, 'psql', '-U', 'postgres', '-h', '127.0.0.1', '-tAc',
+                                    "SELECT pg_database_size('postgres')"], text=True).strip()
+    peak = None
+    with contextlib.suppress(subprocess.CalledProcessError):
+        peak = int(read('memory.peak'))
+    return dict(rss=int(stat['anon']) + int(stat['shmem']), peak=peak, cgroup_total=int(read('memory.current')),
+                anon=int(stat['anon']), shmem=int(stat['shmem']), page_cache=int(stat['file']), disk=int(size))
+
+
+MEMORY = []   # one record per engine and moment, see memory_report()
+
+
+def record_memory(engine, moment, probe, sales_rows, **extra):
+    try:
+        values = probe()
+    except Exception as error:  # a missing number must not stop the benchmark
+        annotate('warning', f'{engine} memory', f'could not read memory {moment}: {error}')
+        return
+    MEMORY.append(dict(engine=engine, moment=moment, sales_rows=sales_rows, **values, **extra))
+    log(f'memory {engine} {moment}: ' + json.dumps(MEMORY[-1]))
+
+
+def memory_report(sales_rows):
+    """Markdown table: resident memory after loading and peak during the tests, also per 1M sales rows."""
+    gb = lambda b: '-' if b is None else f'{b / 2**30:.2f}'
+    per = lambda b: '-' if b is None else f'{b / 2**30 / (sales_rows / 1e6):.2f}'
+    lines = [f'## Memory ({sales_rows:,} sales rows; GB)', '',
+             '| engine | after load | per 1M rows | peak during tests | peak per 1M rows | notes |',
+             '|---|---:|---:|---:|---:|---|']
+    for engine in dict.fromkeys(r['engine'] for r in MEMORY):
+        loaded = next((r for r in MEMORY if r['engine'] == engine and r['moment'] == 'after load'), {})
+        final = next((r for r in MEMORY if r['engine'] == engine and r['moment'] == 'after tests'), {})
+        peak = max(filter(None, (loaded.get('peak'), final.get('peak'), final.get('rss'))), default=None)
+        note = loaded.get('note', '')
+        if engine == 'PostgreSQL' and loaded:
+            note = (f"private memory (anon + shared buffers); container total incl. page cache {gb(loaded['cgroup_total'])}, "
+                    f"database on disk {gb(loaded['disk'])}")
+        lines.append(f"| {engine} | {gb(loaded.get('rss'))} | {per(loaded.get('rss'))} | {gb(peak)} | {per(peak)} | {note} |")
+    lines.append('')
+    lines.append('Resident memory of the server process (IRDB, RAMSQL) or PostgreSQL container, read from Linux '
+                 '(/proc VmRSS/VmHWM, cgroup memory.stat). Per 1M rows = total / sales rows in millions; the dimension '
+                 'tables (about 240k rows) and the engine\'s fixed overhead are included.')
+    return '\n'.join(lines) + '\n'
+
+
 # ---------------------------------------------------------------- the suite (= run_load.ps1)
 
-def run_suite(engine, clients, duration, warmup, rw_clients, env):
+def run_suite(engine, clients, duration, warmup, rw_clients, env, dataset):
     out = ROOT / 'reports/bi' / engine / (datetime.datetime.now().strftime('%Y%m%d-%H%M%S') + '-cacheproof')
     out.mkdir(parents=True, exist_ok=True)
     cfg = BI / f'{engine}.properties'
     sql_dir = 'sql-nocache-irdb' if engine == 'irdb' else 'sql-nocache'
     tags = ['--set', f'bi.sql={sql_dir}', '--set', 'run.tag.variant=cacheproof',
-            '--set', 'run.tag.dataset=bi-2M-sales', '--set', 'run.tag.mix=bi19', '--set', 'run.tag.host=github-actions']
+            '--set', f'run.tag.dataset={dataset}', '--set', 'run.tag.mix=bi19', '--set', 'run.tag.host=github-actions']
     if engine == 'irdb':
         tags += ['--set', 'run.tag.not_busted=q05;q09']
     java = ['java', '-Duser.timezone=UTC', '-jar', ROOT / 'build/dbmeter.jar']
@@ -247,7 +321,7 @@ def run_suite(engine, clients, duration, warmup, rw_clients, env):
     log(f'\n===== {engine} read/write invariant, {rw_clients} clients =====')
     run(java + ['load', '-c', cfg, '--only', 'rw_transfer,rw_audit', '--set', f'load.threads={rw_clients}',
                 '--set', 'load.duration=30s', '--set', 'load.warmup=5s', '--run-id', f'rw-{engine}', '--node', 'local',
-                '--out', out / 'rw'] + tags[:4] + ['--set', 'run.tag.dataset=bi-2M-sales', '--set', 'run.tag.mix=rw',
+                '--out', out / 'rw'] + tags[:4] + ['--set', f'run.tag.dataset={dataset}', '--set', 'run.tag.mix=rw',
                                                    '--set', 'run.tag.host=github-actions'],
         out / 'rw.txt', check=False, env=env)
     run(java + ['check', '-c', cfg, '--only', 'z_accounts'], out / 'rw-final.txt', check=False, env=env)
@@ -287,7 +361,12 @@ def main():
     ap.add_argument('--warmup', default='15s')
     ap.add_argument('--rw-clients', type=int, default=32)
     ap.add_argument('--irdb-subquery-cache', action='store_true', help='IRDB nocache=false (local runs use nocache=true)')
+    ap.add_argument('--sales-rows', type=int, default=2_000_000, help='rows in the sales fact table (gen.py)')
+    ap.add_argument('--ramsql-storage', choices=('auto', 'dense', 'compact'), default='auto',
+                    help='RAMSQL sales storage: compact = integer row banks (--table-integral-words); auto = dense if it fits')
     a = ap.parse_args()
+    rows = a.sales_rows
+    dataset = f'bi-{rows / 1e6:g}M-sales'
     engines = [e.strip() for e in a.engines.split(',') if e.strip()]
     clients = [int(c) for c in a.clients.split(',')]
     work = RUNTIME / 'bi-work'
@@ -299,11 +378,12 @@ def main():
         with contextlib.suppress(FileNotFoundError):
             (ROOT / 'results' / name).unlink()
 
-    run([sys.executable, '-I', BI / 'gen.py'])
+    run([sys.executable, '-I', BI / 'gen.py', str(rows)])
     version = subprocess.check_output([ramsql_binary(), '--version'], text=True).split()[-1]
-    label = f'RAMSQL {version} (Linux CI)'
-    info = dict(host=host_info(), ramsql_label=label, ramsql_args=ramsql_args(), postgres_image=PG_IMAGE,
-                irdb=VERSIONS['irdb']['version'], irdb_nocache=not a.irdb_subquery_cache,
+    rargs, storage = ramsql_args(rows, a.ramsql_storage)
+    label = f'RAMSQL {version} (Linux CI' + (', compact storage)' if storage == 'compact' else ')')
+    info = dict(host=host_info(), sales_rows=rows, ramsql_label=label, ramsql_storage=storage, ramsql_args=rargs,
+                postgres_image=PG_IMAGE, irdb=VERSIONS['irdb']['version'], irdb_nocache=not a.irdb_subquery_cache,
                 clients=clients, duration=a.duration, warmup=a.warmup)
     info['ramsql_machine_capacity'] = json.loads(subprocess.check_output(
         [ramsql_binary(), '--machine-capacity'] + info['ramsql_args'], text=True))
@@ -326,13 +406,21 @@ def main():
         with postgres(meta):
             load_pg()
             if 'pg' in engines:
-                return run_suite('pg', clients, a.duration, a.warmup, a.rw_clients, {})
+                record_memory('PostgreSQL', 'after load', postgres_memory, rows)
+                result = run_suite('pg', clients, a.duration, a.warmup, a.rw_clients, {}, dataset)
+                record_memory('PostgreSQL', 'after tests', postgres_memory, rows)
+                return result
 
     def irdb_phase():
-        with irdb(work, meta, nocache=not a.irdb_subquery_cache):
+        with irdb(work, meta, nocache=not a.irdb_subquery_cache) as child:
             with postgres_again(meta):                      # source for CopyToIrdb only, stopped before timing
                 load_irdb()
-            return run_suite('irdb', clients, a.duration, a.warmup, a.rw_clients, {})
+            disk = sum(f.stat().st_size for f in (work / 'irdb-data').rglob('*') if f.is_file())
+            record_memory('IRDB', 'after load', lambda: process_memory(child.pid), rows,
+                          disk=disk, note=f'data files on disk {disk / 2**30:.2f} GB')
+            result = run_suite('irdb', clients, a.duration, a.warmup, a.rw_clients, {}, dataset)
+            record_memory('IRDB', 'after tests', lambda: process_memory(child.pid), rows)
+            return result
 
     def ramsql_phase():
         cap = info['ramsql_machine_capacity']
@@ -341,11 +429,16 @@ def main():
                  f"read_workers={cap.get('read_workers')}; args: {' '.join(info['ramsql_args'])}")
         if cap.get('startup_fits') is False:
             raise RuntimeError('RAMSQL reports that its startup region does not fit this machine')
-        with server([ramsql_binary()] + info['ramsql_args'], PORTS['ramsql'], meta / 'ramsql-server.log'):
+        with server([ramsql_binary()] + info['ramsql_args'], PORTS['ramsql'], meta / 'ramsql-server.log') as child:
             t0 = time.monotonic()
             load_ramsql()
             log(f'Loaded in {time.monotonic() - t0:.0f} s')
-            return run_suite('ramsql', clients, a.duration, a.warmup, a.rw_clients, dict(RAMSQL_LABEL=label))
+            record_memory('RAMSQL', 'after load', lambda: process_memory(child.pid), rows,
+                          reserved=cap.get('startup_region_bytes'),
+                          note=f"{storage} storage; reserves {cap.get('startup_region_bytes', 0) / 2**30:.2f} GB at startup")
+            result = run_suite('ramsql', clients, a.duration, a.warmup, a.rw_clients, dict(RAMSQL_LABEL=label), dataset)
+            record_memory('RAMSQL', 'after tests', lambda: process_memory(child.pid), rows)
+            return result
 
     if 'pg' in engines or 'irdb' in engines:
         phase('PostgreSQL' if 'pg' in engines else 'PostgreSQL load (IRDB source)', pg_phase)
@@ -355,6 +448,9 @@ def main():
     if 'ramsql' in engines:
         phase('RAMSQL', ramsql_phase)
 
+    memory = memory_report(rows)
+    (meta / 'memory.json').write_text(json.dumps(MEMORY, indent=2) + '\n')
+    annotate('notice', f'Memory, {rows:,} sales rows', memory)
     run([sys.executable, '-I', ROOT / 'results/collect.py'])
     # results/latest_comparison.md is tracked (the local runs); only use it if compare.py rewrote it in this run.
     comparison = ROOT / 'results/latest_comparison.md'
@@ -366,9 +462,10 @@ def main():
     if summary:
         h = info['host']
         with open(summary, 'a', encoding='utf-8') as f:
-            f.write(f"Runner: {h.get('cpus')} CPUs ({h.get('cpu_model', '?')}), {h.get('mem_total_gb', '?')} GB RAM, "
-                    f"{h.get('image', '')}. IRDB nocache={str(info['irdb_nocache']).lower()}. "
+            f.write(f"**{rows:,} sales rows.** Runner: {h.get('cpus')} CPUs ({h.get('cpu_model', '?')}), "
+                    f"{h.get('mem_total_gb', '?')} GB RAM, {h.get('image', '')}. IRDB nocache={str(info['irdb_nocache']).lower()}. "
                     f"RAMSQL server: `{' '.join(info['ramsql_args'])}`\n\n")
+            f.write(memory + '\n')
             f.write(comparison.read_text(encoding='utf-8') if fresh else 'No comparison was produced in this run.\n')
     if fresh:
         text = comparison.read_text(encoding='utf-8')
