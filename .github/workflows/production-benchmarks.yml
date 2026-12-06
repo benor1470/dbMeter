@@ -15,8 +15,12 @@ on:
       sensitivity:
         type: string
         default: ''
+      source_run:
+        type: string
+        default: ''
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -56,8 +60,30 @@ jobs:
         run: |
           python ci/bootstrap.py "$([[ "$WORKLOAD" == transactions || "$SENSITIVITY" == ramsql-layout ]] && printf postgres-dependency || printf dependencies)"
           sh build.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.source_run != ''
+        with:
+          name: ramsql-benchmark-binary
+          path: .ci-runtime/candidate-build
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Verify the candidate against the original qualification pin
+        if: inputs.source_run != ''
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path('.ci-runtime/candidate-build')
+          pin = json.loads(Path('ci/versions.json').read_text())['ramsql_candidate']
+          proof = json.loads((root / 'ramsql-provenance.json').read_text())
+          for key in ('revision', 'url', 'sha256', 'dependency_manifest_sha256', 'capacity_profile'):
+              if proof['source'][key] != pin[key]:
+                  raise SystemExit(f'Candidate pin differs from original qualification: {key}')
+          (root / 'ramsql/bin/ramsql').chmod(0o755)
+          PY
       - name: Install pinned RamSQL comparison candidate
-        if: startsWith(inputs.sensitivity, 'paired-')
+        if: inputs.source_run == '' && startsWith(inputs.sensitivity, 'paired-')
         run: python ci/bootstrap.py ramsql-candidate
       - name: Check independent dimension aggregation with a 4 MiB stack
         if: inputs.sensitivity == 'paired-star-period'

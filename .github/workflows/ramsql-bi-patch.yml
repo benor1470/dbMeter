@@ -2,14 +2,14 @@ name: RamSQL BI patch evidence
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/ramsql-selective-rollup-retail]
-    paths:
-      - .github/workflows/ramsql-bi-patch.yml
-      - ci/versions.json
-      - ci/irdb_sensitivity.py
+    inputs:
+      source_run:
+        description: Run ID of the original dbMeter qualification containing the pinned binary
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -20,4 +20,5 @@ jobs:
       profile: standard
       clients: '8'
       sensitivity: paired-retail
+      source_run: ${{ inputs.source_run }}
     secrets: inherit
