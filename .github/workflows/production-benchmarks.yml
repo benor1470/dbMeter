@@ -60,15 +60,15 @@ jobs:
         if: startsWith(inputs.sensitivity, 'paired-')
         run: python ci/bootstrap.py ramsql-candidate
       - name: Check independent dimension aggregation with a 4 MiB stack
-        if: inputs.sensitivity == 'paired-star'
+        if: inputs.sensitivity == 'paired-star-period'
         run: |
-          revision=5e72ec4f998ca62e84d3cd0909d219f0938a8727
+          revision=1e3f492b96309d30527fcf7f67ede8a58eeb7802
           sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
           export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
           checks="$RUNNER_TEMP/independent-dimension-contract"
           mkdir -p "$checks"
           curl -fsSL --retry 3 "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
-          echo "a318584a5585a3eaf833b13c40dfe4ddd773c39e5c2b65f7ec788126e0713b02  $checks/source.tar.gz" | sha256sum --check
+          echo "04d5c475c7d2b88577b445ee2dd0fa842b61f64b00cb5da197398853e6d6b822  $checks/source.tar.gz" | sha256sum --check
           tar -xf "$checks/source.tar.gz" -C "$checks"
           cd "$checks/zpm-$revision"
           "$sdk" build contract-sql-narrow-scan -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
