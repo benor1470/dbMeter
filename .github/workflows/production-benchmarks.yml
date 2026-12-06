@@ -41,7 +41,7 @@ jobs:
         if: inputs.workload != 'transactions' && inputs.sensitivity != 'ramsql-layout'
         with:
           dotnet-version: '10.0.x'
-      - name: Install the verified released RamSQL binary
+      - name: Install the verified RamSQL baseline
         run: |
           python ci/bootstrap.py ramsql
           install -D .ci-runtime/ramsql/bin/ramsql .ci-runtime/downloaded-ramsql/ramsql/bin/ramsql
@@ -59,21 +59,21 @@ jobs:
       - name: Install pinned RamSQL comparison candidate
         if: startsWith(inputs.sensitivity, 'paired-')
         run: python ci/bootstrap.py ramsql-candidate
-      - name: Qualify concurrent cache hits, snapshot and zone isolation
-        if: github.ref_name == 'ci/ramsql-shared-read-result-hits'
+      - name: Qualify exact DISTINCT results on dense and gapped scans
+        if: github.ref_name == 'ci/ramsql-compact-multi-distinct'
         run: |
-          revision=1c0689186afe105fc83c489341a391e40ebe4e70
+          revision=9c4b8a97a55178f1bc653223e5f6853174b692ea
           sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
           export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
-          checks="$RUNNER_TEMP/shared-read-cache-contract"
+          checks="$RUNNER_TEMP/dense-distinct-contract"
           mkdir -p "$checks"
           curl -fsSL "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
-          echo "dcf0b7f0bd1c2549951476315bd786561bbdca5bd3bcb165318e87edd3e04301  $checks/source.tar.gz" | sha256sum --check
+          echo "ebe1d5e7ba0a0f16403f433bb092b2bbfe8e24d572d774906d1de9421ace0136  $checks/source.tar.gz" | sha256sum --check
           tar -xf "$checks/source.tar.gz" -C "$checks"
           cd "$checks/zpm-$revision"
-          "$sdk" build contract-parallel-read -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
+          "$sdk" build contract-sql-narrow-scan -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
           ulimit -s 4096
-          "$checks/output/bin/contract-parallel-read"
+          "$checks/output/bin/contract-sql-narrow-scan"
       - name: Run matched JDBC trials with correctness checks
         run: |
           if [[ -n "$SENSITIVITY" ]]; then

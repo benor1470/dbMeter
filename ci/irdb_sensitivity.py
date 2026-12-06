@@ -28,6 +28,7 @@ WORKLOADS.update({f'paired-{workload}': WORKLOADS[workload] for workload in ('ro
 WORKLOADS['paired-categories'] = ('analytics', ('q04_segment_country_discount',))
 WORKLOADS['paired-semijoin'] = ('analytics', ('q06_nested_in',))
 WORKLOADS['paired-threshold'] = ('analytics', ('q05_above_avg_customers',))
+WORKLOADS['paired-monthly-distinct'] = ('analytics', ('q13_monthly_active',))
 CLASSIC = ('repeated', 'paired-threshold')
 
 

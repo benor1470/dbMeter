@@ -3,7 +3,7 @@ name: RamSQL BI patch evidence
 on:
   workflow_dispatch:
   push:
-    branches: [ci/ramsql-shared-read-result-hits]
+    branches: [ci/ramsql-compact-multi-distinct]
     paths:
       - .github/workflows/ramsql-bi-patch.yml
       - ci/versions.json
@@ -19,5 +19,5 @@ jobs:
       workload: analytics
       profile: standard
       clients: '8'
-      sensitivity: paired-threshold
+      sensitivity: paired-monthly-distinct
     secrets: inherit
