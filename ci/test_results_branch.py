@@ -88,6 +88,25 @@ class ResultsBranchTests(unittest.TestCase):
         kept = sorted(p.name for p in (final / 'runs').rglob('*') if p.is_file())
         self.assertNotIn('raw-report.json', kept)
 
+    def test_parallel_suites_that_delete_the_same_file_and_add_their_own(self):
+        base = self.run_in('a', 301, lambda t: (t / 'cacheproof').mkdir() or (t / 'cacheproof/latest.json').write_text('{}'))
+        results_branch.publish(base, 'base')
+        suites = []
+        for clone, suite in (('a', 'skew'), ('b', 'writes')):
+            def write(target, suite=suite):
+                (target / 'cacheproof/latest.json').unlink()
+                (target / 'cacheproof/latest').mkdir()
+                (target / f'cacheproof/latest/{suite}.json').write_text(suite)
+            suites.append(self.run_in(clone, f'30{len(suites) + 2}', write))
+        for target in suites:   # the second push is rejected and must land on top of the first
+            results_branch.publish(target, 'suite')
+        git('clone', '-q', '-b', results_branch.BRANCH, str(self.root / 'origin.git'), 'final', cwd=self.root)
+        final = self.root / 'final/cacheproof'
+        self.assertEqual(sorted(p.name for p in (final / 'latest').iterdir()), ['skew.json', 'writes.json'])
+        self.assertFalse((final / 'latest.json').exists())
+        with (self.root / 'final/history.csv').open() as f:
+            self.assertEqual([r['run'] for r in csv.DictReader(f)], ['301', '302', '303'])
+
     def test_publishing_nothing_new_makes_no_commit(self):
         target = self.run_in('a', 201)
         results_branch.publish(target, 'run 201')

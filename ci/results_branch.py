@@ -30,7 +30,10 @@ HISTORY = ('date', 'run', 'attempt', 'event', 'ref', 'commit', 'ramsql_revision'
 
 
 def git(*args, cwd=None, check=True):
-    return subprocess.run(['git', *args], cwd=cwd, check=check, text=True, capture_output=True)
+    done = subprocess.run(['git', *args], cwd=cwd, text=True, capture_output=True)
+    if check and done.returncode:
+        raise SystemExit(f"git {' '.join(args)} failed ({done.returncode}):\n{done.stdout}{done.stderr}")
+    return done
 
 
 def checkout(directory):
@@ -56,21 +59,36 @@ def publish(directory, message):
     git('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com', cwd=directory)
     rebuild_history(directory)
     git('add', '-A', cwd=directory)
-    if not git('status', '--porcelain', cwd=directory).stdout.strip():
+    # This job's own files: written or removed. Every job writes only files of its own run, suite or key, so
+    # after another job's push they are written again on top of the new tip; history.csv is rebuilt.
+    changes = {}
+    for entry in git('status', '--porcelain', '-z', '--no-renames', cwd=directory).stdout.split('\0'):
+        if entry and entry[3:] != 'history.csv':
+            path = entry[3:]
+            changes[path] = None if entry[0] == 'D' else (directory / path).read_bytes()
+    if not changes:
         print('nothing new to record')
         return
     git('commit', '-qm', message, cwd=directory)
-    for attempt in range(6):
-        if git('push', 'origin', f'HEAD:refs/heads/{BRANCH}', cwd=directory, check=False).returncode == 0:
+    for attempt in range(8):
+        pushed = git('push', 'origin', f'HEAD:refs/heads/{BRANCH}', cwd=directory, check=False)
+        if pushed.returncode == 0:
             print(f'recorded on {BRANCH}: {message}')
             return
-        # Another job pushed first. Files are only added or replaced per key, so a rebase applies cleanly.
+        print(f'push rejected ({pushed.stderr.strip().splitlines()[-1:]}); writing this job\'s files on the new tip')
         time.sleep(2 ** attempt)
-        git('fetch', '--depth=50', 'origin', f'+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}', cwd=directory)
-        git('rebase', '-X', 'theirs', f'origin/{BRANCH}', cwd=directory)
+        git('fetch', '--depth=1', 'origin', f'+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}', cwd=directory)
+        git('reset', '-q', '--hard', f'origin/{BRANCH}', cwd=directory)
+        for path, content in changes.items():
+            target = directory / path
+            if content is None:
+                target.unlink(missing_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
         rebuild_history(directory)
         git('add', '-A', cwd=directory)
-        git('commit', '-q', '--amend', '--no-edit', cwd=directory)
+        git('commit', '-qm', message, cwd=directory, check=False)   # nothing to commit if another job wrote the same
     raise SystemExit(f'could not push to {BRANCH}')
 
 
