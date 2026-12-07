@@ -305,6 +305,56 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  cacheproof:
+    name: Cache-proof mix, a new verified answer for every execution
+    needs: [plan, build]
+    if: github.event_name != 'workflow_dispatch' || !inputs.paired_only
+    runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    env:
+      BENCHMARK_PROFILE: ${{ (github.event_name != 'workflow_dispatch' || inputs.qualification) && 'qualification' || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ramsql-benchmark-binary
+          path: .ci-runtime
+      - name: Restore the supplied private IRDB Java client and pinned dependencies
+        env:
+          IRDB_JDBC_PART_1: ${{ secrets.IRDB_JDBC_PART_1 }}
+          IRDB_JDBC_PART_2: ${{ secrets.IRDB_JDBC_PART_2 }}
+          IRDB_JDBC_PART_3: ${{ secrets.IRDB_JDBC_PART_3 }}
+          IRDB_JDBC_PART_4: ${{ secrets.IRDB_JDBC_PART_4 }}
+          IRDB_JDBC_PART_5: ${{ secrets.IRDB_JDBC_PART_5 }}
+        run: |
+          chmod +x .ci-runtime/ramsql/bin/ramsql
+          python ci/bootstrap.py dependencies
+          python -m pip install --quiet numpy==2.2.6
+          sh build.sh
+      - name: Test the workload generator and its oracle
+        run: python -m unittest discover -s ci -p test_cacheproof.py -v
+      - name: 14 templates, fresh parameters and verified answers on all three engines
+        run: python ci/cacheproof_benchmark.py --sales-rows 1000000 --profile "$BENCHMARK_PROFILE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cacheproof-evidence
+          path: reports/cacheproof/
+          if-no-files-found: error
+          retention-days: 30
+
   advantage:
     name: Require complete significant-advantage evidence
     if: >-

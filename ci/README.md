@@ -86,6 +86,39 @@ and two versions for the unchanged capacity probes and other empty tables.
 | Size scaling | All original six tables, 100 through 1M rows | 100k and 1M PK lookup, filter and top-N; 1/8 clients |
 | Sales subset | Original 1M facts and five dimensions | Original weighted six-query mix; 1/8 clients |
 | Full sales | Actual 5M facts and five dimensions | Original weighted six-query mix; 1/8 clients |
+| Cache-proof mix | BI star schema, 1M sales rows | 14 parameterized BI templates, a new verified answer per execution; 1/8 clients |
+
+Size scaling runs as six jobs, one per size and query kind (`pk`, `filter`,
+`topn`). Each job times all three engines on its own VM, so the split changes
+only the wall clock: about 25 minutes per job instead of 73. Because it is
+still the longest suite, it runs once a day (the scheduled run, 02:17 UTC) or
+when a dispatch sets `size_scaling`. Other runs gate on the sales suites, and
+their decision says that size scaling was left to the daily run.
+
+### Cache-proof mix
+
+The original suites repeat a handful of fixed statements: top-N is one
+statement, and filter has ten parameter values. Any result cache, or a summary
+built for that one query, answers them without doing the work. The cache-proof
+mix (`ci/cacheproof.py`, `ci/cacheproof_benchmark.py`) removes that option:
+
+- 14 templates: cross join grids with LEFT JOIN, CASE pivots, top-N by margin,
+  HAVING thresholds, nested `IN`, `IN`/`NOT IN` churn, a self-join before and
+  after a cut date, a scalar subquery, `UNION ALL`, a day-by-region grid, a
+  six-table star join, `COUNT(DISTINCT)`, a primary-key range and a
+  customer lookup. Each execution picks one at random.
+- Every parameter changes the answer: date windows, thresholds, ID ranges,
+  brands, countries. They are not an always-true nonce that an engine could
+  prove away.
+- Each timed run (trial × client count) draws from its own pool of distinct
+  parameter rows, so no row repeats against the same server process. If the
+  measured execution count shows that a pool could have wrapped, the run is
+  declared invalid; rerun with a larger `--pool`.
+- Every execution is verified. The statement returns `ok = 1` only if the
+  template's row count and two checksums match a fingerprint carried in the
+  same parameter row. numpy computes the fingerprint from the generator's
+  formulas, independently of every database. The checks also compare complete
+  results for three rows per template.
 
 Each suite must pass all its original data checks on all three engines. The
 size suite also retains the original RAMSQL 200-byte text, 9-column and 20-table
