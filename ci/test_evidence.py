@@ -16,10 +16,10 @@ from runner import actions_context, validate_same_run
 
 
 class GateContracts(unittest.TestCase):
-    def run_complete_gate_with_fetch_status(self, status):
+    def run_complete_gate_with_fetch_status(self, status, suites=evidence.SUITES, size_scaling=None):
         # Isolate the cross-job prerequisite: all speed summaries are already
         # qualified synthetic fixtures, never live performance evidence.
-        for suite in evidence.SUITES:
+        for suite in suites:
             folder = self.folder / suite
             folder.mkdir(exist_ok=True)
             (folder / 'campaign.json').write_text(json.dumps({'suite': suite}))
@@ -37,6 +37,10 @@ class GateContracts(unittest.TestCase):
                 patch.object(evidence, 'publish'), \
                 patch('sys.argv', ['evidence.py', 'gate', '--root', str(self.folder)]), \
                 patch.dict(os.environ):
+            if size_scaling is not None:
+                os.environ['DBMETER_SIZE_SCALING'] = size_scaling
+            else:
+                os.environ.pop('DBMETER_SIZE_SCALING', None)
             if status is None:
                 os.environ.pop('DBMETER_FETCH_ALL_RESULT', None)
             else:
@@ -57,6 +61,19 @@ class GateContracts(unittest.TestCase):
                 self.assertFalse(result['merge_allowed'])
                 self.assertTrue(any('fetch-all' in error for error in result['errors']))
 
+    def test_size_scaling_is_required_unless_the_run_defers_it_to_the_daily_run(self):
+        sales = ('sales-subset', 'sales-full')
+        result = self.run_complete_gate_with_fetch_status('success', sales, size_scaling='false')
+        self.assertTrue(result['qualified'])
+        self.assertFalse(result['size_scaling_included'])
+        for flag in (None, 'true'):
+            with self.subTest(flag=flag):
+                with self.assertRaises(SystemExit):
+                    self.run_complete_gate_with_fetch_status('success', sales, size_scaling=flag)
+                result = json.loads((self.folder / 'reports/advantage.json').read_text())
+                self.assertFalse(result['qualified'])
+                self.assertTrue(any('size-scaling' in error for error in result['errors']))
+
     def test_complete_gate_accepts_successful_fetch_all_prerequisite(self):
         result = self.run_complete_gate_with_fetch_status('success')
         self.assertTrue(result['qualified'])
@@ -75,6 +92,19 @@ class GateContracts(unittest.TestCase):
             cases('sales-full', 100000)
         with self.assertRaises(ValueError):
             cases('size-scaling', 512)
+
+    def test_query_kind_partitions_cover_each_original_case_once(self):
+        parts = [(size, kind) for size in (100000, 1000000) for kind in ('pk', 'filter', 'topn')]
+        seen = [case for size, kind in parts for case in cases('size-scaling', size, kind)]
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertEqual(set(seen), set(cases('size-scaling')))
+        self.assertTrue(evidence.complete_partitions('size-scaling', list(reversed(parts))))
+        for incomplete in (parts[1:], parts + [parts[0]], parts[:3] + [1000000], parts + [None]):
+            self.assertFalse(evidence.complete_partitions('size-scaling', incomplete))
+        self.assertEqual(evidence.campaign_scope('size-scaling', 100000, 'topn'), 'size-scaling-100000-topn')
+        for bad in ((None, 'pk'), (100000, 'mixed'), (512, 'pk')):
+            with self.assertRaises(ValueError):
+                cases('size-scaling', *bad)
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

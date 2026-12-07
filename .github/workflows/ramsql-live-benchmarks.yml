@@ -2,6 +2,9 @@ name: Live RAMSQL comparison
 run-name: ${{ inputs.production_workload != '' && inputs.production_workload != 'original' && format('Production benchmark {0}', inputs.request_id || format('{0} · {1}', inputs.production_workload, inputs.production_profile)) || '' }}
 
 on:
+  # The full gate including size scaling, once a day (02:17 UTC). Other runs skip size scaling.
+  schedule:
+    - cron: '17 2 * * *'
   push:
     branches: [ci/published-wide-full-suite-20261124]
   pull_request:
@@ -14,6 +17,10 @@ on:
         default: true
       diagnostics:
         description: Run selected-read diagnostics in addition to the qualification
+        type: boolean
+        default: false
+      size_scaling:
+        description: 'Also run size scaling (otherwise only the daily scheduled run does)'
         type: boolean
         default: false
       paired_only:
@@ -82,6 +89,7 @@ jobs:
       build: ${{ steps.matrices.outputs.build }}
       benchmark: ${{ steps.matrices.outputs.benchmark }}
       canonical: ${{ steps.matrices.outputs.canonical }}
+      size_scaling: ${{ steps.matrices.outputs.size_scaling }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,6 +99,7 @@ jobs:
         env:
           PAIRED_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.paired_only }}
           DIAGNOSTICS: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostics }}
+          SIZE_SCALING: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.size_scaling) }}
         run: python3 ci/bootstrap.py workflow-matrices >> "$GITHUB_OUTPUT"
 
   build:
@@ -161,6 +170,7 @@ jobs:
     env:
       BENCHMARK_PROFILE: ${{ (github.event_name != 'workflow_dispatch' || inputs.qualification) && 'qualification' || 'smoke' }}
       BENCHMARK_SIZE_PARTITION: ${{ matrix.size_partition || '' }}
+      BENCHMARK_QUERY_KIND: ${{ matrix.query_kind || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -207,6 +217,7 @@ jobs:
         run: |
           partition=()
           if [[ -n "$BENCHMARK_SIZE_PARTITION" ]]; then partition=(--size-partition "$BENCHMARK_SIZE_PARTITION"); fi
+          if [[ -n "$BENCHMARK_QUERY_KIND" ]]; then partition+=(--query-kind "$BENCHMARK_QUERY_KIND"); fi
           if [[ "$CANONICAL_LOOKUP" == true ]]; then
             python ci/live_benchmark.py --suite "$BENCHMARK_SUITE" --profile "$BENCHMARK_PROFILE" "${partition[@]}"
           else
@@ -225,6 +236,7 @@ jobs:
         run: |
           partition=()
           if [[ -n "$BENCHMARK_SIZE_PARTITION" ]]; then partition=(--size-partition "$BENCHMARK_SIZE_PARTITION"); fi
+          if [[ -n "$BENCHMARK_QUERY_KIND" ]]; then partition+=(--query-kind "$BENCHMARK_QUERY_KIND"); fi
           python ci/evidence.py suite --suite "$BENCHMARK_SUITE" "${partition[@]}"
       - name: Same-runner baseline/candidate AB BA AB comparison
         if: matrix.kind == 'paired'
@@ -232,8 +244,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.kind }}-${{ matrix.suite }}${{ matrix.size_partition && format('-{0}', matrix.size_partition) || '' }}
-          path: reports/live/${{ matrix.suite }}${{ matrix.size_partition && format('-{0}', matrix.size_partition) || '' }}/
+          name: ${{ matrix.kind }}-${{ matrix.suite }}${{ matrix.size_partition && format('-{0}', matrix.size_partition) || '' }}${{ matrix.query_kind && format('-{0}', matrix.query_kind) || '' }}
+          path: reports/live/${{ matrix.suite }}${{ matrix.size_partition && format('-{0}', matrix.size_partition) || '' }}${{ matrix.query_kind && format('-{0}', matrix.query_kind) || '' }}/
           if-no-files-found: error
           retention-days: 30
 
@@ -313,6 +325,7 @@ jobs:
       - name: Require full correctness and a repeated significant advantage
         env:
           DBMETER_FETCH_ALL_RESULT: ${{ needs.fetch-all.result }}
+          DBMETER_SIZE_SCALING: ${{ needs.plan.outputs.size_scaling }}
         run: python ci/evidence.py gate --root reports/collected
       - uses: actions/upload-artifact@v4
         if: always()

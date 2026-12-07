@@ -6,18 +6,18 @@ import json
 from pathlib import Path
 
 from bootstrap import VERSIONS, digest, source_read_cache_bytes
-from live_benchmark import Campaign, PROFILES, SIZE_PARTITIONS, focused_lookup_case
+from live_benchmark import Campaign, PROFILES, QUERY_KINDS, SIZE_PARTITIONS, focused_lookup_case
 from loopback_transport import attachment, isolated_cgroup, membership, verify
 
 
 class LoopbackCampaign(Campaign):
-    def __init__(self, probe, suite, profile, size_partition=None, lookup_clients=None):
+    def __init__(self, probe, suite, profile, size_partition=None, lookup_clients=None, query_kind=None):
         source = VERSIONS['ramsql']
         if source_read_cache_bytes(source) != 0 or source.get('reactor_cpu_locality') is not True:
             raise ValueError('This candidate requires the CPU-locality release with the read cache off')
         self.probe = probe.resolve(strict=True)
         self.probe.chmod(0o755)
-        super().__init__(suite, profile, size_partition)
+        super().__init__(suite, profile, size_partition, query_kind=query_kind)
         if self.ramsql_source != source or digest(self.binary) != source['release']['image_sha256']:
             raise ValueError('This candidate requires the published RAMSQL executable')
         if lookup_clients is not None:
@@ -63,8 +63,9 @@ def main():
     parser.add_argument('--profile', required=True, choices=PROFILES)
     parser.add_argument('--size-partition', type=int, choices=SIZE_PARTITIONS)
     parser.add_argument('--lookup-clients', type=int, choices=(1, 8))
+    parser.add_argument('--query-kind', choices=QUERY_KINDS)
     args = parser.parse_args()
-    campaign = LoopbackCampaign(args.probe, args.suite, args.profile, args.size_partition, args.lookup_clients)
+    campaign = LoopbackCampaign(args.probe, args.suite, args.profile, args.size_partition, args.lookup_clients, args.query_kind)
     try:
         campaign.run()
     except BaseException as error:

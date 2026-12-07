@@ -157,16 +157,20 @@ class MatrixAndBankTests(unittest.TestCase):
                          [job for job in source_jobs['include'] if job['kind'] != 'paired'])
         self.assertEqual({job['suite'] for job in release_jobs['include'] if job['kind'] == 'live'},
                          {'size-scaling', 'sales-subset', 'sales-full'})
-        self.assertEqual([job['size_partition'] for job in release_jobs['include'] if job['suite'] == 'size-scaling'],
-                         [100000, 1000000])
+        self.assertEqual([(job['size_partition'], job['query_kind']) for job in release_jobs['include'] if job['suite'] == 'size-scaling'],
+                         [(size, kind) for size in (100000, 1000000) for kind in ('pk', 'filter', 'topn')])
+
+    def test_size_scaling_can_be_left_to_the_daily_run(self):
+        _, jobs = workflow_matrices({'ramsql': {'release': {}}}, size_scaling=False)
+        self.assertEqual([job['suite'] for job in jobs['include']], ['sales-subset', 'sales-full'])
 
     def test_selected_read_diagnostics_are_opt_in(self):
         pins = {'ramsql': {'release': {}}}
         _, regular = workflow_matrices(pins)
         _, extended = workflow_matrices(pins, diagnostics=True)
-        self.assertEqual(len(regular['include']), 4)
-        self.assertEqual(extended['include'][:4], regular['include'])
-        self.assertEqual(extended['include'][4:], [
+        self.assertEqual(len(regular['include']), 8)
+        self.assertEqual(extended['include'][:8], regular['include'])
+        self.assertEqual(extended['include'][8:], [
             {'suite': 'sales-subset', 'kind': 'diagnostic'},
             {'suite': 'sales-full', 'kind': 'diagnostic'},
         ])

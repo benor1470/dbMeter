@@ -10,7 +10,7 @@ import statistics
 import subprocess
 import xml.etree.ElementTree as ET
 
-from bootstrap import ROOT, SIZE_PARTITIONS, VERSIONS, source_read_cache_bytes
+from bootstrap import ROOT, QUERY_KINDS, SIZE_PARTITIONS, VERSIONS, source_read_cache_bytes
 from live_benchmark import campaign_scope, cases, check_original_inputs, focused_lookup_case, read_cache_admission, irdb_index_tables, irdb_settings, PROFILES, ENGINES
 from runner import validate_ci, actions_context, validate_same_run
 
@@ -130,8 +130,11 @@ def summarize(folder, lookup_clients=None):
     if suite not in SUITES or campaign['profile'] not in PROFILES:
         raise ValueError('Unknown suite/profile')
     size_partition = campaign.get('size_partition')
-    expected = {f'{name}/{clients}' for name, clients in cases(suite, size_partition)}
+    query_kind = campaign.get('query_kind')
+    expected = {f'{name}/{clients}' for name, clients in cases(suite, size_partition, query_kind)}
     if lookup_clients is not None:
+        if query_kind is not None:
+            raise ValueError('A focused lookup cannot also be a query-kind partition')
         name, clients = focused_lookup_case(suite, campaign['profile'], size_partition, lookup_clients)
         if campaign.get('lookup_clients') != lookup_clients:
             raise ValueError('Focused lookup does not match the scheduled client count')
@@ -256,6 +259,7 @@ def summarize(folder, lookup_clients=None):
     thresholds_met = campaign['profile'] == 'qualification' and not issues and all(row['advantage'] for row in rows)
     qualifies = lookup_clients is None and thresholds_met
     return dict(schema=1, suite=suite, profile=campaign['profile'], qualified=qualifies, size_partition=size_partition,
+                **({'query_kind': query_kind} if query_kind is not None else {}),
                 source_revision=campaign['ramsql']['source']['revision'], binary_sha256=campaign['ramsql']['binary_sha256'],
                 input_revision=campaign['input_revision'], ci=campaign.get('ci', {}), read_cache_bytes_requested=cache_request,
                 socket_probe_sha256=socket_probe_sha256,
@@ -265,7 +269,7 @@ def summarize(folder, lookup_clients=None):
 
 
 def markdown(summary):
-    scope = campaign_scope(summary['suite'], summary.get('size_partition'))
+    scope = campaign_scope(summary['suite'], summary.get('size_partition'), summary.get('query_kind'))
     cache_request = summary.get('read_cache_bytes_requested', 0)
     status = ('**QUALIFIED significant advantage**' if summary['qualified']
               else '**NOT QUALIFIED — keep the PR unmerged; no README performance claim.**')
@@ -317,10 +321,16 @@ def publish(text):
 
 
 def complete_partitions(suite, partitions):
+    """One unpartitioned artifact, or disjoint partitions that together cover every size-scaling case once.
+
+    A partition is a size, or a (size, query kind) pair; the two forms cannot be mixed."""
     if partitions == [None]:
         return True
-    return (suite == 'size-scaling' and len(partitions) == len(SIZE_PARTITIONS)
-            and set(partitions) == set(SIZE_PARTITIONS))
+    if suite != 'size-scaling' or len(set(partitions)) != len(partitions):
+        return False
+    by_size = set(SIZE_PARTITIONS)
+    by_kind = {(size, kind) for size in SIZE_PARTITIONS for kind in QUERY_KINDS}
+    return set(partitions) in (by_size, by_kind)
 
 
 def main():
@@ -330,19 +340,21 @@ def main():
     suite.add_argument('--suite', required=True, choices=SUITES)
     suite.add_argument('--size-partition', type=int, choices=SIZE_PARTITIONS)
     suite.add_argument('--lookup-clients', type=int, choices=(1, 8))
+    suite.add_argument('--query-kind', choices=QUERY_KINDS)
     gate = sub.add_parser('gate')
     gate.add_argument('--root', type=Path, required=True)
     args = parser.parse_args()
     if args.verb == 'suite':
-        folder = ROOT / 'reports/live' / campaign_scope(args.suite, args.size_partition)
+        folder = ROOT / 'reports/live' / campaign_scope(args.suite, args.size_partition, args.query_kind)
         folder.mkdir(parents=True, exist_ok=True)
         try:
             summary = summarize(folder, args.lookup_clients)
-            if summary['suite'] != args.suite or summary['size_partition'] != args.size_partition:
+            if (summary['suite'] != args.suite or summary['size_partition'] != args.size_partition
+                    or summary.get('query_kind') != args.query_kind):
                 raise ValueError('Evidence differs from the scheduled benchmark partition')
         except (OSError, ValueError, KeyError, TypeError) as error:
             summary = dict(suite=args.suite, profile='unknown', qualified=False, size_partition=args.size_partition,
-                           rows=[], issues=['Incomplete/unreadable evidence: ' + str(error)])
+                           **({'query_kind': args.query_kind} if args.query_kind else {}), rows=[], issues=['Incomplete/unreadable evidence: ' + str(error)])
         passed = summary.get('correctness_evidence_passed') is True
         (folder / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
         text = markdown(summary)
@@ -371,13 +383,19 @@ def main():
                 suites_by_name[name].append(path.parent)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 errors.append('Unreadable campaign artifact: ' + str(error))
+        # Size scaling runs once a day; other runs gate on the remaining suites and say so.
+        size_scaling = os.environ.get('DBMETER_SIZE_SCALING', 'true') == 'true'
         for name in SUITES:
+            if name == 'size-scaling' and not size_scaling and not suites_by_name[name]:
+                continue
             entries = []
             try:
                 entries = [summarize(path) for path in suites_by_name[name]]
             except (ValueError, KeyError, OSError, TypeError) as error:
                 errors.append(name + ': ' + str(error))
-            if not complete_partitions(name, [entry['size_partition'] for entry in entries]):
+            partitions = [entry['size_partition'] if entry.get('query_kind') is None
+                          else (entry['size_partition'], entry['query_kind']) for entry in entries]
+            if not complete_partitions(name, partitions):
                 errors.append(name + ': one full artifact or the complete disjoint size partitions are required')
             summaries.extend(entries)
         for key in ('source_revision', 'binary_sha256', 'input_revision', 'socket_probe_sha256'):
@@ -391,7 +409,7 @@ def main():
         passed = not errors and all(s['qualified'] for s in summaries)
         cache_request = source_read_cache_bytes(VERSIONS['ramsql'])
         result = dict(schema=1, qualified=passed, merge_allowed=passed and not cache_request,
-                      fetch_all_correctness_status=fetch_all_result,
+                      fetch_all_correctness_status=fetch_all_result, size_scaling_included=size_scaling,
                       diagnostic_only=bool(cache_request), read_cache_bytes_requested=cache_request,
                       minimum_ratio=MIN_RATIO, max_p99_ratio=MAX_P99_RATIO,
                       workflow_run=f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
@@ -403,6 +421,8 @@ def main():
             text = f'# Pinned cache diagnostic {outcome} the formal advantage thresholds\n'
         else:
             text = ('# Proven significant RAMSQL advantage\n' if passed else '# Advantage gate failed — do not merge or claim a win\n')
+        if not size_scaling:
+            text += '\nSize scaling is not part of this run: it runs once a day (scheduled run of this workflow).\n'
         text += '\n' + '\n'.join(markdown(s) for s in summaries)
         text += '\n'.join('- ' + error for error in errors) + '\n'
         (ROOT / 'reports/advantage.md').write_text(text)

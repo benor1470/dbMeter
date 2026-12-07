@@ -14,7 +14,7 @@ import sys
 import time
 import uuid
 
-from bootstrap import ROOT, RUNTIME, SIZE_PARTITIONS, VERSIONS, digest, source_read_cache_bytes
+from bootstrap import ROOT, RUNTIME, SIZE_PARTITIONS, QUERY_KINDS, VERSIONS, digest, source_read_cache_bytes
 from runner import actions_context, host_snapshot
 
 ENGINES = ('ramsql', 'postgres', 'irdb')
@@ -79,20 +79,27 @@ def irdb_settings():
     return f'nocache={str(not enabled).lower()}\nLogAll=false\n'
 
 
-def campaign_scope(suite, size_partition=None):
+def campaign_scope(suite, size_partition=None, query_kind=None):
     if size_partition is None:
+        if query_kind is not None:
+            raise ValueError('A query-kind partition requires a size partition')
         return suite
     if suite != 'size-scaling' or type(size_partition) is not int or size_partition not in SIZE_PARTITIONS:
         raise ValueError('Invalid size-scaling partition')
-    return f'{suite}-{size_partition}'
+    if query_kind is None:
+        return f'{suite}-{size_partition}'
+    if query_kind not in QUERY_KINDS:
+        raise ValueError('Invalid size-scaling query kind')
+    return f'{suite}-{size_partition}-{query_kind}'
 
 
-def cases(suite, size_partition=None):
-    campaign_scope(suite, size_partition)
+def cases(suite, size_partition=None, query_kind=None):
+    campaign_scope(suite, size_partition, query_kind)
     if suite == 'size-scaling':
         sizes = SIZE_PARTITIONS if size_partition is None else (size_partition,)
+        kinds = QUERY_KINDS if query_kind is None else (query_kind,)
         return [(f's{size}_{kind}', clients) for size in sizes
-                for kind in ('pk', 'filter', 'topn') for clients in (1, 8)]
+                for kind in kinds for clients in (1, 8)]
     return [('mixed', clients) for clients in (1, 8)]
 
 
@@ -187,13 +194,13 @@ def fresh_seed(original, target):
 
 
 class Campaign:
-    def __init__(self, suite, profile, size_partition=None, *, artifact_scope=None, local=None):
+    def __init__(self, suite, profile, size_partition=None, *, query_kind=None, artifact_scope=None, local=None):
         revision = local['revision'] if local else subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         ci_context = None if local else actions_context(revision)
         self.suite, self.profile = suite, profile
         self.policy = PROFILES[profile]
-        self.cases = cases(suite, size_partition)
-        scope = campaign_scope(suite, size_partition)
+        self.cases = cases(suite, size_partition, query_kind)
+        scope = campaign_scope(suite, size_partition, query_kind)
         self.out = ROOT / 'reports' / (artifact_scope or f'live/{scope}')
         self.out.mkdir(parents=True, exist_ok=False)
         self.work = local['work'] if local else RUNTIME / (artifact_scope or scope)
@@ -217,6 +224,7 @@ class Campaign:
         self.configs = {}
         self.data_files = []
         self.report = dict(schema=1, suite=suite, profile=profile, policy=self.policy, size_partition=size_partition,
+                           **({'query_kind': query_kind} if query_kind is not None else {}),
                            expected_cases=[f'{name}/{clients}' for name, clients in self.cases],
                            input_revision=revision, ci=ci_context,
                            environment=dict(platform=platform.platform(), logical_cpus=os.cpu_count(),
@@ -568,15 +576,18 @@ def main():
     parser.add_argument('--suite', required=True, choices=('size-scaling', 'sales-subset', 'sales-full'))
     parser.add_argument('--profile', required=True, choices=PROFILES)
     parser.add_argument('--size-partition', type=int, choices=SIZE_PARTITIONS)
+    parser.add_argument('--query-kind', choices=QUERY_KINDS)
     parser.add_argument('--lookup-clients', type=int, choices=(1, 8))
     args = parser.parse_args()
+    if args.query_kind is not None and (args.size_partition is None or args.lookup_clients is not None):
+        parser.error('--query-kind requires --size-partition and cannot be combined with --lookup-clients')
     focused = None
     if args.lookup_clients is not None:
         try:
             focused = focused_lookup_case(args.suite, args.profile, args.size_partition, args.lookup_clients)
         except ValueError as error:
             parser.error(str(error))
-    campaign = Campaign(args.suite, args.profile, args.size_partition)
+    campaign = Campaign(args.suite, args.profile, args.size_partition, query_kind=args.query_kind)
     if focused is not None:
         campaign.cases = [focused]
         campaign.report.update(lookup_clients=args.lookup_clients,

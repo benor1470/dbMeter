@@ -17,6 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / '.ci-runtime'
 VERSIONS = json.loads((ROOT / 'ci/versions.json').read_text())
 SIZE_PARTITIONS = (100000, 1000000)
+# Each size partition runs as one job per original query kind. Every case still times all three engines
+# on the same VM; the split only shortens the wall clock (about 25 instead of 73 minutes per job).
+QUERY_KINDS = ('pk', 'filter', 'topn')
 
 
 def digest(path):
@@ -43,7 +46,7 @@ def download(spec, target):
     return target
 
 
-def workflow_matrices(versions, paired_only=False, diagnostics=False):
+def workflow_matrices(versions, paired_only=False, diagnostics=False, size_scaling=True):
     candidate = versions['ramsql']
     baseline = versions.get('ramsql_baseline')
     paired = ('release' not in candidate and candidate.get('canonical_lookup') is not True and
@@ -53,7 +56,9 @@ def workflow_matrices(versions, paired_only=False, diagnostics=False):
         raise ValueError('Paired-only dispatch requires distinct pinned source builds')
     jobs = []
     if not paired_only:
-        jobs = [dict(suite='size-scaling', kind='live', size_partition=size) for size in SIZE_PARTITIONS]
+        # Size scaling is the longest suite; the workflow schedules it once a day (or on request).
+        jobs = [dict(suite='size-scaling', kind='live', size_partition=size, query_kind=query_kind)
+                for size in SIZE_PARTITIONS for query_kind in QUERY_KINDS] if size_scaling else []
         jobs.extend(dict(suite=suite, kind='live') for suite in ('sales-subset', 'sales-full'))
         if diagnostics:
             jobs.extend(dict(suite=suite, kind='diagnostic') for suite in ('sales-subset', 'sales-full'))
@@ -195,10 +200,12 @@ def install_release(spec, runtime):
 def main():
     if sys.argv[1] == 'workflow-matrices':
         build, benchmark = workflow_matrices(VERSIONS, paired_only=os.environ.get('PAIRED_ONLY') == 'true',
-                                             diagnostics=os.environ.get('DIAGNOSTICS') == 'true')
+                                             diagnostics=os.environ.get('DIAGNOSTICS') == 'true',
+                                             size_scaling=os.environ.get('SIZE_SCALING', 'true') == 'true')
         print('build=' + json.dumps(build, separators=(',', ':')))
         print('benchmark=' + json.dumps(benchmark, separators=(',', ':')))
         print('canonical=' + json.dumps(VERSIONS['ramsql'].get('canonical_lookup') is True))
+        print('size_scaling=' + json.dumps(os.environ.get('SIZE_SCALING', 'true') == 'true'))
         return
     RUNTIME.mkdir(exist_ok=True)
     if sys.argv[1] in ('ramsql', 'ramsql-baseline'):
