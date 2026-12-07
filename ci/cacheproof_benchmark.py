@@ -14,6 +14,7 @@ time. Results: reports/cacheproof/summary.{json,md}, the raw dbMeter reports bes
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -72,6 +73,12 @@ def files_digest(patterns):
     return digest.hexdigest()
 
 
+def memory_class():
+    """Memory as the nearest power of two in GB: a 16 GB VM reports 15.4-15.8 GB, which plain rounding splits."""
+    gb = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 2**30
+    return 2 ** round(math.log2(gb))
+
+
 def engine_key(engine, settings):
     """Hash of everything that can change one engine's cache-proof result.
 
@@ -85,7 +92,7 @@ def engine_key(engine, settings):
                     ramsql=dict(binary=cacheproof_digest(bi.ramsql_binary()), pin=v['ramsql'], jdbc=v['postgres_jdbc']))
     parts = dict(engine=engine, specific=specific[engine], harness=files_digest(COMMON_INPUTS), settings=settings,
                  runner=dict(label=os.environ.get('RUNNER_CLASS', 'local'), cpus=os.cpu_count(),
-                             memory_gb=round(os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 2**30)))
+                             memory_gb=memory_class()))
     text = json.dumps(parts, sort_keys=True, separators=(',', ':'))
     return hashlib.sha256(text.encode()).hexdigest(), parts
 

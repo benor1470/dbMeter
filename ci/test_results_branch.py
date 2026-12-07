@@ -107,6 +107,9 @@ class EngineReuseTests(unittest.TestCase):
         with mock.patch.dict(os.environ, RUNNER_CLASS='bigger-runner'):
             self.assertNotEqual(key, cacheproof_benchmark.engine_key('postgres', settings)[0])
         self.assertIn('harness', parts)
+        for reported in (15.4, 15.8, 16.3):
+            with mock.patch.object(cacheproof_benchmark.os, 'sysconf', side_effect=lambda n: 2**20 if n == 'SC_PAGE_SIZE' else int(reported * 1024)):
+                self.assertEqual(cacheproof_benchmark.memory_class(), 16)
 
     def test_only_clean_freshly_measured_engines_are_stored(self):
         with tempfile.TemporaryDirectory() as tmp:
