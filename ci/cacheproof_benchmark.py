@@ -62,6 +62,7 @@ SUITES = {
                    not_applicable={'irdb': 'IRDB does not support changing data',
                                    'irdb-nocache': 'IRDB does not support changing data'}),
 }
+RAMSQL_RESULT_ROWS = 32_768   # the largest full-result check at 4M rows: c04_having_band, 17,777 rows
 COLD_SECONDS = dict(smoke=5, qualification=20)
 WRITE_SQL = ('UPDATE sales SET quantity = quantity WHERE id = :{i:long};\n'
              'UPDATE customers SET signup_year = signup_year WHERE id = :{c:int}\n')
@@ -535,6 +536,9 @@ def main():
             args, used = bi.ramsql_args(a.sales_rows, storage)
             if source.get('reactor_cpu_locality') is True:
                 args.append('--reactor-cpu-locality')
+            # The full-result checks of a few templates exceed RAMSQL's default 8,192-row result limit at 4M rows
+            # (the timed statements return one row). The server's own option raises it; it is in server_arguments.
+            args += ['--result-rows', str(RAMSQL_RESULT_ROWS)]
             capacity = json.loads(subprocess.check_output([bi.ramsql_binary(), '--machine-capacity'] + args, text=True))
             attempts.append(dict(storage=used, args=args, capacity=capacity))
             meta.update(ramsql_args=args, ramsql_storage=used)
