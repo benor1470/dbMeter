@@ -26,7 +26,7 @@ KEEP = ('advantage.json', 'advantage.md', 'combined-qualification.json', 'summar
         'sensitivity.json', 'sensitivity.md')
 MAX_BYTES = 2 * 2**20
 HISTORY = ('date', 'run', 'attempt', 'event', 'ref', 'commit', 'ramsql_revision', 'original_gate',
-           'combined', 'cacheproof_valid', 'cacheproof_8_ramsql', 'cacheproof_8_postgres', 'cacheproof_8_irdb', 'cacheproof_8_irdb_nocache', 'url')
+           'combined', 'cacheproof_valid', 'cacheproof_8_ramsql', 'cacheproof_8_postgres', 'cacheproof_8_irdb', 'cacheproof_8_irdb_nocache', 'cacheproof_suites', 'url')
 
 
 def git(*args, cwd=None, check=True):
@@ -104,7 +104,9 @@ def record(artifacts, directory):
 
     advantage = next((read_json(p) for p in target.rglob('advantage.json')), None)
     combined = next((read_json(p) for p in target.rglob('combined-qualification.json')), None)
-    cacheproof = next((read_json(p) for p in target.rglob('summary.json') if 'cacheproof' in p.parts[-2]), None)
+    suites = {p.parts[-2].removeprefix('cacheproof-'): read_json(p) for p in target.rglob('summary.json')
+              if p.parts[-2].startswith('cacheproof-')}
+    cacheproof = suites.get('mix', suites.get('evidence'))
     eight = {}
     for row in (cacheproof or {}).get('rows', []):
         if row['clients'] == 8:
@@ -113,7 +115,8 @@ def record(artifacts, directory):
     manifest['history'] = dict(zip(HISTORY, [
         today, run_id, manifest['attempt'], manifest['event'], manifest['ref'], manifest['commit'],
         versions['ramsql'].get('revision'), flag(advantage, 'qualified'), flag(combined, 'qualified'),
-        flag(cacheproof, 'valid'), eight.get('ramsql', ''), eight.get('postgres', ''), eight.get('irdb', ''), eight.get('irdb-nocache', ''), url]))
+        flag(cacheproof, 'valid'), eight.get('ramsql', ''), eight.get('postgres', ''), eight.get('irdb', ''), eight.get('irdb-nocache', ''),
+        ' '.join(f"{name}:{(doc or {}).get('valid')}" for name, doc in sorted(suites.items())), url]))
     (target / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'recorded {len(copied)} file(s) in {target.relative_to(directory)}')
 

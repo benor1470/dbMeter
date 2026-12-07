@@ -7,11 +7,21 @@ checked against a fingerprint computed independently with numpy, so neither a re
 for one fixed query can produce a correct answer without doing the work.
 
 Data, loading and servers are those of the BI suite (ci/bi_benchmark.py, examples/bi): one engine active at a
-time. Results: reports/cacheproof/summary.{json,md}, the raw dbMeter reports beside them, and the job summary.
+time. Results: reports/cacheproof/<suite>/summary.{json,md}, the raw dbMeter reports beside them, and the job summary.
 
-    python ci/cacheproof_benchmark.py --sales-rows 1000000 --profile qualification
+    python ci/cacheproof_benchmark.py --suite mix --profile qualification
+
+Suites, each in its own CI job so that every one gets a whole runner (16 GB, 4 vCPUs on a standard GitHub runner):
+    mix          1M sales rows, 1 and 8 clients, plus the first 20 s after loading with nothing warmed up
+    scale        4x the data (4M rows), 8 clients: an engine that really scans slows down about 4x
+    concurrency  24 and 48 clients on 4 vCPUs: queueing and tail latency (RAMSQL is configured for 56 clients)
+    skew         80% of sales on 1% of the customers, half of them in 3 stores, 8 clients
+    writes       8 readers while 2 clients update sales and customers to their current values, so every read
+                 still has a verifiable answer while every table version changes. PostgreSQL and RAMSQL only:
+                 IRDB does not support changing data.
 """
 import argparse
+import random
 import hashlib
 import json
 import math
@@ -41,6 +51,20 @@ LABELS = {'postgres': 'PostgreSQL', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB, no su
 # IRDB runs twice: as the reviewers configured it (subquery cache on), and with nocache=true, which shows how much
 # of its speed comes from reusing parameter-independent parts of a query. The gate compares with the first.
 REFERENCES = ('postgres', 'irdb')
+SUITES = {
+    'mix': dict(title='Mixed templates, 1 and 8 clients', sales_rows=1_000_000, clients=(1, 8), pool=8000, cold=True),
+    'scale': dict(title='Four times the data (4M sales rows), 8 clients', sales_rows=4_000_000, clients=(8,), pool=3000),
+    'concurrency': dict(title='24 and 48 clients on the same 4 vCPUs', sales_rows=1_000_000, clients=(24, 48), pool=8000),
+    'skew': dict(title='Skewed data: 80% of sales on 1% of customers, half in 3 stores', sales_rows=1_000_000,
+                 clients=(8,), pool=8000, skew=True),
+    'writes': dict(title='8 readers while 2 clients keep updating sales and customers', sales_rows=1_000_000,
+                   clients=(8,), pool=8000, writers=2, engines=('postgres', 'ramsql'),
+                   not_applicable={'irdb': 'IRDB does not support changing data',
+                                   'irdb-nocache': 'IRDB does not support changing data'}),
+}
+COLD_SECONDS = dict(smoke=5, qualification=20)
+WRITE_SQL = ('UPDATE sales SET quantity = quantity WHERE id = :{i:long};\n'
+             'UPDATE customers SET signup_year = signup_year WHERE id = :{c:int}\n')
 PROFILES = {'smoke': dict(trials=1, ramp=1, warmup=2, duration=3),
             'qualification': dict(trials=3, ramp=5, warmup=15, duration=60)}
 MIN_RATIO = 2.0
@@ -110,7 +134,7 @@ def cacheproof_digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def write_configs(workload, expected_dir, slices):
+def write_configs(workload, expected_dir, slices, sales_rows=None):
     """<engine>.properties (data fingerprints + workload checks) and <engine>-load-<slice>.properties."""
     checks = []
     for name in FINGERPRINTS:
@@ -127,15 +151,42 @@ def write_configs(workload, expected_dir, slices):
                 lines += [f'{p}.file=sql/{t.name}.sql', f'{p}.params.file=params/{t.name}-{s}.csv',
                           f'{p}.params.mode=sequential', f'{p}.expect.csv=expected/ok.csv']
             (workload / f'{engine}-load-{s}.properties').write_text('\n'.join(lines) + '\n')
+        (workload / f'{engine}-writes.properties').write_text('\n'.join([
+            f'include={engine}.properties', 'scenario.w_touch.file=sql/w_touch.sql',
+            'scenario.w_touch.params.file=params/writes.csv', 'scenario.w_touch.params.mode=random']) + '\n')
+    if sales_rows:
+        (workload / 'sql/w_touch.sql').write_text(WRITE_SQL)
+        rng = random.Random(7)
+        cacheproof.write_csv(workload / 'params/writes.csv', ['i', 'c'],
+                             [[rng.randint(1, sales_rows), rng.randint(1, cacheproof.N_CUSTOMERS)] for _ in range(100_000)])
 
 
-def run_engine(engine, workload, profile, clients, env, pool):
+def dbmeter_load(engine, config, out, name, threads, ramp, warmup, duration, env):
+    java = ['java', '-Duser.timezone=UTC', '-jar', ROOT / 'build/dbmeter.jar']
+    return bi.run(java + ['load', '--skip-setup', '-c', config, '--set', f'load.threads={threads}',
+                          '--set', f'load.rampUp={ramp}s', '--set', f'load.warmup={warmup}s',
+                          '--set', f'load.duration={duration}s', '--set', 'run.tag.variant=cacheproof',
+                          '--run-id', f'cacheproof-{engine}-{name}', '--node', 'local', '--out', out / name],
+                  out / f'{name}.txt', check=False, env=env)
+
+
+def run_engine(engine, workload, profile, clients, env, pool, cold_slice=None, writers=0):
     """Checks, then every trial and client count on its own parameter slice. Returns the engine's record, with
     each run's numbers already read so that the record stands on its own when it is stored and reused."""
     out = OUT / engine
     out.mkdir(parents=True, exist_ok=True)
     java = ['java', '-Duser.timezone=UTC', '-jar', ROOT / 'build/dbmeter.jar']
     record = dict(engine=engine, runs=[])
+    if cold_slice is not None:
+        # Before anything else touches the data, not even the checks: one client, no ramp-up, no warm-up.
+        seconds = COLD_SECONDS[profile]
+        bi.log(f'\n===== {LABELS[engine]} first {seconds} s after loading, 1 client =====')
+        dbmeter_load(engine, workload / f'{engine}-load-{cold_slice}.properties', out, 'cold', 1, 0, 0, seconds, env)
+        report = out / 'cold' / 'local.json'
+        run = dict(report=str(report.relative_to(OUT)) if report.exists() else None)
+        if run['report']:
+            run['result'] = read_run(run, dict(ramp=0, warmup=0, duration=seconds), pool)
+        record['cold'] = run
     code = bi.run(java + ['check', '--skip-setup', '-c', workload / f'{engine}.properties', '--junit', out / 'checks.xml'],
                   out / 'checks.txt', check=False, env=env)
     record['checks_passed'] = code == 0
@@ -147,18 +198,39 @@ def run_engine(engine, workload, profile, clients, env, pool):
             slice_ = trial * len(clients) + c
             name = f'trial{trial + 1}-{n}'
             bi.log(f'\n===== {LABELS[engine]} cache-proof mix, trial {trial + 1}, {n} client(s), slice {slice_} =====')
-            bi.run(java + ['load', '--skip-setup', '-c', workload / f'{engine}-load-{slice_}.properties',
-                           '--set', f'load.threads={n}', '--set', f'load.rampUp={policy["ramp"]}s',
-                           '--set', f'load.warmup={policy["warmup"]}s', '--set', f'load.duration={policy["duration"]}s',
-                           '--set', 'run.tag.variant=cacheproof', '--run-id', f'cacheproof-{engine}-{name}',
-                           '--node', 'local', '--out', out / name], out / f'{name}.txt', check=False, env=env)
+            writer = None
+            if writers:   # same ramp-up, warm-up and duration as the readers, in a second dbMeter process
+                writer = subprocess.Popen(
+                    java + ['load', '--skip-setup', '-c', workload / f'{engine}-writes.properties',
+                            '--set', f'load.threads={writers}', '--set', f'load.rampUp={policy["ramp"]}s',
+                            '--set', f'load.warmup={policy["warmup"]}s', '--set', f'load.duration={policy["duration"]}s',
+                            '--run-id', f'cacheproof-{engine}-{name}-writes', '--node', 'local',
+                            '--out', out / f'{name}-writes'],
+                    stdout=open(out / f'{name}-writes.txt', 'w'), stderr=subprocess.STDOUT, env=dict(os.environ, **env))
+            dbmeter_load(engine, workload / f'{engine}-load-{slice_}.properties', out, name, n, policy['ramp'],
+                         policy['warmup'], policy['duration'], env)
             report = out / name / 'local.json'
             run = dict(trial=trial + 1, clients=n, slice=slice_,
                        report=str(report.relative_to(OUT)) if report.exists() else None)
             if run['report']:
                 run['result'] = read_run(run, policy, pool)
+            if writer:
+                writer.wait()
+                run['writes'] = read_writes(out / f'{name}-writes' / 'local.json')
             record['runs'].append(run)
     return record
+
+
+def read_writes(report):
+    """Writer throughput and failures; None if the writer produced no report."""
+    if not report.exists():
+        return None
+    data = json.loads(report.read_text())
+    window = (data['measuredEnd'] - data['measuredStart']) / 1000
+    s = data['scenarios'].get('w_touch', {})
+    count = s.get('latencyMicros', {}).get('count', 0)
+    return dict(tps=count / window if window else 0, count=count, errors=s.get('errors', 0),
+                p99_ms=bi_percentile([s], 99) / 1000 if count else 0.0)
 
 
 def read_run(run, policy, pool):
@@ -215,6 +287,20 @@ def summarize(records, profile, clients, pool, meta):
             if r['missing']:
                 issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: no successful "
                               f"execution of {', '.join(r['missing'])}")
+        cold = record.get('cold')
+        if meta.get('cold_start') and not record.get('error'):
+            if not cold or 'result' not in cold:
+                issues.append(f'{LABELS[engine]}: no report for the first seconds after loading')
+            elif cold['result']['errors'] or cold['result']['wrong']:
+                issues.append(f"{LABELS[engine]} first seconds after loading: {cold['result']['errors']} errors, "
+                              f"{cold['result']['wrong']} wrong")
+        if meta.get('writers') and not record.get('error'):
+            for run in record.get('runs', []):
+                w = run.get('writes')
+                if not w or not w['count']:
+                    issues.append(f"{LABELS[engine]} trial {run['trial']}: the writers completed no update")
+                elif w['errors']:
+                    issues.append(f"{LABELS[engine]} trial {run['trial']}: {w['errors']} failed updates")
         if len([run for run in record.get('runs', []) if 'result' in run or run.get('report')]) != policy['trials'] * len(clients):
             issues.append(f'{LABELS[engine]}: not every trial and client count produced a report')
         engine_issues[engine] = issues[start:]
@@ -230,17 +316,25 @@ def summarize(records, profile, clients, pool, meta):
                     verified=sum(t['verified'] for t in trials),
                     templates={name: statistics.median(t['templates'].get(name, {}).get('qps', 0) for t in trials)
                                for name in (x.name for x in cacheproof.TEMPLATES)})
+                writes = [run['writes'] for run in records[engine].get('runs', [])
+                          if run['clients'] == n and run.get('writes')]
+                if writes:
+                    row['engines'][engine]['writes_tps'] = statistics.median(w['tps'] for w in writes)
+                    row['engines'][engine]['writes_p99_ms'] = statistics.median(w['p99_ms'] for w in writes)
         e = row['engines']
-        refs = [e[r]['median_qps'] for r in REFERENCES if r in e]
+        expected = [r for r in REFERENCES if r not in meta.get('not_applicable', {})]
+        refs = [e[r]['median_qps'] for r in expected if r in e]
         if 'ramsql' in e and refs:
             row['ratio_to_fastest'] = e['ramsql']['median_qps'] / max(refs)
-            row['advantage'] = (row['ratio_to_fastest'] >= MIN_RATIO and len(refs) == 2 and
-                                e['ramsql']['min_qps'] > max(e[r]['max_qps'] for r in REFERENCES))
+            row['advantage'] = (row['ratio_to_fastest'] >= MIN_RATIO and len(refs) == len(expected) and
+                                e['ramsql']['min_qps'] > max(e[r]['max_qps'] for r in expected if r in e))
         rows.append(row)
     valid = not issues
     sources = {engine: record.get('reused_from') for engine, record in records.items()}
+    cold = {engine: record['cold']['result'] for engine, record in records.items()
+            if (record.get('cold') or {}).get('result')}
     return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
-                engine_issues=engine_issues, sources=sources,
+                engine_issues=engine_issues, sources=sources, cold=cold,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
 
@@ -249,30 +343,43 @@ SHORT = {'ramsql': 'RAMSQL', 'postgres': 'PG', 'irdb': 'IRDB', 'irdb-nocache': '
 
 
 def markdown(summary):
-    lines = ['# Cache-proof comparison: a new, verified answer for every execution', '',
+    shown = [x for x in SHOWN if x not in summary.get('not_applicable', {})]
+    lines = [f"# Cache-proof comparison: {summary.get('suite_title', 'a new, verified answer for every execution')}", '',
              ('**Valid evidence.**' if summary['valid'] else '**INVALID OR INCOMPLETE — see the issues below.**'), '',
-             f"{summary['sales_rows']:,} sales rows; {len(summary['templates'])} query templates picked at random per "
+             f"{summary['sales_rows']:,} sales rows{' (skewed)' if summary.get('skew') else ''}; {len(summary['templates'])} query templates picked at random per "
              f"execution; {summary['policy']['trials']} trial(s) of {summary['policy']['duration']} s measured per client "
              f"count; RAMSQL {summary.get('ramsql_storage', '?')} storage; {summary['pool']:,} distinct parameter rows per template and run, never reused against the same "
              'server process. Every execution was checked against an independently computed fingerprint.', '',
-             '| Clients | ' + ' | '.join(f'{LABELS[x]} q/s' for x in SHOWN) +
-             ' | RAMSQL / fastest reference | p99 ms (' + ' · '.join(SHORT[x] for x in SHOWN) + ') |',
-             '| ---: ' * (len(SHOWN) + 3) + '|']
+             '| Clients | ' + ' | '.join(f'{LABELS[x]} q/s' for x in shown) +
+             ' | RAMSQL / fastest reference | p99 ms (' + ' · '.join(SHORT[x] for x in shown) + ') |',
+             '| ---: ' * (len(shown) + 3) + '|']
     for row in summary['rows']:
         e = row['engines']
         cell = lambda engine: f"{e[engine]['median_qps']:,.1f}" if engine in e else 'not scored'
-        p99 = ' · '.join(f"{e[x]['median_p99_ms']:.1f}" if x in e else '-' for x in SHOWN)
+        p99 = ' · '.join(f"{e[x]['median_p99_ms']:.1f}" if x in e else '-' for x in shown)
         ratio = row.get('ratio_to_fastest')
         ratio = '-' if ratio is None else (f'**{ratio:.2f}×**' if ratio >= MIN_RATIO else f'{ratio:.2f}×')
-        lines.append(f"| {row['clients']} | " + ' | '.join(cell(x) for x in SHOWN) + f' | {ratio} | {p99} |')
+        lines.append(f"| {row['clients']} | " + ' | '.join(cell(x) for x in shown) + f' | {ratio} | {p99} |')
     last = summary['rows'][-1] if summary['rows'] else None
     if last and last['engines']:
         lines += ['', f"### Per template, {last['clients']} clients (median q/s)", '',
-                  '| Template | ' + ' | '.join(LABELS[x] for x in SHOWN) + ' |', '| --- ' + '| ---: ' * len(SHOWN) + '|']
+                  '| Template | ' + ' | '.join(LABELS[x] for x in shown) + ' |', '| --- ' + '| ---: ' * len(shown) + '|']
         for name in summary['templates']:
             cells = [f"{last['engines'][x]['templates'][name]:,.1f}" if x in last['engines'] else '-'
-                     for x in SHOWN]
+                     for x in shown]
             lines.append(f'| {name} | ' + ' | '.join(cells) + ' |')
+    writes = [(row['clients'], x, row['engines'][x]) for row in summary['rows'] for x in shown
+              if 'writes_tps' in row['engines'].get(x, {})]
+    if writes:
+        lines += ['', f"### Writes during the reads ({summary.get('writers')} writer clients)", '',
+                  '| Readers | Engine | Updates/s (2 statements each) | Update p99 ms |', '| ---: | --- | ---: | ---: |']
+        lines += [f"| {n} | {LABELS[x]} | {e['writes_tps']:,.1f} | {e['writes_p99_ms']:.1f} |" for n, x, e in writes]
+    if summary.get('cold'):
+        lines += ['', '### First seconds after loading (1 client, nothing warmed up, before the checks)', '',
+                  '| Engine | q/s | p99 ms |', '| --- | ---: | ---: |']
+        lines += [f"| {LABELS[x]} | {c['qps']:,.1f} | {c['p99_ms']:.1f} |" for x, c in summary['cold'].items()]
+    for engine, reason in summary.get('not_applicable', {}).items():
+        lines += ['', f'{LABELS[engine]}: not run. {reason}.']
     lines += ['', 'Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache '
               'on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template\'s SQL '
               'is in ci/cacheproof.py.', '']
@@ -298,27 +405,41 @@ def store(results, summary, records, keys, measured, meta):
         target.parent.mkdir(parents=True, exist_ok=True)
         record = dict(records[engine], key=key, key_parts=parts, run_url=meta['run_url'],
                       recorded=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
-        for run in record.get('runs', []):
+        for run in record.get('runs', []) + [record.get('cold') or {}]:
             run.pop('report', None)   # raw reports stay in the run's artifact
         target.write_text(json.dumps(record, indent=2) + '\n')
-    (results / 'cacheproof').mkdir(parents=True, exist_ok=True)
-    (results / 'cacheproof/latest.json').write_text(json.dumps(summary, indent=2) + '\n')
-    (results / 'cacheproof/latest.md').write_text(markdown(summary))
+    latest = results / 'cacheproof/latest'
+    latest.mkdir(parents=True, exist_ok=True)
+    for old in ('latest.json', 'latest.md'):   # before suites, the mix wrote here
+        (results / 'cacheproof' / old).unlink(missing_ok=True)
+    (latest / f"{summary['suite']}.json").write_text(json.dumps(summary, indent=2) + '\n')
+    (latest / f"{summary['suite']}.md").write_text(markdown(summary))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('--sales-rows', type=int, default=1_000_000)
+    ap.add_argument('--suite', choices=SUITES, default='mix')
+    ap.add_argument('--sales-rows', type=int, help="default: the suite's")
     ap.add_argument('--profile', choices=PROFILES, default='qualification')
-    ap.add_argument('--clients', default='1,8')
-    ap.add_argument('--pool', type=int, default=8000, help='parameter rows per template and timed run')
-    ap.add_argument('--engines', default=','.join(ENGINES))
+    ap.add_argument('--clients', help="comma-separated; default: the suite's")
+    ap.add_argument('--pool', type=int, help="parameter rows per template and timed run; default: the suite's")
+    ap.add_argument('--engines', help="comma-separated; default: every engine the suite applies to")
     ap.add_argument('--results', type=Path, help='checkout of the results branch: reuse and store per-engine results')
     ap.add_argument('--rerun', action='store_true', help='measure every engine even if a stored result matches')
     a = ap.parse_args()
-    clients = [int(c) for c in a.clients.split(',')]
-    engines = [e for e in a.engines.split(',') if e]
+    suite = SUITES[a.suite]
+    a.sales_rows = a.sales_rows or suite['sales_rows']
+    a.pool = a.pool or suite['pool']
+    clients = [int(c) for c in a.clients.split(',')] if a.clients else list(suite['clients'])
+    not_applicable = suite.get('not_applicable', {})
+    engines = [e for e in (a.engines.split(',') if a.engines else suite.get('engines', ENGINES)) if e]
+    if set(engines) & set(not_applicable):
+        ap.error(f'{a.suite}: ' + '; '.join(f'{e}: {not_applicable[e]}' for e in set(engines) & set(not_applicable)))
+    skew, writers, cold = suite.get('skew', False), suite.get('writers', 0), suite.get('cold', False)
     slices = PROFILES[a.profile]['trials'] * len(clients)
+    cold_slice = slices if cold else None
+    global OUT
+    OUT = ROOT / 'reports/cacheproof' / a.suite
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
 
@@ -335,9 +456,13 @@ def main():
         shutil.copy(ROOT / 'examples/bi/gen.py', gen_root / 'examples/bi/gen.py')
         bi.DATA = gen_root / 'build/bi'
         bi.run([sys.executable, '-I', gen_root / 'examples/bi/gen.py', str(a.sales_rows)], OUT / 'generator.log')
+        if skew:   # the same rows, reassigned to hot customers and stores, before any engine loads them
+            cacheproof.write_sales(cacheproof.Data(a.sales_rows, skew=True), bi.DATA, gen_root / 'examples/bi/expected')
+            bi.log('sales files rewritten with skewed customers and stores')
         shutil.rmtree(workload, ignore_errors=True)
         generator = subprocess.Popen([sys.executable, ROOT / 'ci/cacheproof.py', workload, '--sales-rows',
-                                      str(a.sales_rows), '--slices', str(slices), '--pool', str(a.pool)],
+                                      str(a.sales_rows), '--slices', str(slices + (1 if cold else 0)),
+                                      '--pool', str(a.pool)] + (['--skew'] if skew else []),
                                      stdout=open(OUT / 'workload.log', 'w'), stderr=subprocess.STDOUT)
 
     def workload_ready():
@@ -350,19 +475,21 @@ def main():
                       for v in (expected / f'{name}.csv').read_text().splitlines()[1].split(',')]
             if ours != theirs:
                 raise RuntimeError('the numpy oracle does not reproduce the generator data')
-            write_configs(workload, expected, slices)
+            write_configs(workload, expected, slices + (1 if cold else 0), a.sales_rows)
             bi.log(f'workload ready after {time.monotonic() - t0:.0f} s')
             ready.append(True)
 
     version = subprocess.check_output([bi.ramsql_binary(), '--version'], text=True).split()[-1]
     source = bi.VERSIONS['ramsql']
-    meta = dict(sales_rows=a.sales_rows, ramsql_version=version,
+    meta = dict(suite=a.suite, suite_title=suite['title'], skew=skew, writers=writers, cold_start=cold,
+                not_applicable=not_applicable, sales_rows=a.sales_rows, ramsql_version=version,
                 irdb_subquery_cache=irdb_cache('irdb'), postgres_image=bi.PG_IMAGE, host=bi.host_info(),
                 run_url=f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
                         f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
     records = {}
     work = RUNTIME / 'cacheproof-irdb'
-    settings = dict(sales_rows=a.sales_rows, profile=a.profile, clients=clients, pool=a.pool)
+    settings = dict(suite=a.suite, sales_rows=a.sales_rows, profile=a.profile, clients=clients, pool=a.pool,
+                    skew=skew, writers=writers, cold=cold)
     keys, cached = {}, {}
     for engine in engines:
         keys[engine] = engine_key(engine, settings)
@@ -390,14 +517,14 @@ def main():
             bi.load_pg()
             workload_ready()
             if 'postgres' in to_run:
-                return run_engine('postgres', workload, profile, clients, env, a.pool)
+                return run_engine('postgres', workload, profile, clients, env, a.pool, cold_slice, writers)
 
     def irdb_phase(engine):
         shutil.rmtree(work, ignore_errors=True)   # a fresh data directory for each configuration
         with bi.irdb(work, OUT, nocache=not irdb_cache(engine)):
             with bi.postgres_again(OUT):   # source for CopyToIrdb only, stopped before timing
                 bi.load_irdb()
-            return run_engine(engine, workload, profile, clients, env, a.pool)
+            return run_engine(engine, workload, profile, clients, env, a.pool, cold_slice)
 
     def ramsql_phase():
         # Decide the storage now, not at start-up: an hour of PostgreSQL and IRDB leaves less memory free. Dense
@@ -416,7 +543,7 @@ def main():
                 with bi.server([bi.ramsql_binary()] + args, bi.PORTS['ramsql'], OUT / 'ramsql-server.log'):
                     bi.load_ramsql()
                     workload_ready()
-                    record = run_engine('ramsql', workload, profile, clients, env, a.pool)
+                    record = run_engine('ramsql', workload, profile, clients, env, a.pool, cold_slice, writers)
                     return dict(record, storage=used, server_arguments=args)
             except RuntimeError as error:
                 attempts[-1]['error'] = str(error)[-500:]

@@ -310,8 +310,14 @@ jobs:
           retention-days: 30
 
   cacheproof:
-    name: Cache-proof mix, a new verified answer for every execution
+    name: Cache-proof ${{ matrix.suite }}, a new verified answer for every execution
     needs: [plan, build]
+    # One runner per suite: a standard runner (16 GB, 4 vCPUs) does not hold every suite in one job. Engines whose
+    # inputs did not change are not run again (results on the benchmark-results branch), so most suites finish fast.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [mix, scale, concurrency, skew, writes]
     if: github.event_name != 'workflow_dispatch' || !inputs.paired_only
     runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 150
@@ -359,18 +365,18 @@ jobs:
       - name: Stored results of earlier runs
         if: env.STORE == 'true'
         run: python ci/results_branch.py checkout .results
-      - name: 14 templates, fresh parameters and verified answers on all three engines
+      - name: 14 templates, fresh parameters and verified answers on every engine the suite applies to
         run: |
-          python ci/cacheproof_benchmark.py --sales-rows 1000000 --profile "$BENCHMARK_PROFILE" $RERUN \
+          python ci/cacheproof_benchmark.py --suite ${{ matrix.suite }} --profile "$BENCHMARK_PROFILE" $RERUN \
             ${{ env.STORE == 'true' && '--results .results' || '' }}
       - name: Record the measured engines on the benchmark-results branch
         if: always() && env.STORE == 'true'
-        run: python ci/results_branch.py publish .results "cache-proof ${{ env.BENCHMARK_PROFILE }} · run ${{ github.run_id }}"
+        run: python ci/results_branch.py publish .results "cache-proof ${{ matrix.suite }} ${{ env.BENCHMARK_PROFILE }} · run ${{ github.run_id }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cacheproof-evidence
-          path: reports/cacheproof/
+          name: cacheproof-${{ matrix.suite }}
+          path: reports/cacheproof/${{ matrix.suite }}/
           if-no-files-found: error
           retention-days: 30
 
@@ -500,7 +506,7 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          pattern: '{advantage-decision,combined-qualification-decision,cacheproof-evidence,full-bi-evidence}'
+          pattern: '{advantage-decision,combined-qualification-decision,cacheproof-*,full-bi-evidence}'
           path: .artifacts
       - name: Commit this run's summaries and history.csv
         run: |

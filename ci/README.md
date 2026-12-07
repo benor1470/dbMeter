@@ -86,7 +86,7 @@ and two versions for the unchanged capacity probes and other empty tables.
 | Size scaling | All original six tables, 100 through 1M rows | 100k and 1M PK lookup, filter and top-N; 1/8 clients |
 | Sales subset | Original 1M facts and five dimensions | Original weighted six-query mix; 1/8 clients |
 | Full sales | Actual 5M facts and five dimensions | Original weighted six-query mix; 1/8 clients |
-| Cache-proof mix | BI star schema, 1M sales rows | 14 parameterized BI templates, a new verified answer per execution; 1/8 clients |
+| Cache-proof suites | BI star schema, 1M-4M sales rows | 14 parameterized BI templates, a new verified answer per execution; mix, scale, concurrency, skew and writes suites (below) |
 
 Size scaling runs as six jobs, one per size and query kind (`pk`, `filter`,
 `topn`). Each job times all three engines on its own VM, so the split changes
@@ -123,6 +123,22 @@ mix (`ci/cacheproof.py`, `ci/cacheproof_benchmark.py`) removes that option:
   reference for the ratio), and with `nocache=true`. Its subquery cache can
   reuse the parameter-independent parts of a query (dimension joins, grids),
   so the gap between the two shows how much of IRDB's speed comes from that.
+
+The cache-proof workload runs as five suites, each in its own job so that each
+gets a whole runner (a standard GitHub runner has 16 GB and 4 vCPUs, not enough
+for all of them in one job):
+
+| Suite | What it adds |
+| --- | --- |
+| `mix` | 1M sales rows, 1 and 8 clients; also the first 20 s after loading, one client, before anything (even the checks) touched the data |
+| `scale` | 4M sales rows, 8 clients: an engine that really scans slows down about 4×, one that uses an index or precomputed work does not |
+| `concurrency` | 24 and 48 clients on the same 4 vCPUs: queueing and tail latency (RAMSQL is configured for 56 clients) |
+| `skew` | 80% of the sales on 1% of the customers, half of them in 3 of the 300 stores; customer lookups hit the hot customers half of the time |
+| `writes` | 8 readers while 2 clients keep updating `sales` and `customers` to their current values: every table version changes, so no cache survives, yet every read still has a verifiable answer. PostgreSQL and RAMSQL only: IRDB does not support changing data |
+
+Skewed data is the generator's data with the customer and store of each row
+reassigned by a fixed formula (`ci/cacheproof.py`); the sales files and their
+fingerprint results are rewritten before any engine loads them.
 
 ### Results in git, and engines that did not change
 

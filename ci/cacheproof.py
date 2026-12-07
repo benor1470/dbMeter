@@ -16,6 +16,10 @@ dbMeter counts it as wrong. The checks also compare complete template results fo
 
 The data is the BI retail star schema (examples/bi): 6 regions, 300 stores, 24 categories, 2,000 products,
 100,000 customers, 730 days and N sales rows.
+
+With skew, the same rows are reassigned: 80% of sales go to 1,000 customers (1%) and half of them to 3 of the 300
+stores. Amounts do not change. The skewed sales files and their fingerprints are written here (write_sales), and
+every expected answer is computed from the skewed data.
 """
 from concurrent.futures import ProcessPoolExecutor
 import multiprocessing
@@ -28,6 +32,7 @@ import random
 import numpy as np
 
 P = 2147483647
+HOT_CUSTOMERS, HOT_STORES = 1000, 3
 N_STORES, N_CATS, N_PRODUCTS, N_CUSTOMERS, N_DAYS = 300, 24, 2000, 100_000, 730
 SIZES = ['S', 'M', 'L']
 DEPTS = ['Grocery', 'Electronics', 'Apparel', 'Home']
@@ -41,8 +46,8 @@ DATE_KEYS = np.array([(lambda d: d.year * 10000 + d.month * 100 + d.day)(date(20
 class Data:
     """The BI data, regenerated with numpy from the formulas of examples/bi/gen.py."""
 
-    def __init__(self, n):
-        self.n = n
+    def __init__(self, n, skew=False):
+        self.n, self.skew = n, skew
         i = np.arange(1, n + 1, dtype=np.int64)
         prod = np.arange(N_PRODUCTS + 1, dtype=np.int64)
         price = 100 + (prod * 7919) % 20000
@@ -70,6 +75,11 @@ class Data:
         cols = dict(id=i, day=(i * 1583458089) % P % N_DAYS, store=(i * 950706376) % P % N_STORES + 1,
                     product=product, customer=(i * 742938285) % P % N_CUSTOMERS + 1, qty=qty, disc=disc,
                     amount=qty * price[product] * (100 - disc) // 100, cost=qty * self.p_cost[product])
+        if skew:
+            hot = (i * 1043618065) % P % 100
+            cols['customer'] = np.where(hot < 80, cols['customer'] % HOT_CUSTOMERS + 1, cols['customer'])
+            hot = (i * 1356472631) % P % 100
+            cols['store'] = np.where(hot < 50, cols['store'] % HOT_STORES + 1, cols['store'])
         cols['region'] = self.st_region[cols['store']]
         cols['cat'] = self.p_cat[product]
         # Rows in id order (range probes) and in day order (every date window is one contiguous slice).
@@ -92,6 +102,21 @@ class Data:
         """Sales rows with d0 <= day index <= d1."""
         lo, hi = self.day_start[d0], self.day_start[d1 + 1]
         return {k: v[lo:hi] for k, v in self.by_day.items()}
+
+
+def write_sales(db, build, expected, chunk=1_000_000):
+    """The sales files of examples/bi/gen.py, regenerated from db (skewed), and their two fingerprint results."""
+    c = db.by_id
+    table = np.stack([c['id'], DATE_KEYS[c['day']], c['store'], c['product'], c['customer'], c['qty'], c['disc'],
+                      c['amount'], c['cost']], axis=1)
+    np.savetxt(Path(build) / 'sales.csv', table, fmt='%d', delimiter=',')
+    for k, lo in enumerate(range(0, db.n, chunk)):
+        np.savetxt(Path(build) / f'sales_{k}.csv', table[lo:lo + chunk], fmt='%d', delimiter=',')
+    f = db.fingerprint()
+    write_csv(Path(expected) / 'f_sales.csv', ['row_count', 'sum_id', 'sum_date_key', 'sum_store', 'sum_product'],
+              [f[:5]])
+    write_csv(Path(expected) / 'f_sales2.csv', ['sum_customer', 'sum_qty', 'sum_disc', 'sum_amount', 'sum_cost'],
+              [f[5:]])
 
 
 def window_params(rng, shortest=7, longest=120):
@@ -327,7 +352,9 @@ def o_id_range(db, p):
 
 
 def t_customer(rng):
-    return dict(cust=rng.randint(1, N_CUSTOMERS), yr=rng.choice([2025, 2026]))
+    # With skewed data, half of the lookups hit the hot customers, whose histories are 80 times longer.
+    hot = _DB is not None and _DB.skew and rng.random() < 0.5
+    return dict(cust=rng.randint(1, HOT_CUSTOMERS if hot else N_CUSTOMERS), yr=rng.choice([2025, 2026]))
 
 
 def o_customer(db, p):
@@ -523,7 +550,7 @@ def write_csv(path, header, rows):
         w.writerows(rows)
 
 
-def generate(out, sales_rows, slices, pool, seed=20261207, workers=None):
+def generate(out, sales_rows, slices, pool, seed=20261207, workers=None, skew=False):
     """Writes sql/, the parameter pools params/<template>-<slice>.csv (disjoint across slices) and checks.
 
     Every slice holds `pool` distinct parameter rows per template; the rows of all slices of one template are
@@ -532,7 +559,7 @@ def generate(out, sales_rows, slices, pool, seed=20261207, workers=None):
     for sub in ('sql', 'params', 'expected'):
         (out / sub).mkdir(parents=True, exist_ok=True)
     global _DB
-    db = _DB = Data(sales_rows)
+    db = _DB = Data(sales_rows, skew)
     (out / 'expected/ok.csv').write_text('ok\n1\n')
     checks = []
     for template in TEMPLATES:
@@ -576,8 +603,9 @@ def main():
     ap.add_argument('--sales-rows', type=int, required=True)
     ap.add_argument('--slices', type=int, required=True, help='disjoint parameter pools, one per timed run')
     ap.add_argument('--pool', type=int, required=True, help='parameter rows per template and slice')
+    ap.add_argument('--skew', action='store_true', help='skewed customers and stores (see the module docstring)')
     a = ap.parse_args()
-    data = generate(a.out, a.sales_rows, a.slices, a.pool)
+    data = generate(a.out, a.sales_rows, a.slices, a.pool, skew=a.skew)
     (a.out / 'data-fingerprint.json').write_text(json.dumps(data) + '\n')
 
 

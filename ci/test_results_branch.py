@@ -117,7 +117,7 @@ class EngineReuseTests(unittest.TestCase):
             records = dict(postgres=dict(runs=[dict(report='/raw/report.json', result=dict(qps=1))]),
                            irdb=dict(runs=[]), ramsql=dict(runs=[], reused_from=dict(key='old')))
             summary = dict(engine_issues=dict(irdb=['wrong answers']), rows=[], issues=[], valid=False,
-                           sources={}, profile='smoke', clients=[1], pool=1, meta={})
+                           sources={}, profile='smoke', clients=[1], pool=1, meta={}, suite='mix')
             keys = {e: (f'{e}-key', dict(engine=e)) for e in records}
             with mock.patch.object(cacheproof_benchmark, 'markdown', return_value='md'):
                 cacheproof_benchmark.store(results, summary, records, keys, ['postgres', 'irdb'], dict(run_url='u'))
@@ -126,7 +126,31 @@ class EngineReuseTests(unittest.TestCase):
             self.assertEqual(stored['key'], 'postgres-key')
             self.assertFalse((results / 'cacheproof/irdb').exists())
             self.assertFalse((results / 'cacheproof/ramsql').exists(), 'a reused result is not stored again')
-            self.assertTrue((results / 'cacheproof/latest.json').exists())
+            self.assertTrue((results / 'cacheproof/latest/mix.json').exists())
+
+    def test_summary_scores_writes_cold_start_and_skips_irdb_where_it_cannot_run(self):
+        b = cacheproof_benchmark
+        templates = {t.name: dict(qps=1.0, p50_ms=1.0) for t in b.cacheproof.TEMPLATES}
+        result = lambda qps: dict(qps=qps, count=100, errors=0, wrong=0, verified=100, p99_ms=5.0, exhausted=[],
+                                  templates=templates, missing=[])
+        record = lambda engine, qps, writes: dict(engine=engine, checks_passed=True, cold=dict(result=result(qps / 2)),
+                                                  runs=[dict(trial=1, clients=8, result=result(qps), writes=writes)])
+        records = dict(postgres=record('postgres', 10, dict(tps=50, count=500, errors=0, p99_ms=3)),
+                       ramsql=record('ramsql', 25, dict(tps=0, count=0, errors=0, p99_ms=0)))
+        meta = dict(suite='writes', suite_title='w', skew=False, writers=2, cold_start=True, sales_rows=1000,
+                    not_applicable={'irdb': 'IRDB does not support changing data',
+                                    'irdb-nocache': 'IRDB does not support changing data'})
+        summary = b.summarize(records, 'smoke', [8], 100, meta)
+        self.assertEqual(summary['issues'], ['RAMSQL trial 1: the writers completed no update'])
+        row = summary['rows'][0]
+        self.assertEqual(row['ratio_to_fastest'], 2.5)
+        self.assertTrue(row['advantage'], 'PostgreSQL is the only reference that applies')
+        self.assertEqual(row['engines']['postgres']['writes_tps'], 50)
+        text = b.markdown(summary)
+        self.assertIn('IRDB: not run. IRDB does not support changing data.', text)
+        self.assertNotIn('IRDB q/s', text)
+        self.assertIn('First seconds after loading', text)
+        self.assertIn('Writes during the reads', text)
 
 
 if __name__ == '__main__':
