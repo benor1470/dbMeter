@@ -56,7 +56,7 @@ class Sensitivity(ProductionCampaign):
             self.variants = {'ramsql': 'ramsql', 'ramsql-candidate': 'ramsql',
                              'irdb-reviewer': 'irdb', 'irdb-result-cache': 'irdb'}
             if case == 'paired-cache-proof':
-                self.variants = {'ramsql-cached': 'ramsql', 'ramsql-candidate-cached': 'ramsql', 'irdb-result-cache': 'irdb'}
+                self.variants = {'ramsql-candidate-cached': 'ramsql', 'irdb-result-cache': 'irdb'}
             if case == 'paired-repeated':
                 self.variants.update({'ramsql-cached': 'ramsql', 'ramsql-candidate-cached': 'ramsql'})
             if case == 'paired-retail':

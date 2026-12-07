@@ -113,13 +113,13 @@ jobs:
       - name: Check proof-based cache reuse with a 4 MiB stack
         if: inputs.sensitivity == 'paired-cache-proof'
         run: |
-          revision=f82af6dbc9ee1d5d1f0d115cb528c104b3662274
+          revision=54a39cffcb6212cdf30761f838c5dc02bc698baa
           sdk=$(find "$PWD/.ci-runtime/candidate-build/sdk" -path '*/bin/sig' -print -quit)
           export SIG_LIB_DIR="$PWD/.ci-runtime/candidate-build/prepared-runtime/lib"
           checks="$RUNNER_TEMP/range-cache-contract"
           mkdir -p "$checks"
           curl -fsSL --retry 3 "https://github.com/SB0LTD/zpm/archive/$revision.tar.gz" -o "$checks/source.tar.gz"
-          echo "8d09f0a644c7db545c59ca61a916030378b5b878140d01ed860db248e763cf9e  $checks/source.tar.gz" | sha256sum --check
+          echo "4b42743bc60655e7038e7ba4245e36b980847f0f2cf9feddf7ac4216fa962d1c  $checks/source.tar.gz" | sha256sum --check
           tar -xf "$checks/source.tar.gz" -C "$checks"
           cd "$checks/zpm-$revision"
           "$sdk" build contract-parallel-read -Doptimize=ReleaseSafe -Dlink-libc=false -j1 --prefix "$checks/output"
