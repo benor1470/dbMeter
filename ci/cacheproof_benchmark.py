@@ -184,7 +184,7 @@ def markdown(summary):
              ('**Valid evidence.**' if summary['valid'] else '**INVALID OR INCOMPLETE — see the issues below.**'), '',
              f"{summary['sales_rows']:,} sales rows; {len(summary['templates'])} query templates picked at random per "
              f"execution; {summary['policy']['trials']} trial(s) of {summary['policy']['duration']} s measured per client "
-             f"count; {summary['pool']:,} distinct parameter rows per template and run, never reused against the same "
+             f"count; RAMSQL {summary.get('ramsql_storage', '?')} storage; {summary['pool']:,} distinct parameter rows per template and run, never reused against the same "
              'server process. Every execution was checked against an independently computed fingerprint.', '',
              '| Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB) |',
              '| ---: | ---: | ---: | ---: | ---: | ---: |']
@@ -256,12 +256,9 @@ def main():
             ready.append(True)
 
     version = subprocess.check_output([bi.ramsql_binary(), '--version'], text=True).split()[-1]
-    rargs, storage = bi.ramsql_args(a.sales_rows, 'auto')
     source = bi.VERSIONS['ramsql']
-    if source.get('reactor_cpu_locality') is True:
-        rargs.append('--reactor-cpu-locality')
     irdb_cache = bi.VERSIONS['irdb'].get('subquery_cache', True)
-    meta = dict(sales_rows=a.sales_rows, ramsql_version=version, ramsql_args=rargs, ramsql_storage=storage,
+    meta = dict(sales_rows=a.sales_rows, ramsql_version=version,
                 irdb_subquery_cache=irdb_cache, postgres_image=bi.PG_IMAGE, host=bi.host_info(),
                 run_url=f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
                         f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
@@ -293,10 +290,27 @@ def main():
             return run_engine('irdb', workload, profile, clients, env)
 
     def ramsql_phase():
-        with bi.server([bi.ramsql_binary()] + rargs, bi.PORTS['ramsql'], OUT / 'ramsql-server.log'):
-            bi.load_ramsql()
-            workload_ready()
-            return run_engine('ramsql', workload, profile, clients, env)
+        # Decide the storage now, not at start-up: an hour of PostgreSQL and IRDB leaves less memory free. Dense
+        # rows if they fit this machine now, else compact integer banks; a start rejected for its memory budget
+        # is retried once with compact banks. Every attempt is recorded.
+        attempts = meta['ramsql_attempts'] = []
+        for storage in ('auto', 'compact'):
+            args, used = bi.ramsql_args(a.sales_rows, storage)
+            if source.get('reactor_cpu_locality') is True:
+                args.append('--reactor-cpu-locality')
+            capacity = json.loads(subprocess.check_output([bi.ramsql_binary(), '--machine-capacity'] + args, text=True))
+            attempts.append(dict(storage=used, args=args, capacity=capacity))
+            meta.update(ramsql_args=args, ramsql_storage=used)
+            bi.log(f'RAMSQL {used} storage: ' + json.dumps(attempts[-1]))
+            try:
+                with bi.server([bi.ramsql_binary()] + args, bi.PORTS['ramsql'], OUT / 'ramsql-server.log'):
+                    bi.load_ramsql()
+                    workload_ready()
+                    return run_engine('ramsql', workload, profile, clients, env)
+            except RuntimeError as error:
+                attempts[-1]['error'] = str(error)[-500:]
+                if used == 'compact' or 'BudgetExceeded' not in str(error):
+                    raise
 
     phase('postgres', pg_phase)
     if records.get('postgres') is None:
