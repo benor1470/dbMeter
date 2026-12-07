@@ -6,27 +6,27 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 5.6 | 16.9 | 56.1 | 0.10× | 707.2 · 1097.7 · 99.3 |
-| 8 | 11.7 | 44.2 | 108.3 | 0.11× | 2244.1 · 520.2 · 145.4 |
+| 1 | 1.9 | 15.4 | 59.5 | 0.03× | 788.6 · 1416.9 · 109.6 |
+| 8 | 9.7 | 30.7 | 96.0 | 0.10× | 2321.0 · 598.0 · 190.5 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | IRDB |
 | --- | ---: | ---: | ---: |
-| c01_cross_grid | 1.0 | 1.9 | 7.9 |
-| c02_store_pivot | 0.7 | 3.8 | 5.3 |
-| c03_margin_top | 0.5 | 4.1 | 7.6 |
-| c04_having_band | 1.0 | 2.5 | 5.9 |
-| c05_nested_in | 0.0 | 2.5 | 10.5 |
-| c06_churn_not_in | 0.7 | 3.2 | 7.9 |
-| c07_before_after | 1.0 | 2.5 | 7.6 |
-| c08_scalar_share | 0.7 | 3.8 | 7.6 |
-| c09_union_all | 1.4 | 1.6 | 6.6 |
-| c10_day_region_grid | 0.7 | 4.1 | 7.6 |
-| c11_star_month | 1.7 | 1.9 | 6.6 |
-| c12_distinct | 1.0 | 4.1 | 8.6 |
-| c13_id_range | 1.2 | 4.1 | 10.5 |
-| c14_customer_history | 0.2 | 3.8 | 8.2 |
+| c01_cross_grid | 1.1 | 2.6 | 5.6 |
+| c02_store_pivot | 0.3 | 2.6 | 8.6 |
+| c03_margin_top | 0.5 | 0.6 | 5.0 |
+| c04_having_band | 1.1 | 1.9 | 7.6 |
+| c05_nested_in | 0.5 | 2.2 | 6.6 |
+| c06_churn_not_in | 0.8 | 1.9 | 5.6 |
+| c07_before_after | 0.3 | 3.8 | 6.3 |
+| c08_scalar_share | 0.8 | 2.6 | 8.9 |
+| c09_union_all | 0.8 | 2.2 | 8.3 |
+| c10_day_region_grid | 1.1 | 3.2 | 5.9 |
+| c11_star_month | 0.5 | 1.3 | 7.9 |
+| c12_distinct | 0.8 | 1.6 | 5.9 |
+| c13_id_range | 0.8 | 2.9 | 6.3 |
+| c14_customer_history | 0.5 | 1.3 | 7.6 |
 
 Ratios are against the faster of PostgreSQL and IRDB; bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
 
