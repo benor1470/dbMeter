@@ -119,6 +119,10 @@ mix (`ci/cacheproof.py`, `ci/cacheproof_benchmark.py`) removes that option:
   same parameter row. numpy computes the fingerprint from the generator's
   formulas, independently of every database. The checks also compare complete
   results for three rows per template.
+- IRDB runs twice: as the reviewers configured it (subquery cache on, the
+  reference for the ratio), and with `nocache=true`. Its subquery cache can
+  reuse the parameter-independent parts of a query (dimension joins, grids),
+  so the gap between the two shows how much of IRDB's speed comes from that.
 
 ### Results in git, and engines that did not change
 

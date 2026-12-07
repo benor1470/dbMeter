@@ -36,8 +36,11 @@ def percentile(histograms, pct):
 ROOT = bi.ROOT
 RUNTIME = bi.RUNTIME
 OUT = ROOT / 'reports/cacheproof'
-ENGINES = ('postgres', 'irdb', 'ramsql')
-LABELS = dict(postgres='PostgreSQL', irdb='IRDB', ramsql='RAMSQL')
+ENGINES = ('postgres', 'irdb', 'irdb-nocache', 'ramsql')
+LABELS = {'postgres': 'PostgreSQL', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB, no subquery cache', 'ramsql': 'RAMSQL'}
+# IRDB runs twice: as the reviewers configured it (subquery cache on), and with nocache=true, which shows how much
+# of its speed comes from reusing parameter-independent parts of a query. The gate compares with the first.
+REFERENCES = ('postgres', 'irdb')
 PROFILES = {'smoke': dict(trials=1, ramp=1, warmup=2, duration=3),
             'qualification': dict(trials=3, ramp=5, warmup=15, duration=60)}
 MIN_RATIO = 2.0
@@ -49,7 +52,7 @@ def connection(engine):
         return ['driver.jar=' + (ROOT / 'drivers/postgresql-42.7.4.jar').as_posix(),
                 f'jdbc.url=jdbc:postgresql://127.0.0.1:{bi.PORTS["pg"]}/postgres', 'jdbc.user=postgres',
                 'jdbc.password=', 'connection.init.sql=SET search_path TO bi']
-    if engine == 'irdb':
+    if engine.startswith('irdb'):
         jars = ('build/irdb-jdbc.jar', 'drivers/jirdb-2025-02-02.jar', 'drivers/fastutil-8.5.15.jar')
         return ['driver.jar=' + ','.join((ROOT / j).as_posix() for j in jars),
                 f'jdbc.url=jdbc:irdb://127.0.0.1:{bi.PORTS["irdb"]}/bi', 'jdbc.user=default',
@@ -79,6 +82,11 @@ def memory_class():
     return 2 ** round(math.log2(gb))
 
 
+def irdb_cache(engine):
+    """Whether this IRDB entry runs with its subquery cache: the pinned setting, and never for irdb-nocache."""
+    return engine == 'irdb' and bi.VERSIONS['irdb'].get('subquery_cache', True)
+
+
 def engine_key(engine, settings):
     """Hash of everything that can change one engine's cache-proof result.
 
@@ -88,8 +96,9 @@ def engine_key(engine, settings):
     v = bi.VERSIONS
     specific = dict(postgres=dict(image=v['postgres_image'], jdbc=v['postgres_jdbc']),
                     irdb=dict(server=v['irdb'], jdbc=v['irdb_jdbc_sha256'], fastutil=v['fastutil'],
-                              adapter=files_digest(('irdb-jdbc/**/*',))),
+                              adapter=files_digest(('irdb-jdbc/**/*',)), subquery_cache=irdb_cache(engine)),
                     ramsql=dict(binary=cacheproof_digest(bi.ramsql_binary()), pin=v['ramsql'], jdbc=v['postgres_jdbc']))
+    specific['irdb-nocache'] = specific['irdb']
     parts = dict(engine=engine, specific=specific[engine], harness=files_digest(COMMON_INPUTS), settings=settings,
                  runner=dict(label=os.environ.get('RUNNER_CLASS', 'local'), cpus=os.cpu_count(),
                              memory_gb=memory_class()))
@@ -222,17 +231,21 @@ def summarize(records, profile, clients, pool, meta):
                     templates={name: statistics.median(t['templates'].get(name, {}).get('qps', 0) for t in trials)
                                for name in (x.name for x in cacheproof.TEMPLATES)})
         e = row['engines']
-        refs = [e[r]['median_qps'] for r in ('postgres', 'irdb') if r in e]
+        refs = [e[r]['median_qps'] for r in REFERENCES if r in e]
         if 'ramsql' in e and refs:
             row['ratio_to_fastest'] = e['ramsql']['median_qps'] / max(refs)
             row['advantage'] = (row['ratio_to_fastest'] >= MIN_RATIO and len(refs) == 2 and
-                                e['ramsql']['min_qps'] > max(e[r]['max_qps'] for r in ('postgres', 'irdb')))
+                                e['ramsql']['min_qps'] > max(e[r]['max_qps'] for r in REFERENCES))
         rows.append(row)
     valid = not issues
     sources = {engine: record.get('reused_from') for engine, record in records.items()}
     return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
                 engine_issues=engine_issues, sources=sources,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
+
+
+SHOWN = ('ramsql', 'postgres', 'irdb', 'irdb-nocache')
+SHORT = {'ramsql': 'RAMSQL', 'postgres': 'PG', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB no cache'}
 
 
 def markdown(summary):
@@ -242,24 +255,26 @@ def markdown(summary):
              f"execution; {summary['policy']['trials']} trial(s) of {summary['policy']['duration']} s measured per client "
              f"count; RAMSQL {summary.get('ramsql_storage', '?')} storage; {summary['pool']:,} distinct parameter rows per template and run, never reused against the same "
              'server process. Every execution was checked against an independently computed fingerprint.', '',
-             '| Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB) |',
-             '| ---: | ---: | ---: | ---: | ---: | ---: |']
+             '| Clients | ' + ' | '.join(f'{LABELS[x]} q/s' for x in SHOWN) +
+             ' | RAMSQL / fastest reference | p99 ms (' + ' · '.join(SHORT[x] for x in SHOWN) + ') |',
+             '| ---: ' * (len(SHOWN) + 3) + '|']
     for row in summary['rows']:
         e = row['engines']
         cell = lambda engine: f"{e[engine]['median_qps']:,.1f}" if engine in e else 'not scored'
-        p99 = ' · '.join(f"{e[x]['median_p99_ms']:.1f}" if x in e else '-' for x in ('ramsql', 'postgres', 'irdb'))
+        p99 = ' · '.join(f"{e[x]['median_p99_ms']:.1f}" if x in e else '-' for x in SHOWN)
         ratio = row.get('ratio_to_fastest')
         ratio = '-' if ratio is None else (f'**{ratio:.2f}×**' if ratio >= MIN_RATIO else f'{ratio:.2f}×')
-        lines.append(f"| {row['clients']} | {cell('ramsql')} | {cell('postgres')} | {cell('irdb')} | {ratio} | {p99} |")
+        lines.append(f"| {row['clients']} | " + ' | '.join(cell(x) for x in SHOWN) + f' | {ratio} | {p99} |')
     last = summary['rows'][-1] if summary['rows'] else None
     if last and last['engines']:
         lines += ['', f"### Per template, {last['clients']} clients (median q/s)", '',
-                  '| Template | RAMSQL | PostgreSQL | IRDB |', '| --- | ---: | ---: | ---: |']
+                  '| Template | ' + ' | '.join(LABELS[x] for x in SHOWN) + ' |', '| --- ' + '| ---: ' * len(SHOWN) + '|']
         for name in summary['templates']:
             cells = [f"{last['engines'][x]['templates'][name]:,.1f}" if x in last['engines'] else '-'
-                     for x in ('ramsql', 'postgres', 'irdb')]
+                     for x in SHOWN]
             lines.append(f'| {name} | ' + ' | '.join(cells) + ' |')
-    lines += ['', 'Ratios are against the faster of PostgreSQL and IRDB; bold marks at least 2×. Each template\'s SQL '
+    lines += ['', 'Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache '
+              'on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template\'s SQL '
               'is in ci/cacheproof.py.', '']
     reused = {e: s for e, s in summary.get('sources', {}).items() if s}
     if reused:
@@ -341,9 +356,8 @@ def main():
 
     version = subprocess.check_output([bi.ramsql_binary(), '--version'], text=True).split()[-1]
     source = bi.VERSIONS['ramsql']
-    irdb_cache = bi.VERSIONS['irdb'].get('subquery_cache', True)
     meta = dict(sales_rows=a.sales_rows, ramsql_version=version,
-                irdb_subquery_cache=irdb_cache, postgres_image=bi.PG_IMAGE, host=bi.host_info(),
+                irdb_subquery_cache=irdb_cache('irdb'), postgres_image=bi.PG_IMAGE, host=bi.host_info(),
                 run_url=f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
                         f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
     records = {}
@@ -378,11 +392,12 @@ def main():
             if 'postgres' in to_run:
                 return run_engine('postgres', workload, profile, clients, env, a.pool)
 
-    def irdb_phase():
-        with bi.irdb(work, OUT, nocache=not irdb_cache):
+    def irdb_phase(engine):
+        shutil.rmtree(work, ignore_errors=True)   # a fresh data directory for each configuration
+        with bi.irdb(work, OUT, nocache=not irdb_cache(engine)):
             with bi.postgres_again(OUT):   # source for CopyToIrdb only, stopped before timing
                 bi.load_irdb()
-            return run_engine('irdb', workload, profile, clients, env, a.pool)
+            return run_engine(engine, workload, profile, clients, env, a.pool)
 
     def ramsql_phase():
         # Decide the storage now, not at start-up: an hour of PostgreSQL and IRDB leaves less memory free. Dense
@@ -410,12 +425,13 @@ def main():
 
     if to_run:
         start_generators()
-    if 'postgres' in to_run or 'irdb' in to_run:   # PostgreSQL is also IRDB's load source
+    irdbs = [engine for engine in to_run if engine.startswith('irdb')]
+    if 'postgres' in to_run or irdbs:   # PostgreSQL is also IRDB's load source
         phase('postgres', pg_phase)
         if records.get('postgres') is None:
             records.pop('postgres', None)
-    if 'irdb' in to_run:
-        phase('irdb', irdb_phase)
+    for engine in irdbs:
+        phase(engine, lambda: irdb_phase(engine))
     subprocess.run(['docker', 'rm', '-f', bi.PG_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if 'ramsql' in to_run:
         phase('ramsql', ramsql_phase)
