@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from bootstrap import VERSIONS
+from live_benchmark import cases
 
 
 BI_CASES = frozenset((
@@ -20,11 +21,22 @@ BI_CASES = frozenset((
 VARIANTS = {'ramsql-candidate', 'postgres', 'irdb-reviewer', 'irdb-result-cache'}
 
 
+def covers_original_cases(original):
+    """Every original case scored exactly once, whichever partitions the suites ran in.
+
+    Size scaling may be left to the daily run; the advantage decision then says so."""
+    suites = ('size-scaling', 'sales-subset', 'sales-full')
+    if original.get('size_scaling_included') is False:
+        suites = suites[1:]
+    expected = [(suite, f'{name}/{clients}') for suite in suites for name, clients in cases(suite)]
+    scored = [(suite['suite'], row['case']) for suite in original['suites'] for row in suite['rows']]
+    return len(scored) == len(set(scored)) and set(scored) == set(expected)
+
+
 def decide(original, bi, source):
     if (not original['qualified'] or not original['merge_allowed'] or original['errors'] or
             original['minimum_ratio'] != 2.0 or original['max_p99_ratio'] != 1.1 or
-            original['fetch_all_correctness_status'] != 'success' or
-            len(original['suites']) != 4 or sum(len(suite['rows']) for suite in original['suites']) != 16):
+            original['fetch_all_correctness_status'] != 'success' or not covers_original_cases(original)):
         raise ValueError('Original qualification did not pass its unchanged gate')
     executable = bi['ramsql_candidate']
     expected = (source['revision'], executable['binary_sha256'])
