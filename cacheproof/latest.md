@@ -30,3 +30,9 @@
 
 Ratios are against the faster of PostgreSQL and IRDB; bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
 
+Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
+
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/47927908327 (key 012e40474beb)
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/47927908327 (key 0ed71d586ebd)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/47927908327 (key c6d3f754184e)
+
