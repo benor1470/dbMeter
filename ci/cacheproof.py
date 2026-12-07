@@ -6,8 +6,9 @@ it. The parameters change the answer itself; they are not an always-true nonce a
 
 Each execution is verified. The statement wraps the template in a fingerprint:
 
-    SELECT CASE WHEN n = :e_n AND sa = :e_sa AND sw = :e_sw THEN 1 ELSE 0 END AS ok
+    SELECT COUNT(*) AS ok
     FROM (SELECT COUNT(*) n, SUM(a) sa, SUM(a * k + b) sw FROM (<template>) q) f
+    WHERE n = :e_n AND sa = :e_sa AND sw = :e_sw
 
 and the expected fingerprint travels in the same parameter row. It is computed here with numpy from the
 generator's formulas (examples/bi/gen.py), independently of every database. A wrong answer returns ok=0 and
@@ -153,14 +154,15 @@ def t_store_pivot(rng):
     r1, r2 = rng.sample(range(1, 7), 2)
     s0 = rng.randint(1, 250)
     return dict(d0=d0, d1=d1, r1=r1, r2=r2, s0=s0, s1=s0 + rng.randint(10, 120),
-                dcut=rng.choice([5, 10, 15, 20, 25]), qcut=rng.randint(1, 6))
+                dmax=rng.choice([10, 15, 20, 25]), qmin=rng.randint(1, 5))
 
 
 def o_store_pivot(db, p):
     w = db.window(p['d0'], p['d1'])
-    m = (np.isin(w['region'], [p['r1'], p['r2']])) & (w['store'] >= p['s0']) & (w['store'] <= p['s1'])
-    a = np.where(w['disc'][m] >= p['dcut'], w['amount'][m], 0)
-    b = np.where(w['qty'][m] > p['qcut'], w['cost'][m], 0)
+    m = (np.isin(w['region'], [p['r1'], p['r2']]) & (w['store'] >= p['s0']) & (w['store'] <= p['s1'])
+         & (w['disc'] <= p['dmax']) & (w['qty'] >= p['qmin']))
+    a = np.where(w['disc'][m] >= 10, w['amount'][m], 0)
+    b = np.where(w['qty'][m] > 4, w['cost'][m], 0)
     return exact_groups(w['store'][m], a, b)
 
 
@@ -241,14 +243,14 @@ def o_before_after(db, p):
 
 def t_share(rng):
     d0, d1 = window_params(rng, 10, 200)
-    return dict(d0=d0, d1=d1, brand='Brand %02d' % rng.randint(1, 40), den=rng.randint(800, 4000))
+    return dict(d0=d0, d1=d1, brand='Brand %02d' % rng.randint(1, 40))
 
 
 def o_share(db, p):
     w = db.window(p['d0'], p['d1'])
     total = int(w['amount'].sum())
     m = db.p_brand[w['product']] == int(p['brand'][6:])
-    return [r for r in exact_groups(w['product'][m], w['amount'][m], None) if r[1] * p['den'] > total]
+    return [r for r in exact_groups(w['product'][m], w['amount'][m], None) if r[1] * SHARE_DEN > total]
 
 
 def t_union(rng):
@@ -335,6 +337,7 @@ def o_customer(db, p):
     return exact_groups(db.d_mon[day[m]], None, db.by_cust['amount'][lo:hi][m])
 
 
+SHARE_DEN = 2000   # products with more than 1/2000 of the window's revenue
 DATE_WINDOW = 's.date_key >= :{d0:int} AND s.date_key <= :{d1:int}'
 
 TEMPLATES = [
@@ -350,11 +353,12 @@ LEFT JOIN (SELECT st.region_id AS rid, p.category_id AS cid, COUNT(*) AS n, SUM(
 ''', t_grid, o_grid),
     Template('c02_store_pivot', f'''
 SELECT st.id AS k,
-       SUM(CASE WHEN s.discount_pct >= :{{dcut:int}} THEN s.amount_cents ELSE 0 END) AS a,
-       SUM(CASE WHEN s.quantity > :{{qcut:int}} THEN s.cost_cents ELSE 0 END) AS b
+       SUM(CASE WHEN s.discount_pct >= 10 THEN s.amount_cents ELSE 0 END) AS a,
+       SUM(CASE WHEN s.quantity > 4 THEN s.cost_cents ELSE 0 END) AS b
 FROM sales s
 JOIN stores st ON st.id = s.store_id
-WHERE st.region_id IN (:{{r1:int}}, :{{r2:int}}) AND st.id >= :{{s0:int}} AND st.id <= :{{s1:int}} AND {DATE_WINDOW}
+WHERE st.region_id IN (:{{r1:int}}, :{{r2:int}}) AND st.id >= :{{s0:int}} AND st.id <= :{{s1:int}}
+  AND s.discount_pct <= :{{dmax:int}} AND s.quantity >= :{{qmin:int}} AND {DATE_WINDOW}
 GROUP BY st.id
 ''', t_store_pivot, o_store_pivot),
     Template('c03_margin_top', f'''
@@ -411,8 +415,9 @@ FROM (SELECT p.id AS k, SUM(s.amount_cents) AS a, COUNT(*) AS b
       FROM sales s JOIN products p ON p.id = s.product_id
       WHERE p.brand = :{{brand}} AND {DATE_WINDOW}
       GROUP BY p.id) t
-WHERE t.a * :{{den:int}} > (SELECT SUM(s2.amount_cents) FROM sales s2
-                           WHERE s2.date_key >= :{{d0:int}} AND s2.date_key <= :{{d1:int}})
+CROSS JOIN (SELECT SUM(s2.amount_cents) AS total FROM sales s2
+            WHERE s2.date_key >= :{{d0:int}} AND s2.date_key <= :{{d1:int}}) g
+WHERE t.a * {SHARE_DEN} > g.total
 ''', t_share, o_share),
     Template('c09_union_all', f'''
 SELECT p.category_id AS k, COUNT(*) AS a, SUM(s.amount_cents) AS b
@@ -429,14 +434,13 @@ WHERE s.discount_pct = :{{disc:int}} AND {DATE_WINDOW}
 GROUP BY st.region_id
 ''', t_union, o_union),
     Template('c10_day_region_grid', f'''
-SELECT (d.date_key - 20250000) * 10 + r.id AS k, COALESCE(x.n, 0) AS a, COALESCE(x.rev, 0) AS b
-FROM days d
-CROSS JOIN regions r
+SELECT (g.dk - 20250000) * 10 + g.rid AS k, COALESCE(x.n, 0) AS a, COALESCE(x.rev, 0) AS b
+FROM (SELECT d.date_key AS dk, r.id AS rid FROM days d CROSS JOIN regions r
+      WHERE d.date_key >= :{{d0:int}} AND d.date_key <= :{{d1:int}}) g
 LEFT JOIN (SELECT s.date_key AS dk, st.region_id AS rid, COUNT(*) AS n, SUM(s.amount_cents) AS rev
            FROM sales s JOIN stores st ON st.id = s.store_id
            WHERE st.size_class = :{{sz}} AND s.customer_id <= :{{cmax:int}} AND {DATE_WINDOW}
-           GROUP BY s.date_key, st.region_id) x ON x.dk = d.date_key AND x.rid = r.id
-WHERE d.date_key >= :{{d0:int}} AND d.date_key <= :{{d1:int}}
+           GROUP BY s.date_key, st.region_id) x ON x.dk = g.dk AND x.rid = g.rid
 ''', t_day_grid, o_day_grid),
     Template('c11_star_month', '''
 SELECT d.mon AS k, COUNT(*) AS a, SUM(s.amount_cents) AS b
@@ -476,9 +480,12 @@ DAY_PARAMS = ('d0', 'd1', 'a0', 'a1', 'b0', 'b1', 'cut')
 
 
 def wrapped(template):
-    return ('SELECT CASE WHEN f.n = :{e_n:long} AND f.sa = :{e_sa:long} AND f.sw = :{e_sw:long} THEN 1 ELSE 0 END AS ok\n'
+    # COUNT(*) over the fingerprint row that matches: 1 when the answer is right, 0 otherwise. The comparison sits in
+    # WHERE, not in CASE: IRDB cannot bind parameters inside CASE.
+    return ('SELECT COUNT(*) AS ok\n'
             'FROM (SELECT COUNT(*) AS n, COALESCE(SUM(q.a), 0) AS sa, COALESCE(SUM(q.a * q.k + q.b), 0) AS sw\n'
-            '      FROM (\n' + template.sql + '\n) q) f\n')
+            '      FROM (\n' + template.sql + '\n) q) f\n'
+            'WHERE f.n = :{e_n:long} AND f.sa = :{e_sa:long} AND f.sw = :{e_sw:long}\n')
 
 
 def fingerprint(rows):
