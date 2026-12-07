@@ -23,6 +23,10 @@ on:
         description: 'Also run size scaling (otherwise only the daily scheduled run does)'
         type: boolean
         default: false
+      cacheproof_rerun:
+        description: 'Measure every engine in the cache-proof mix, even if a result for its exact inputs is stored'
+        type: boolean
+        default: false
       paired_only:
         description: 'Run only the pinned same-runner diagnostic (no advantage decision)'
         type: boolean
@@ -311,8 +315,15 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || !inputs.paired_only
     runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 150
+    # Writes the per-engine results to the benchmark-results branch, so an engine whose inputs did not change is not run again.
+    permissions:
+      contents: write
     env:
       BENCHMARK_PROFILE: ${{ (github.event_name != 'workflow_dispatch' || inputs.qualification) && 'qualification' || 'smoke' }}
+      RUNNER_CLASS: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
+      RERUN: ${{ github.event_name == 'workflow_dispatch' && inputs.cacheproof_rerun && '--rerun' || '' }}
+      # Pull requests from forks get a read-only token: they measure everything and store nothing.
+      STORE: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -345,8 +356,16 @@ jobs:
           sh build.sh
       - name: Test the workload generator and its oracle
         run: python -m unittest discover -s ci -p test_cacheproof.py -v
+      - name: Stored results of earlier runs
+        if: env.STORE == 'true'
+        run: python ci/results_branch.py checkout .results
       - name: 14 templates, fresh parameters and verified answers on all three engines
-        run: python ci/cacheproof_benchmark.py --sales-rows 1000000 --profile "$BENCHMARK_PROFILE"
+        run: |
+          python ci/cacheproof_benchmark.py --sales-rows 1000000 --profile "$BENCHMARK_PROFILE" $RERUN \
+            ${{ env.STORE == 'true' && '--results .results' || '' }}
+      - name: Record the measured engines on the benchmark-results branch
+        if: always() && env.STORE == 'true'
+        run: python ci/results_branch.py publish .results "cache-proof ${{ env.BENCHMARK_PROFILE }} · run ${{ github.run_id }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -462,3 +481,29 @@ jobs:
           path: combined-qualification.json
           if-no-files-found: error
           retention-days: 30
+
+  record:
+    name: Record the decisions on the benchmark-results branch
+    needs: [plan, advantage, cacheproof, combined]
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: '{advantage-decision,combined-qualification-decision,cacheproof-evidence,full-bi-evidence}'
+          path: .artifacts
+      - name: Commit this run's summaries and history.csv
+        run: |
+          python ci/results_branch.py checkout .results
+          python ci/results_branch.py record .artifacts .results
+          python ci/results_branch.py publish .results "run ${{ github.run_id }} · ${{ github.event_name }} · ${{ github.ref_name }}"

@@ -12,6 +12,7 @@ time. Results: reports/cacheproof/summary.{json,md}, the raw dbMeter reports bes
     python ci/cacheproof_benchmark.py --sales-rows 1000000 --profile qualification
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -57,6 +58,42 @@ def connection(engine):
             'jdbc.password=', 'jdbc.prop.sslmode=disable']
 
 
+COMMON_INPUTS = ('ci/cacheproof.py', 'ci/cacheproof_benchmark.py', 'ci/bi_benchmark.py', 'ci/evidence.py',
+                 'examples/bi/gen.py', 'examples/bi/load.ps1', 'examples/bi/sql/f_*.sql', 'build.sh',
+                 'src/**/*.java')
+
+
+def files_digest(patterns):
+    digest = hashlib.sha256()
+    for pattern in patterns:
+        for path in sorted(p for p in ROOT.glob(pattern) if p.is_file()):
+            digest.update(path.relative_to(ROOT).as_posix().encode() + b'\0')
+            digest.update(path.read_bytes().replace(b'\r\n', b'\n') + b'\0')
+    return digest.hexdigest()
+
+
+def engine_key(engine, settings):
+    """Hash of everything that can change one engine's cache-proof result.
+
+    The engine (its pinned version or exact binary) and driver, the harness, data generator and dbMeter code, the
+    workload settings, and the runner class with its CPU count and memory. While the key is unchanged, the stored
+    result is reused instead of measuring the engine again."""
+    v = bi.VERSIONS
+    specific = dict(postgres=dict(image=v['postgres_image'], jdbc=v['postgres_jdbc']),
+                    irdb=dict(server=v['irdb'], jdbc=v['irdb_jdbc_sha256'], fastutil=v['fastutil'],
+                              adapter=files_digest(('irdb-jdbc/**/*',))),
+                    ramsql=dict(binary=cacheproof_digest(bi.ramsql_binary()), pin=v['ramsql'], jdbc=v['postgres_jdbc']))
+    parts = dict(engine=engine, specific=specific[engine], harness=files_digest(COMMON_INPUTS), settings=settings,
+                 runner=dict(label=os.environ.get('RUNNER_CLASS', 'local'), cpus=os.cpu_count(),
+                             memory_gb=round(os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 2**30)))
+    text = json.dumps(parts, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(text.encode()).hexdigest(), parts
+
+
+def cacheproof_digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def write_configs(workload, expected_dir, slices):
     """<engine>.properties (data fingerprints + workload checks) and <engine>-load-<slice>.properties."""
     checks = []
@@ -76,8 +113,9 @@ def write_configs(workload, expected_dir, slices):
             (workload / f'{engine}-load-{s}.properties').write_text('\n'.join(lines) + '\n')
 
 
-def run_engine(engine, workload, profile, clients, env):
-    """Checks, then every trial and client count on its own parameter slice. Returns the engine's record."""
+def run_engine(engine, workload, profile, clients, env, pool):
+    """Checks, then every trial and client count on its own parameter slice. Returns the engine's record, with
+    each run's numbers already read so that the record stands on its own when it is stored and reused."""
     out = OUT / engine
     out.mkdir(parents=True, exist_ok=True)
     java = ['java', '-Duser.timezone=UTC', '-jar', ROOT / 'build/dbmeter.jar']
@@ -99,8 +137,11 @@ def run_engine(engine, workload, profile, clients, env):
                            '--set', 'run.tag.variant=cacheproof', '--run-id', f'cacheproof-{engine}-{name}',
                            '--node', 'local', '--out', out / name], out / f'{name}.txt', check=False, env=env)
             report = out / name / 'local.json'
-            record['runs'].append(dict(trial=trial + 1, clients=n, slice=slice_,
-                                       report=str(report.relative_to(OUT)) if report.exists() else None))
+            run = dict(trial=trial + 1, clients=n, slice=slice_,
+                       report=str(report.relative_to(OUT)) if report.exists() else None)
+            if run['report']:
+                run['result'] = read_run(run, policy, pool)
+            record['runs'].append(run)
     return record
 
 
@@ -134,17 +175,20 @@ def summarize(records, profile, clients, pool, meta):
     policy = PROFILES[profile]
     issues, rows = [], []
     per = {}
+    engine_issues = {}
     for engine, record in records.items():
+        start = len(issues)
+        engine_issues[engine] = issues  # replaced below by this engine's own slice
         if record.get('error'):
             issues.append(f"{LABELS[engine]}: {record['error']}")
         if not record.get('checks_passed'):
             issues.append(f'{LABELS[engine]}: cache-proof correctness checks failed (see {engine}/checks.txt)')
         for run in record.get('runs', []):
             key = (engine, run['clients'])
-            if not run['report']:
+            if 'result' not in run and not run.get('report'):
                 issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: no report")
                 continue
-            r = read_run(run, policy, pool)
+            r = run['result'] if 'result' in run else read_run(run, policy, pool)
             per.setdefault(key, []).append(r)
             for kind in ('errors', 'wrong'):
                 if r[kind]:
@@ -155,6 +199,9 @@ def summarize(records, profile, clients, pool, meta):
             if r['missing']:
                 issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: no successful "
                               f"execution of {', '.join(r['missing'])}")
+        if len([run for run in record.get('runs', []) if 'result' in run or run.get('report')]) != policy['trials'] * len(clients):
+            issues.append(f'{LABELS[engine]}: not every trial and client count produced a report')
+        engine_issues[engine] = issues[start:]
     for n in clients:
         row = dict(clients=n, engines={})
         for engine in ENGINES:
@@ -175,7 +222,9 @@ def summarize(records, profile, clients, pool, meta):
                                 e['ramsql']['min_qps'] > max(e[r]['max_qps'] for r in ('postgres', 'irdb')))
         rows.append(row)
     valid = not issues
+    sources = {engine: record.get('reused_from') for engine, record in records.items()}
     return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
+                engine_issues=engine_issues, sources=sources,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
 
@@ -205,9 +254,34 @@ def markdown(summary):
             lines.append(f'| {name} | ' + ' | '.join(cells) + ' |')
     lines += ['', 'Ratios are against the faster of PostgreSQL and IRDB; bold marks at least 2×. Each template\'s SQL '
               'is in ci/cacheproof.py.', '']
+    reused = {e: s for e, s in summary.get('sources', {}).items() if s}
+    if reused:
+        lines += ['Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the '
+                  'harness, the data and the runner). Results from different runs come from different VMs of the same '
+                  'runner type:', '']
+        lines += [f"- {LABELS[e]}: {s['run_url']} (key {s['key'][:12]})" for e, s in reused.items()] + ['']
     if summary['issues']:
         lines += ['Issues:', ''] + ['- ' + i for i in summary['issues']] + ['']
     return '\n'.join(lines) + '\n'
+
+
+def store(results, summary, records, keys, measured, meta):
+    """Keep each newly measured engine whose evidence is clean under its key, plus the latest comparison."""
+    for engine in measured:
+        if summary['engine_issues'].get(engine) or engine not in records:
+            bi.log(f'{LABELS[engine]}: not stored, its evidence has issues')
+            continue
+        key, parts = keys[engine]
+        target = results / 'cacheproof' / engine / f'{key}.json'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        record = dict(records[engine], key=key, key_parts=parts, run_url=meta['run_url'],
+                      recorded=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        for run in record.get('runs', []):
+            run.pop('report', None)   # raw reports stay in the run's artifact
+        target.write_text(json.dumps(record, indent=2) + '\n')
+    (results / 'cacheproof').mkdir(parents=True, exist_ok=True)
+    (results / 'cacheproof/latest.json').write_text(json.dumps(summary, indent=2) + '\n')
+    (results / 'cacheproof/latest.md').write_text(markdown(summary))
 
 
 def main():
@@ -217,6 +291,8 @@ def main():
     ap.add_argument('--clients', default='1,8')
     ap.add_argument('--pool', type=int, default=8000, help='parameter rows per template and timed run')
     ap.add_argument('--engines', default=','.join(ENGINES))
+    ap.add_argument('--results', type=Path, help='checkout of the results branch: reuse and store per-engine results')
+    ap.add_argument('--rerun', action='store_true', help='measure every engine even if a stored result matches')
     a = ap.parse_args()
     clients = [int(c) for c in a.clients.split(',')]
     engines = [e for e in a.engines.split(',') if e]
@@ -224,22 +300,23 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
 
-    # The BI generator writes expected results next to itself, so run a copy: the checkout stays untouched.
     gen_root = RUNTIME / 'cacheproof-gen'
-    shutil.rmtree(gen_root, ignore_errors=True)
-    (gen_root / 'examples/bi').mkdir(parents=True)
-    shutil.copy(ROOT / 'examples/bi/gen.py', gen_root / 'examples/bi/gen.py')
-    bi.DATA = gen_root / 'build/bi'
-    bi.run([sys.executable, '-I', gen_root / 'examples/bi/gen.py', str(a.sales_rows)], OUT / 'generator.log')
-
     workload = RUNTIME / 'cacheproof-workload'
-    shutil.rmtree(workload, ignore_errors=True)
     t0 = time.monotonic()
-    generator = subprocess.Popen([sys.executable, ROOT / 'ci/cacheproof.py', workload, '--sales-rows', str(a.sales_rows),
-                                  '--slices', str(slices), '--pool', str(a.pool)],
-                                 stdout=open(OUT / 'workload.log', 'w'), stderr=subprocess.STDOUT)
+    ready, generator = [], None
 
-    ready = []
+    def start_generators():
+        # The BI generator writes expected results next to itself, so run a copy: the checkout stays untouched.
+        nonlocal generator
+        shutil.rmtree(gen_root, ignore_errors=True)
+        (gen_root / 'examples/bi').mkdir(parents=True)
+        shutil.copy(ROOT / 'examples/bi/gen.py', gen_root / 'examples/bi/gen.py')
+        bi.DATA = gen_root / 'build/bi'
+        bi.run([sys.executable, '-I', gen_root / 'examples/bi/gen.py', str(a.sales_rows)], OUT / 'generator.log')
+        shutil.rmtree(workload, ignore_errors=True)
+        generator = subprocess.Popen([sys.executable, ROOT / 'ci/cacheproof.py', workload, '--sales-rows',
+                                      str(a.sales_rows), '--slices', str(slices), '--pool', str(a.pool)],
+                                     stdout=open(OUT / 'workload.log', 'w'), stderr=subprocess.STDOUT)
 
     def workload_ready():
         if generator.wait():
@@ -264,6 +341,17 @@ def main():
                         f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
     records = {}
     work = RUNTIME / 'cacheproof-irdb'
+    settings = dict(sales_rows=a.sales_rows, profile=a.profile, clients=clients, pool=a.pool)
+    keys, cached = {}, {}
+    for engine in engines:
+        keys[engine] = engine_key(engine, settings)
+        stored = a.results / 'cacheproof' / engine / f'{keys[engine][0]}.json' if a.results else None
+        if stored and stored.exists() and not a.rerun:
+            record = json.loads(stored.read_text())
+            record['reused_from'] = dict(run_url=record.get('run_url'), key=keys[engine][0])
+            cached[engine] = record
+            bi.log(f'{LABELS[engine]}: nothing changed since {record.get("run_url")}; reusing its result')
+    to_run = [engine for engine in engines if engine not in cached]
 
     def phase(engine, body):
         bi.log(f'\n########## {LABELS[engine]} ##########')
@@ -280,14 +368,14 @@ def main():
         with bi.postgres(OUT):
             bi.load_pg()
             workload_ready()
-            if 'postgres' in engines:
-                return run_engine('postgres', workload, profile, clients, env)
+            if 'postgres' in to_run:
+                return run_engine('postgres', workload, profile, clients, env, a.pool)
 
     def irdb_phase():
         with bi.irdb(work, OUT, nocache=not irdb_cache):
             with bi.postgres_again(OUT):   # source for CopyToIrdb only, stopped before timing
                 bi.load_irdb()
-            return run_engine('irdb', workload, profile, clients, env)
+            return run_engine('irdb', workload, profile, clients, env, a.pool)
 
     def ramsql_phase():
         # Decide the storage now, not at start-up: an hour of PostgreSQL and IRDB leaves less memory free. Dense
@@ -306,22 +394,31 @@ def main():
                 with bi.server([bi.ramsql_binary()] + args, bi.PORTS['ramsql'], OUT / 'ramsql-server.log'):
                     bi.load_ramsql()
                     workload_ready()
-                    return run_engine('ramsql', workload, profile, clients, env)
+                    record = run_engine('ramsql', workload, profile, clients, env, a.pool)
+                    return dict(record, storage=used, server_arguments=args)
             except RuntimeError as error:
                 attempts[-1]['error'] = str(error)[-500:]
                 if used == 'compact' or 'BudgetExceeded' not in str(error):
                     raise
 
-    phase('postgres', pg_phase)
-    if records.get('postgres') is None:
-        records.pop('postgres', None)
-    if 'irdb' in engines:
+    if to_run:
+        start_generators()
+    if 'postgres' in to_run or 'irdb' in to_run:   # PostgreSQL is also IRDB's load source
+        phase('postgres', pg_phase)
+        if records.get('postgres') is None:
+            records.pop('postgres', None)
+    if 'irdb' in to_run:
         phase('irdb', irdb_phase)
     subprocess.run(['docker', 'rm', '-f', bi.PG_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if 'ramsql' in engines:
+    if 'ramsql' in to_run:
         phase('ramsql', ramsql_phase)
+    records.update(cached)
+    if 'ramsql' in records:
+        meta['ramsql_storage'] = records['ramsql'].get('storage', meta.get('ramsql_storage'))
 
     summary = summarize(records, profile, clients, a.pool, meta)
+    if a.results:
+        store(a.results, summary, records, keys, to_run, meta)
     (OUT / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     text = markdown(summary)
     (OUT / 'summary.md').write_text(text)

@@ -120,6 +120,26 @@ mix (`ci/cacheproof.py`, `ci/cacheproof_benchmark.py`) removes that option:
   formulas, independently of every database. The checks also compare complete
   results for three rows per template.
 
+### Results in git, and engines that did not change
+
+Every run (except pull requests from forks, whose token is read-only) commits
+its gate decisions and summaries to the `benchmark-results` branch
+(`ci/results_branch.py`): `runs/<date>-<run id>/` with a `manifest.json`, and
+`history.csv`, one line per run with the gate outcomes and the 8-client
+cache-proof throughput of each engine. Raw reports stay in the run's artifacts.
+
+The cache-proof job also keeps each engine's result under a key,
+`cacheproof/<engine>/<key>.json`. The key hashes everything that can change that
+engine's result: its pinned version or exact binary and its driver, the harness,
+generator and dbMeter sources, the workload settings, and the runner class with
+its CPU count and memory. When a stored result has the same key, that engine is
+not run again; the summary marks it as reused and links the run that measured
+it. A result with any issue is never stored. Run the workflow with
+`cacheproof_rerun` to measure every engine anyway. The comparison then mixes
+runs on different VMs of the same class, so a small difference between engines
+is within VM noise; the original suites, which compare engines on the same VM,
+always run every engine.
+
 Each suite must pass all its original data checks on all three engines. The
 size suite also retains the original RAMSQL 200-byte text, 9-column and 20-table
 capability probes as explicit merge blockers, separate from the data checks.

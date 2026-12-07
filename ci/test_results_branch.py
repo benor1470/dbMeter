@@ -1,0 +1,130 @@
+"""Results kept on the benchmark-results branch: per-run summaries, history.csv, concurrent pushes, engine reuse."""
+import csv
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+import results_branch
+
+try:
+    import numpy  # noqa: F401
+    import cacheproof_benchmark
+except ImportError:  # the harness job has no numpy; the cache-proof job installs it
+    cacheproof_benchmark = None
+
+
+def git(*args, cwd):
+    subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)
+
+
+class ResultsBranchTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        git('init', '-q', '--bare', 'origin.git', cwd=self.root)
+        for clone in ('a', 'b'):
+            if clone == 'b':
+                git('clone', '-q', '-b', 'main', 'origin.git', clone, cwd=self.root)
+            else:
+                git('clone', '-q', 'origin.git', clone, cwd=self.root)
+            git('config', 'user.name', 'test', cwd=self.root / clone)
+            git('config', 'user.email', 'test@example.invalid', cwd=self.root / clone)
+            if clone == 'a':
+                (self.root / 'a/file').write_text('x')
+                git('add', 'file', cwd=self.root / 'a')
+                git('commit', '-qm', 'init', cwd=self.root / 'a')
+                git('push', '-q', 'origin', 'HEAD:main', cwd=self.root / 'a')
+        art = self.root / 'artifacts'
+        (art / 'advantage-decision').mkdir(parents=True)
+        (art / 'cacheproof-evidence').mkdir()
+        (art / 'advantage-decision/advantage.json').write_text('{"qualified": true}')
+        (art / 'cacheproof-evidence/summary.json').write_text(json.dumps(dict(valid=True, rows=[
+            dict(clients=1, engines=dict(ramsql=dict(median_qps=1.0))),
+            dict(clients=8, engines=dict(ramsql=dict(median_qps=10.84), postgres=dict(median_qps=20.7)))])))
+        (art / 'cacheproof-evidence/raw-report.json').write_text('{}')
+        self.cwd = os.getcwd()
+
+    def tearDown(self):
+        os.chdir(self.cwd)
+        self.tmp.cleanup()
+
+    def run_in(self, clone, run_id, extra=None):
+        os.chdir(self.root / clone)
+        target = self.root / f'results-{run_id}'
+        results_branch.checkout(target)
+        with mock.patch.dict(os.environ, GITHUB_RUN_ID=str(run_id)):
+            results_branch.record(self.root / 'artifacts', target)
+        if extra:
+            extra(target)
+        return target
+
+    def test_concurrent_runs_all_land_and_history_lists_each(self):
+        first = self.run_in('a', 101)
+        second = self.run_in('b', 102)          # checked out before 101 is pushed
+        results_branch.publish(first, 'run 101')
+
+        def engine_result(target):
+            (target / 'cacheproof/postgres').mkdir(parents=True)
+            (target / 'cacheproof/postgres/k.json').write_text('{}')
+        os.chdir(self.root / 'a')
+        third = self.run_in('a', 103, engine_result)
+        results_branch.publish(third, 'run 103')
+        results_branch.publish(second, 'run 102')   # rejected once, then rebased onto 101 and 103
+
+        final = self.root / 'final'
+        git('clone', '-q', '-b', results_branch.BRANCH, str(self.root / 'origin.git'), 'final', cwd=self.root)
+        self.assertFalse((final / 'file').exists(), 'the results branch must not carry the source tree')
+        self.assertTrue((final / 'cacheproof/postgres/k.json').exists())
+        with (final / 'history.csv').open() as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual([r['run'] for r in rows], ['101', '102', '103'])
+        self.assertEqual(rows[0]['original_gate'], 'True')
+        self.assertEqual(rows[0]['cacheproof_8_ramsql'], '10.84')
+        self.assertEqual(rows[0]['cacheproof_8_irdb'], '')
+        kept = sorted(p.name for p in (final / 'runs').rglob('*') if p.is_file())
+        self.assertNotIn('raw-report.json', kept)
+
+    def test_publishing_nothing_new_makes_no_commit(self):
+        target = self.run_in('a', 201)
+        results_branch.publish(target, 'run 201')
+        results_branch.publish(target, 'again')
+        log = subprocess.run(['git', 'log', '--oneline', f'origin/{results_branch.BRANCH}'], cwd=target,
+                             capture_output=True, text=True).stdout
+        self.assertEqual(len(log.splitlines()), 1)
+
+
+@unittest.skipIf(cacheproof_benchmark is None, 'numpy is not installed')
+class EngineReuseTests(unittest.TestCase):
+    def test_key_follows_the_settings_and_the_runner(self):
+        settings = dict(sales_rows=1000, profile='smoke', clients=[1, 8], pool=100)
+        key, parts = cacheproof_benchmark.engine_key('postgres', settings)
+        self.assertEqual(key, cacheproof_benchmark.engine_key('postgres', dict(settings))[0])
+        self.assertNotEqual(key, cacheproof_benchmark.engine_key('postgres', dict(settings, pool=101))[0])
+        with mock.patch.dict(os.environ, RUNNER_CLASS='bigger-runner'):
+            self.assertNotEqual(key, cacheproof_benchmark.engine_key('postgres', settings)[0])
+        self.assertIn('harness', parts)
+
+    def test_only_clean_freshly_measured_engines_are_stored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp)
+            records = dict(postgres=dict(runs=[dict(report='/raw/report.json', result=dict(qps=1))]),
+                           irdb=dict(runs=[]), ramsql=dict(runs=[], reused_from=dict(key='old')))
+            summary = dict(engine_issues=dict(irdb=['wrong answers']), rows=[], issues=[], valid=False,
+                           sources={}, profile='smoke', clients=[1], pool=1, meta={})
+            keys = {e: (f'{e}-key', dict(engine=e)) for e in records}
+            with mock.patch.object(cacheproof_benchmark, 'markdown', return_value='md'):
+                cacheproof_benchmark.store(results, summary, records, keys, ['postgres', 'irdb'], dict(run_url='u'))
+            stored = json.loads((results / 'cacheproof/postgres/postgres-key.json').read_text())
+            self.assertNotIn('report', stored['runs'][0])
+            self.assertEqual(stored['key'], 'postgres-key')
+            self.assertFalse((results / 'cacheproof/irdb').exists())
+            self.assertFalse((results / 'cacheproof/ramsql').exists(), 'a reused result is not stored again')
+            self.assertTrue((results / 'cacheproof/latest.json').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
