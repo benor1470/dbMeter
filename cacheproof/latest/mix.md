@@ -6,42 +6,36 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 444.6 | 12.1 | 201.8 | 180.9 | **2.20×** | 10.6 · 991.2 · 21.8 · 18.2 |
-| 8 | 810.7 | 18.7 | 302.8 | 295.9 | **2.68×** | 27.9 · 4784.1 · 111.6 · 63.0 |
+| 1 | 502.0 | 9.6 | 190.8 | 160.2 | **2.63×** | 8.8 · 1327.1 · 22.3 · 18.7 |
+| 8 | 937.5 | 15.2 | 293.5 | 282.4 | **3.19×** | 28.4 · 6094.8 · 133.1 · 66.6 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 57.8 | 1.3 | 22.2 | 21.3 |
-| c02_store_pivot | 58.3 | 1.3 | 21.8 | 20.7 |
-| c03_margin_top | 58.2 | 1.3 | 21.5 | 21.0 |
-| c04_having_band | 57.3 | 1.3 | 22.6 | 21.1 |
-| c05_nested_in | 57.1 | 1.3 | 21.8 | 21.7 |
-| c06_churn_not_in | 56.4 | 1.2 | 21.2 | 20.6 |
-| c07_before_after | 58.3 | 1.4 | 20.8 | 21.2 |
-| c08_scalar_share | 57.5 | 1.4 | 21.4 | 20.6 |
-| c09_union_all | 57.4 | 1.4 | 22.4 | 21.1 |
-| c10_day_region_grid | 58.0 | 1.2 | 21.5 | 21.0 |
-| c11_star_month | 57.9 | 1.2 | 21.4 | 21.4 |
-| c12_distinct | 57.5 | 1.3 | 21.5 | 21.5 |
-| c13_id_range | 60.0 | 1.4 | 22.0 | 21.9 |
-| c14_customer_history | 57.0 | 1.3 | 21.6 | 21.0 |
+| c01_cross_grid | 66.0 | 1.2 | 20.5 | 19.8 |
+| c02_store_pivot | 66.0 | 1.1 | 21.8 | 20.2 |
+| c03_margin_top | 66.3 | 1.1 | 21.1 | 20.3 |
+| c04_having_band | 67.6 | 1.2 | 20.6 | 20.5 |
+| c05_nested_in | 65.7 | 1.1 | 20.7 | 20.3 |
+| c06_churn_not_in | 66.7 | 1.1 | 20.8 | 20.0 |
+| c07_before_after | 67.5 | 1.0 | 19.9 | 20.3 |
+| c08_scalar_share | 65.6 | 1.0 | 21.3 | 19.4 |
+| c09_union_all | 67.2 | 1.1 | 20.6 | 19.9 |
+| c10_day_region_grid | 65.4 | 0.9 | 20.7 | 20.8 |
+| c11_star_month | 66.5 | 1.0 | 20.8 | 19.3 |
+| c12_distinct | 67.6 | 1.1 | 21.1 | 19.8 |
+| c13_id_range | 67.5 | 1.1 | 21.1 | 20.3 |
+| c14_customer_history | 66.8 | 1.1 | 20.7 | 20.0 |
 
 ### First seconds after loading (1 client, nothing warmed up, before the checks)
 
 | Engine | q/s | p99 ms |
 | --- | ---: | ---: |
-| RAMSQL | 414.2 | 10.6 |
-| PostgreSQL | 16.3 | 958.5 |
-| IRDB | 53.5 | 149.5 |
-| IRDB, no subquery cache | 76.5 | 119.8 |
+| PostgreSQL | 13.5 | 827.4 |
+| IRDB | 45.8 | 178.2 |
+| IRDB, no subquery cache | 59.7 | 137.2 |
+| RAMSQL | 488.3 | 8.8 |
 
 Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
-
-Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
-
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/47938628443 (key 2047df127356)
-- IRDB: https://github.com/benor1470/dbMeter/actions/runs/47938628443 (key 30fc3a7fb092)
-- IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/47938628443 (key c39bb4a5fc9c)
 
