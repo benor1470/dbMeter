@@ -6,32 +6,26 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1,027.1 | 14.9 | 259.0 | 253.1 | **3.97×** | 21.8 · 6357.0 · 119.8 · 66.6 |
+| 8 | 912.4 | 12.3 | 250.3 | 250.1 | **3.65×** | 27.4 · 7929.9 · 130.0 · 68.6 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 73.6 | 0.9 | 18.6 | 17.2 |
-| c02_store_pivot | 75.3 | 1.0 | 18.6 | 18.5 |
-| c03_margin_top | 74.2 | 1.0 | 18.4 | 17.6 |
-| c04_having_band | 73.4 | 0.9 | 18.7 | 18.6 |
-| c05_nested_in | 73.4 | 0.9 | 17.9 | 18.0 |
-| c06_churn_not_in | 73.4 | 0.9 | 18.1 | 18.0 |
-| c07_before_after | 73.3 | 1.0 | 18.8 | 18.5 |
-| c08_scalar_share | 73.0 | 1.0 | 18.4 | 18.4 |
-| c09_union_all | 72.2 | 0.9 | 18.0 | 17.6 |
-| c10_day_region_grid | 73.6 | 0.9 | 17.9 | 17.9 |
-| c11_star_month | 73.3 | 0.8 | 17.9 | 18.6 |
-| c12_distinct | 72.4 | 1.0 | 18.1 | 18.2 |
-| c13_id_range | 73.1 | 1.1 | 17.9 | 18.1 |
-| c14_customer_history | 74.3 | 1.1 | 17.8 | 16.9 |
+| c01_cross_grid | 65.9 | 0.8 | 17.4 | 17.4 |
+| c02_store_pivot | 63.5 | 0.9 | 17.6 | 18.0 |
+| c03_margin_top | 64.3 | 0.9 | 18.0 | 17.4 |
+| c04_having_band | 65.9 | 0.9 | 17.8 | 17.3 |
+| c05_nested_in | 65.6 | 1.0 | 17.7 | 17.4 |
+| c06_churn_not_in | 64.7 | 0.9 | 17.6 | 17.6 |
+| c07_before_after | 64.8 | 0.9 | 17.3 | 17.8 |
+| c08_scalar_share | 64.8 | 1.0 | 17.3 | 18.2 |
+| c09_union_all | 65.7 | 0.9 | 17.7 | 17.6 |
+| c10_day_region_grid | 65.1 | 0.9 | 17.8 | 17.5 |
+| c11_star_month | 66.2 | 0.8 | 18.2 | 18.0 |
+| c12_distinct | 66.3 | 0.8 | 18.2 | 18.2 |
+| c13_id_range | 64.0 | 0.8 | 17.4 | 17.6 |
+| c14_customer_history | 65.5 | 0.9 | 18.4 | 17.9 |
 
 Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
-
-Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
-
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/47938628443 (key 4e348df59fdc)
-- IRDB: https://github.com/benor1470/dbMeter/actions/runs/47938628443 (key d590b5be9605)
-- IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/47938628443 (key d963acc12e0f)
 
