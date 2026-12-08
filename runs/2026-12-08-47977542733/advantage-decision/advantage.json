@@ -1,0 +1,524 @@
+{
+  "schema": 1,
+  "qualified": true,
+  "merge_allowed": true,
+  "fetch_all_correctness_status": "success",
+  "size_scaling_included": false,
+  "diagnostic_only": false,
+  "read_cache_bytes_requested": 0,
+  "minimum_ratio": 2.0,
+  "max_p99_ratio": 1.1,
+  "workflow_run": "https://github.com/benor1470/dbMeter/actions/runs/47977542733",
+  "run_attempt": "1",
+  "errors": [],
+  "suites": [
+    {
+      "schema": 1,
+      "suite": "sales-subset",
+      "profile": "qualification",
+      "qualified": true,
+      "size_partition": null,
+      "source_revision": "ae7b6bda62f307a4770499eda29dd7553c8f4401",
+      "binary_sha256": "4612cb23c3f4b025c79c5b3deca790993948bdf56a7bd9ceb09e87167137d93c",
+      "input_revision": "3b09cd9184a63251281361ae14f215234b9478f7",
+      "ci": {
+        "provider": "github-actions",
+        "checkout_revision": "3b09cd9184a63251281361ae14f215234b9478f7",
+        "repository": "benor1470/dbMeter",
+        "run_id": "47977542733",
+        "run_attempt": "1",
+        "job": "benchmark",
+        "workflow": "Live RAMSQL comparison",
+        "event_sha": "3b09cd9184a63251281361ae14f215234b9478f7",
+        "runner_name": "GitHub Actions 1000001316",
+        "runner_os": "Linux",
+        "image_os": "ubuntu24",
+        "image_version": "20261129.29.1",
+        "run_url": "https://github.com/benor1470/dbMeter/actions/runs/47977542733/attempts/1"
+      },
+      "read_cache_bytes_requested": 0,
+      "socket_probe_sha256": null,
+      "correctness_evidence_passed": true,
+      "correctness_issues": [],
+      "issues": [],
+      "rows": [
+        {
+          "case": "mixed/1",
+          "engines": {
+            "ramsql": {
+              "median_qps": 3170.5471575473744,
+              "min_qps": 3159.35,
+              "max_qps": 3215.733333333333,
+              "median_p99_us": 967
+            },
+            "postgres": {
+              "median_qps": 5.413238282421133,
+              "min_qps": 5.159412620717026,
+              "max_qps": 5.766277892123232,
+              "median_p99_us": 1261567
+            },
+            "irdb": {
+              "median_qps": 365.71504758095426,
+              "min_qps": 361.1398100316614,
+              "max_qps": 369.9673376883082,
+              "median_p99_us": 12159
+            }
+          },
+          "advantage": true,
+          "scenarios": {
+            "s1_region": {
+              "ramsql": {
+                "median_qps": 530.3244945917568,
+                "median_p99_us": 259
+              },
+              "postgres": {
+                "median_qps": 0.89842856676141,
+                "median_p99_us": 110713
+              },
+              "irdb": {
+                "median_qps": 60.573237793701054,
+                "median_p99_us": 10111
+              }
+            },
+            "s2_category": {
+              "ramsql": {
+                "median_qps": 265.7955700738321,
+                "median_p99_us": 363
+              },
+              "postgres": {
+                "median_qps": 0.4960973673766371,
+                "median_p99_us": 1261567
+              },
+              "irdb": {
+                "median_qps": 30.878186968838527,
+                "median_p99_us": 14719
+              }
+            },
+            "s3_top_products": {
+              "ramsql": {
+                "median_qps": 528.4333333333333,
+                "median_p99_us": 967
+              },
+              "postgres": {
+                "median_qps": 0.9964389558626547,
+                "median_p99_us": 58494
+              },
+              "irdb": {
+                "median_qps": 60.71363098511741,
+                "median_p99_us": 5439
+              }
+            },
+            "s4_segment_discount": {
+              "ramsql": {
+                "median_qps": 530.6333333333333,
+                "median_p99_us": 459
+              },
+              "postgres": {
+                "median_qps": 0.8827742429794464,
+                "median_p99_us": 119264
+              },
+              "irdb": {
+                "median_qps": 59.742034395413945,
+                "median_p99_us": 9599
+              }
+            },
+            "s5_high_value_customers": {
+              "ramsql": {
+                "median_qps": 264.28333333333336,
+                "median_p99_us": 1295
+              },
+              "postgres": {
+                "median_qps": 0.41341447281386423,
+                "median_p99_us": 135723
+              },
+              "irdb": {
+                "median_qps": 30.698465076746164,
+                "median_p99_us": 7999
+              }
+            },
+            "s6_store_category_mix": {
+              "ramsql": {
+                "median_qps": 1056.5166666666667,
+                "median_p99_us": 663
+              },
+              "postgres": {
+                "median_qps": 1.6822678969985676,
+                "median_p99_us": 33279
+              },
+              "irdb": {
+                "median_qps": 122.82719197373464,
+                "median_p99_us": 8319
+              }
+            }
+          },
+          "ratio_to_fastest": 8.669446823474075
+        },
+        {
+          "case": "mixed/8",
+          "engines": {
+            "ramsql": {
+              "median_qps": 7411.069631012299,
+              "min_qps": 7384.647434294952,
+              "max_qps": 7520.640634634935,
+              "median_p99_us": 3679
+            },
+            "postgres": {
+              "median_qps": 10.01191127708206,
+              "min_qps": 9.642608681583589,
+              "max_qps": 10.688411682531433,
+              "median_p99_us": 6750207
+            },
+            "irdb": {
+              "median_qps": 524.0150656622892,
+              "min_qps": 507.8738189271609,
+              "max_qps": 533.8388467627698,
+              "median_p99_us": 41471
+            }
+          },
+          "advantage": true,
+          "scenarios": {
+            "s1_region": {
+              "ramsql": {
+                "median_qps": 1240.3753208226392,
+                "median_p99_us": 3167
+              },
+              "postgres": {
+                "median_qps": 1.6243786751567526,
+                "median_p99_us": 696319
+              },
+              "irdb": {
+                "median_qps": 86.06092927138191,
+                "median_p99_us": 40447
+              }
+            },
+            "s2_category": {
+              "ramsql": {
+                "median_qps": 616.169191540423,
+                "median_p99_us": 3231
+              },
+              "postgres": {
+                "median_qps": 0.8048160190580433,
+                "median_p99_us": 7012351
+              },
+              "irdb": {
+                "median_qps": 44.17670682730924,
+                "median_p99_us": 50687
+              }
+            },
+            "s3_top_products": {
+              "ramsql": {
+                "median_qps": 1230.6256458118062,
+                "median_p99_us": 3423
+              },
+              "postgres": {
+                "median_qps": 1.7384026011653737,
+                "median_p99_us": 356351
+              },
+              "irdb": {
+                "median_qps": 87.16085594293715,
+                "median_p99_us": 19711
+              }
+            },
+            "s4_segment_discount": {
+              "ramsql": {
+                "median_qps": 1238.675377487417,
+                "median_p99_us": 3423
+              },
+              "postgres": {
+                "median_qps": 1.7866915623088562,
+                "median_p99_us": 1064959
+              },
+              "irdb": {
+                "median_qps": 88.79408039464036,
+                "median_p99_us": 39423
+              }
+            },
+            "s5_high_value_customers": {
+              "ramsql": {
+                "median_qps": 615.952535706548,
+                "median_p99_us": 3871
+              },
+              "postgres": {
+                "median_qps": 0.8089436813409051,
+                "median_p99_us": 826563
+              },
+              "irdb": {
+                "median_qps": 43.61375908272782,
+                "median_p99_us": 31487
+              }
+            },
+            "s6_store_category_mix": {
+              "ramsql": {
+                "median_qps": 2471.584280523982,
+                "median_p99_us": 3935
+              },
+              "postgres": {
+                "median_qps": 3.1226861539452084,
+                "median_p99_us": 198655
+              },
+              "irdb": {
+                "median_qps": 174.42170521965204,
+                "median_p99_us": 33279
+              }
+            }
+          },
+          "ratio_to_fastest": 14.142856029617466
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "suite": "sales-full",
+      "profile": "qualification",
+      "qualified": true,
+      "size_partition": null,
+      "source_revision": "ae7b6bda62f307a4770499eda29dd7553c8f4401",
+      "binary_sha256": "4612cb23c3f4b025c79c5b3deca790993948bdf56a7bd9ceb09e87167137d93c",
+      "input_revision": "3b09cd9184a63251281361ae14f215234b9478f7",
+      "ci": {
+        "provider": "github-actions",
+        "checkout_revision": "3b09cd9184a63251281361ae14f215234b9478f7",
+        "repository": "benor1470/dbMeter",
+        "run_id": "47977542733",
+        "run_attempt": "1",
+        "job": "benchmark",
+        "workflow": "Live RAMSQL comparison",
+        "event_sha": "3b09cd9184a63251281361ae14f215234b9478f7",
+        "runner_name": "GitHub Actions 1000001314",
+        "runner_os": "Linux",
+        "image_os": "ubuntu24",
+        "image_version": "20261129.29.1",
+        "run_url": "https://github.com/benor1470/dbMeter/actions/runs/47977542733/attempts/1"
+      },
+      "read_cache_bytes_requested": 0,
+      "socket_probe_sha256": null,
+      "correctness_evidence_passed": true,
+      "correctness_issues": [],
+      "issues": [],
+      "rows": [
+        {
+          "case": "mixed/1",
+          "engines": {
+            "ramsql": {
+              "median_qps": 364.05453151561613,
+              "min_qps": 363.3182242367684,
+              "max_qps": 378.17703038282696,
+              "median_p99_us": 10111
+            },
+            "postgres": {
+              "median_qps": 0.3916846793263023,
+              "min_qps": 0.37200575800216734,
+              "max_qps": 0.6522412640435697,
+              "median_p99_us": 9568255
+            },
+            "irdb": {
+              "median_qps": 38.4314117627452,
+              "min_qps": 35.64706078323589,
+              "max_qps": 39.55103332278639,
+              "median_p99_us": 80895
+            }
+          },
+          "advantage": true,
+          "scenarios": {
+            "q1_region_month": {
+              "ramsql": {
+                "median_qps": 60.208638848153576,
+                "median_p99_us": 10623
+              },
+              "postgres": {
+                "median_qps": 0.10154787982533764,
+                "median_p99_us": 1780558
+              },
+              "irdb": {
+                "median_qps": 6.2163558488742225,
+                "median_p99_us": 33279
+              }
+            },
+            "q2_category_rank": {
+              "ramsql": {
+                "median_qps": 31.01563281223959,
+                "median_p99_us": 919
+              },
+              "postgres": {
+                "median_qps": 0.058027359900192935,
+                "median_p99_us": 9568255
+              },
+              "irdb": {
+                "median_qps": 3.3981310279346357,
+                "median_p99_us": 84991
+              }
+            },
+            "q3_top_products": {
+              "ramsql": {
+                "median_qps": 60.63131228959035,
+                "median_p99_us": 3167
+              },
+              "postgres": {
+                "median_qps": 0.09704498034839149,
+                "median_p99_us": 397311
+              },
+              "irdb": {
+                "median_qps": 6.433011682749195,
+                "median_p99_us": 22783
+              }
+            },
+            "q4_segment_discount_rollup": {
+              "ramsql": {
+                "median_qps": 61.69177443007599,
+                "median_p99_us": 1231
+              },
+              "postgres": {
+                "median_qps": 0.04852249017419574,
+                "median_p99_us": 2169475
+              },
+              "irdb": {
+                "median_qps": 6.328165331645823,
+                "median_p99_us": 82943
+              }
+            },
+            "q5_high_value_customers": {
+              "ramsql": {
+                "median_qps": 30.545927209705372,
+                "median_p99_us": 2591
+              },
+              "postgres": {
+                "median_qps": 0.029013679950096467,
+                "median_p99_us": 568088
+              },
+              "irdb": {
+                "median_qps": 3.049847507624619,
+                "median_p99_us": 7359
+              }
+            },
+            "q6_store_category_mix": {
+              "ramsql": {
+                "median_qps": 123.54588180393986,
+                "median_p99_us": 3167
+              },
+              "postgres": {
+                "median_qps": 0.14506839975048233,
+                "median_p99_us": 186367
+              },
+              "irdb": {
+                "median_qps": 12.716030865123411,
+                "median_p99_us": 12415
+              }
+            }
+          },
+          "ratio_to_fastest": 9.472837838044889
+        },
+        {
+          "case": "mixed/8",
+          "engines": {
+            "ramsql": {
+              "median_qps": 484.6379419507481,
+              "min_qps": 481.3241370118619,
+              "max_qps": 500.73294243070364,
+              "median_p99_us": 74751
+            },
+            "postgres": {
+              "median_qps": 0.7291582273353316,
+              "min_qps": 0.5899175397873732,
+              "max_qps": 0.8373944677054019,
+              "median_p99_us": 48758783
+            },
+            "irdb": {
+              "median_qps": 49.38374278538281,
+              "min_qps": 47.69274291514819,
+              "max_qps": 50.6017277826789,
+              "median_p99_us": 520191
+            }
+          },
+          "advantage": true,
+          "scenarios": {
+            "q1_region_month": {
+              "ramsql": {
+                "median_qps": 80.89239894698257,
+                "median_p99_us": 99327
+              },
+              "postgres": {
+                "median_qps": 0.10802344108671581,
+                "median_p99_us": 7667711
+              },
+              "irdb": {
+                "median_qps": 8.116964122353254,
+                "median_p99_us": 231423
+              }
+            },
+            "q2_category_rank": {
+              "ramsql": {
+                "median_qps": 41.266826602692255,
+                "median_p99_us": 70655
+              },
+              "postgres": {
+                "median_qps": 0.07694576605922258,
+                "median_p99_us": 48758783
+              },
+              "irdb": {
+                "median_qps": 4.224813293192063,
+                "median_p99_us": 323583
+              }
+            },
+            "q3_top_products": {
+              "ramsql": {
+                "median_qps": 81.48407303745168,
+                "median_p99_us": 68607
+              },
+              "postgres": {
+                "median_qps": 0.09609444711373465,
+                "median_p99_us": 1714670
+              },
+              "irdb": {
+                "median_qps": 8.399727216779494,
+                "median_p99_us": 206847
+              }
+            },
+            "q4_segment_discount_rollup": {
+              "ramsql": {
+                "median_qps": 82.14202405944883,
+                "median_p99_us": 66559
+              },
+              "postgres": {
+                "median_qps": 0.12152637122255529,
+                "median_p99_us": 12658931
+              },
+              "irdb": {
+                "median_qps": 8.023037102385272,
+                "median_p99_us": 581631
+              }
+            },
+            "q5_high_value_customers": {
+              "ramsql": {
+                "median_qps": 40.18794361691492,
+                "median_p99_us": 68607
+              },
+              "postgres": {
+                "median_qps": 0.051297177372815056,
+                "median_p99_us": 2785279
+              },
+              "irdb": {
+                "median_qps": 4.108381430781257,
+                "median_p99_us": 186367
+              }
+            },
+            "q6_store_category_mix": {
+              "ramsql": {
+                "median_qps": 161.71815122130027,
+                "median_p99_us": 72703
+              },
+              "postgres": {
+                "median_qps": 0.2295498123092711,
+                "median_p99_us": 871259
+              },
+              "irdb": {
+                "median_qps": 16.445561529370643,
+                "median_p99_us": 157695
+              }
+            }
+          },
+          "ratio_to_fastest": 9.81371428360422
+        }
+      ]
+    }
+  ]
+}
