@@ -6,26 +6,26 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1,362.3 | 17.0 | 277.9 | 283.6 | **4.90×** | 15.0 · 5177.3 · 130.0 · 59.9 |
+| 8 | 1,340.2 | 18.9 | 280.1 | 293.0 | **4.78×** | 17.7 · 5046.3 · 111.6 · 57.9 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 95.7 | 1.1 | 19.6 | 20.2 |
-| c02_store_pivot | 96.5 | 1.4 | 19.4 | 20.4 |
-| c03_margin_top | 97.8 | 1.2 | 19.3 | 20.2 |
-| c04_having_band | 96.2 | 1.1 | 20.1 | 20.6 |
-| c05_nested_in | 99.1 | 1.2 | 19.6 | 18.9 |
-| c06_churn_not_in | 96.9 | 1.3 | 20.4 | 19.8 |
-| c07_before_after | 96.6 | 1.3 | 19.8 | 20.0 |
-| c08_scalar_share | 99.3 | 1.2 | 20.1 | 20.2 |
-| c09_union_all | 98.5 | 1.3 | 19.9 | 20.2 |
-| c10_day_region_grid | 96.8 | 1.3 | 19.8 | 20.2 |
-| c11_star_month | 96.9 | 1.1 | 19.2 | 21.0 |
-| c12_distinct | 96.3 | 1.2 | 20.7 | 20.0 |
-| c13_id_range | 97.0 | 1.2 | 19.7 | 20.7 |
-| c14_customer_history | 96.2 | 1.2 | 20.3 | 20.0 |
+| c01_cross_grid | 95.9 | 1.3 | 20.6 | 20.9 |
+| c02_store_pivot | 93.8 | 1.4 | 20.2 | 20.5 |
+| c03_margin_top | 95.7 | 1.3 | 19.8 | 20.9 |
+| c04_having_band | 95.3 | 1.3 | 21.0 | 20.9 |
+| c05_nested_in | 98.1 | 1.4 | 19.1 | 20.6 |
+| c06_churn_not_in | 94.0 | 1.3 | 19.6 | 20.9 |
+| c07_before_after | 95.2 | 1.3 | 20.5 | 21.3 |
+| c08_scalar_share | 96.4 | 1.1 | 20.3 | 20.0 |
+| c09_union_all | 95.3 | 1.5 | 20.5 | 20.3 |
+| c10_day_region_grid | 97.4 | 1.4 | 20.2 | 21.2 |
+| c11_star_month | 96.5 | 1.4 | 19.6 | 20.6 |
+| c12_distinct | 95.4 | 1.3 | 20.5 | 21.0 |
+| c13_id_range | 94.7 | 1.3 | 19.9 | 21.2 |
+| c14_customer_history | 95.2 | 1.4 | 20.1 | 21.4 |
 
 Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
 
