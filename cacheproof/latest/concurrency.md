@@ -1,32 +1,44 @@
 # Cache-proof comparison: 24 and 48 clients on the same 4 vCPUs
 
-**Valid evidence.**
+**INVALID OR INCOMPLETE — see the issues below.**
 
-1,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL dense storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
+1,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL compact storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 24 | 1,272.5 | 34.8 | 315.6 | 305.1 | **4.03×** | 43.5 · 2719.7 · 239.6 · 145.4 |
-| 48 | 1,291.9 | 43.8 | 326.0 | 316.7 | **3.96×** | 66.6 · 2981.9 · 323.6 · 260.1 |
+| 24 | not scored | 25.3 | 271.7 | 250.4 | - | - · 2719.7 · 256.0 · 186.4 |
+| 48 | not scored | 26.5 | 295.2 | 255.9 | - | - · 4784.1 · 389.1 · 348.2 |
 
 ### Per template, 48 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 91.5 | 3.2 | 23.5 | 22.0 |
-| c02_store_pivot | 92.0 | 3.0 | 23.1 | 22.4 |
-| c03_margin_top | 90.7 | 3.3 | 23.1 | 22.7 |
-| c04_having_band | 92.0 | 3.0 | 23.1 | 23.0 |
-| c05_nested_in | 91.3 | 3.0 | 23.5 | 23.3 |
-| c06_churn_not_in | 91.7 | 3.3 | 23.1 | 22.7 |
-| c07_before_after | 93.1 | 3.2 | 23.4 | 23.4 |
-| c08_scalar_share | 91.1 | 3.0 | 23.1 | 23.0 |
-| c09_union_all | 92.9 | 3.0 | 23.4 | 21.8 |
-| c10_day_region_grid | 89.9 | 3.1 | 22.6 | 22.6 |
-| c11_star_month | 91.2 | 3.4 | 23.7 | 22.0 |
-| c12_distinct | 92.4 | 3.1 | 22.8 | 22.9 |
-| c13_id_range | 91.1 | 2.9 | 23.3 | 22.4 |
-| c14_customer_history | 93.4 | 3.1 | 22.5 | 22.6 |
+| c01_cross_grid | - | 1.9 | 21.3 | 18.1 |
+| c02_store_pivot | - | 1.9 | 21.0 | 17.9 |
+| c03_margin_top | - | 1.9 | 21.3 | 18.5 |
+| c04_having_band | - | 1.9 | 21.4 | 18.0 |
+| c05_nested_in | - | 1.9 | 20.4 | 18.2 |
+| c06_churn_not_in | - | 1.9 | 21.2 | 17.3 |
+| c07_before_after | - | 1.9 | 20.8 | 18.7 |
+| c08_scalar_share | - | 1.9 | 20.5 | 18.1 |
+| c09_union_all | - | 2.0 | 20.9 | 18.0 |
+| c10_day_region_grid | - | 1.8 | 21.9 | 18.0 |
+| c11_star_month | - | 1.9 | 21.5 | 18.8 |
+| c12_distinct | - | 1.8 | 22.3 | 17.8 |
+| c13_id_range | - | 1.9 | 21.4 | 18.9 |
+| c14_customer_history | - | 1.8 | 20.3 | 18.1 |
 
 Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
+
+Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
+
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/47984221664 (key 3b3be368464f)
+- IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/47984221664 (key aa8f1f629182)
+
+Issues:
+
+- RAMSQL: RuntimeError: server on port 5433 exited before accepting connections (exit code 1); server output:
+error: BudgetExceeded
+- RAMSQL: cache-proof correctness checks failed (see ramsql/checks.txt)
+- RAMSQL: not every trial and client count produced a report
 
