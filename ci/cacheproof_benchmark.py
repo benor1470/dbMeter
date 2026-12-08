@@ -135,6 +135,34 @@ def cacheproof_digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def available_gb():
+    info = dict(line.split(':', 1) for line in Path('/proc/meminfo').read_text().splitlines())
+    return int(info['MemAvailable'].split()[0]) / 2**20, int(info['MemTotal'].split()[0]) / 2**20
+
+
+def release_memory(seconds=120):
+    """Before RAMSQL starts: what still holds memory, then stop what the earlier engines left behind.
+
+    RAMSQL sizes its server to the memory available when it starts. In one run only 3.9 of 15.6 GB were available
+    after IRDB (14.7 GB in another suite), and RAMSQL could not start. The processes are logged first, so the cause
+    shows in the job log."""
+    available, total = available_gb()
+    bi.log(f'memory before RAMSQL: {available:.1f} of {total:.1f} GB available')
+    for argv in (['ps', '-eo', 'rss,pid,ppid,comm,args', '--sort=-rss'], ['docker', 'ps', '-a']):
+        listing = subprocess.run(argv, capture_output=True, text=True).stdout.splitlines()
+        bi.log('\n'.join(line[:200] for line in listing[:9]))
+    if available >= 0.7 * total:
+        return
+    subprocess.run(['docker', 'rm', '-f', bi.PG_CONTAINER], capture_output=True)
+    for pattern in ('irdbServerConsole', 'dbmeter.irdb.CopyToIrdb', 'build/dbmeter.jar'):
+        subprocess.run(['pkill', '-f', pattern], capture_output=True)
+    subprocess.run(['sudo', '-n', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'], capture_output=True)
+    deadline = time.monotonic() + seconds
+    while available_gb()[0] < 0.7 * total and time.monotonic() < deadline:
+        time.sleep(5)
+    bi.log(f'memory after releasing: {available_gb()[0]:.1f} of {total:.1f} GB available')
+
+
 def write_configs(workload, expected_dir, slices, sales_rows=None):
     """<engine>.properties (data fingerprints + workload checks) and <engine>-load-<slice>.properties."""
     checks = []
@@ -531,6 +559,7 @@ def main():
         # Decide the storage now, not at start-up: an hour of PostgreSQL and IRDB leaves less memory free. Dense
         # rows if they fit this machine now, else compact integer banks; a start rejected for its memory budget
         # is retried once with compact banks. Every attempt is recorded.
+        release_memory()
         attempts = meta['ramsql_attempts'] = []
         for storage in ('auto', 'compact'):
             args, used = bi.ramsql_args(a.sales_rows, storage)
