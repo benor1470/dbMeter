@@ -1,0 +1,47 @@
+name: Results site
+
+# Publishes site/ with the latest cache-proof summaries from the benchmark-results
+# branch to GitHub Pages: after every benchmark run, on changes to the site, daily,
+# and by hand. Pages must be enabled with "GitHub Actions" as the source.
+on:
+  workflow_run:
+    workflows: [Live RAMSQL comparison]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: [site/**, ci/build_pages.py, .github/workflows/pages.yml]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the results branch
+        run: git fetch --no-tags --depth=1 origin benchmark-results:refs/remotes/origin/benchmark-results
+      - name: Assemble the site
+        run: python3 ci/build_pages.py _site origin/benchmark-results
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
