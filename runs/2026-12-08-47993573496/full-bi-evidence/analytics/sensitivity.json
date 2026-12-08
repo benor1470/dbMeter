@@ -1,0 +1,2941 @@
+{
+  "case": "paired-retail",
+  "cases": [
+    "q01_region_quarter",
+    "q02_category_pivot",
+    "q03_top_products",
+    "q04_segment_country_discount",
+    "q05_above_avg_customers",
+    "q06_nested_in",
+    "q07_churn_exists",
+    "q08_cross_join_grid",
+    "q09_store_month_stats",
+    "q10_best_store",
+    "q11_rank_in_category",
+    "q12_yoy_category",
+    "q13_monthly_active",
+    "q14_brand_weekend",
+    "q15_union_rollup",
+    "q16_store_drilldown",
+    "p01_region_quarter_month",
+    "p11_rank_month",
+    "p12_before_after"
+  ],
+  "policy": {
+    "trials": 2,
+    "ramp": 3,
+    "warmup": 8,
+    "seconds": 60,
+    "rows": 2000000
+  },
+  "dataset": {
+    "regions": 6,
+    "stores": 300,
+    "categories": 24,
+    "products": 2000,
+    "customers": 100000,
+    "days": 730,
+    "sales": 2000000,
+    "accounts": 100
+  },
+  "sql": "reviewer BI variable SQL",
+  "ci": {
+    "provider": "github-actions",
+    "checkout_revision": "ad46eaf708b742a6e8a296db5ac4a290d18ad4fe",
+    "repository": "benor1470/dbMeter",
+    "run_id": "47993573496",
+    "run_attempt": "1",
+    "job": "bi",
+    "workflow": "Live RAMSQL comparison",
+    "event_sha": "0b3b59b20747c16bb801b2e7b58d3383e2ceb9c2",
+    "runner_name": "GitHub Actions 1000001341",
+    "runner_os": "Linux",
+    "image_os": "ubuntu24",
+    "image_version": "20261129.29.1",
+    "run_url": "https://github.com/benor1470/dbMeter/actions/runs/47993573496/attempts/1"
+  },
+  "ramsql": {
+    "source": {
+      "revision": "ae7b6bda62f307a4770499eda29dd7553c8f4401",
+      "capacity_profile": {
+        "tables": 32,
+        "columns": 9,
+        "text-bytes": 200,
+        "integral-version-banks": true
+      },
+      "integral_bank_words": {
+        "sales-full": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "size-scaling": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "read_cache_bytes": 0,
+      "reactor_cpu_locality": true,
+      "canonical_lookup": true,
+      "url": "https://github.com/SB0LTD/ramsql/archive/ae7b6bda62f307a4770499eda29dd7553c8f4401.tar.gz",
+      "sha256": "639589ec2878a4d2bbf9c0024b993b7824c5e13e5a695cdb301748e9db1a1cdd",
+      "dependency_manifest_sha256": "c8f71bf496fd5c9208a26894a43412aeaf415f9b2e42619f9a8137dc8d563050",
+      "launcher_source": {
+        "revision": "5ac84227355262723056bdc2a3c04cd9f4b2df64",
+        "release": {
+          "tag": "ci-v0.4.4-run.47633307702.1",
+          "version": "0.4.4",
+          "manifest_sha256": "be7e8535f14236991292d3780be82327ffb605c51f856fc43deab2783bff887c",
+          "archive_sha256": "f6132f73cfe64e3a8067aa94799e431b3d4da6c946e265fed54dc044bbd810bc",
+          "image_sha256": "1f0fbd416d4e900445442d7e59d2cdf419a9eda0725ddfaf352ff9c9f6e45335",
+          "launcher_sha256": "b87d71c7f331c78eddacd8c86f8634cbe26167ef0b19024958a9481fa4e770e0"
+        },
+        "canonical_lookup": true,
+        "url": "https://github.com/SB0LTD/ramsql/archive/5ac84227355262723056bdc2a3c04cd9f4b2df64.tar.gz",
+        "sha256": "f2eee90af3363d2cc723bf5f24e01cda9eacebb4be80aae22365b128b7f29b49",
+        "dependency_manifest_sha256": "6c76a252696683f40094b484edf9e9fbaae4359306a7d8dfd3124034bcbc89a7"
+      }
+    },
+    "toolchain": {
+      "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.6.7-zig0.17.0.659265f/sig-0.6.7-zig0.17.0.659265f-x86_64-linux.tar.xz",
+      "sha256": "c1d88c2263ddcec99c62ca6a762ad1d8e41d9c34177682ee2e575e84c809d214"
+    },
+    "binary_sha256": "0fadef2e11cfa9d4c69d37997394747261ea8603688ffb2ef63309c4b6de411b",
+    "dependency_manifest_sha256": "c8f71bf496fd5c9208a26894a43412aeaf415f9b2e42619f9a8137dc8d563050",
+    "runtime_preparation": {
+      "schema": 1,
+      "sig_runtime": {
+        "archive": "https://github.com/SB0LTD/sig/archive/659265f17de3dcc833682f767b338dd7f5c520f0.tar.gz",
+        "sha256": "29487c789b2b568252cce078ef9a08d89b77021ba6656c30cf6c4e24e48ff090",
+        "stdlib_base_revision": "659265f17de3dcc833682f767b338dd7f5c520f0",
+        "compiler_release": "sig-0.6.7-zig0.17.0.659265f"
+      },
+      "matched_stdlib_files": 562,
+      "matched_stdlib_sha256": "9c9b35a3a1621dca58bb2bc0cb210908689555973662a9736ed3ba24fea51642"
+    },
+    "capabilities": {
+      "schema": 1,
+      "version": "0.4.9",
+      "release_stage": "beta",
+      "production_ready": false,
+      "default_protocol": "postgres",
+      "bind": "127.0.0.1",
+      "tls": false,
+      "roles": false,
+      "isolation": "read_committed",
+      "workers": 4,
+      "sql_execution_workers": 4,
+      "exclusive_sql_workers": 1,
+      "parallel_simple_reads": true,
+      "native_workers_available": true,
+      "libc_linked": false,
+      "cpu_model": "x86_64",
+      "build_mode": "fast",
+      "rows_per_table": 4096,
+      "versions_per_table": 8192,
+      "tables": 32,
+      "columns": 9,
+      "projection_columns": 48,
+      "result_rows": 8192,
+      "work_rows": 4096,
+      "text_bytes": 200,
+      "name_bytes": 63,
+      "clients": 16,
+      "compiled_clients": 60,
+      "transaction_bytes": 4194304,
+      "tx_writes": 8192,
+      "row_locks": 1024,
+      "predicates": 8,
+      "expr_nodes": 32768,
+      "expr_depth": 64,
+      "relations": 16,
+      "subqueries": 256,
+      "ctes": 64,
+      "savepoints": 64,
+      "sequences": 64,
+      "numeric_digits": 64,
+      "json_depth": 64,
+      "copy_line_bytes": 8192,
+      "pg_packet_bytes": 65535,
+      "pg_prepared_sql_bytes": 65536,
+      "pg_statements": 256,
+      "pg_portals": 64,
+      "pg_parameters": 65535,
+      "input_bytes": 65536,
+      "output_bytes_per_client": 260250128,
+      "backing_bytes": 735826048,
+      "query_workspace_bytes": 15925248,
+      "result_bytes_per_client": 87083104,
+      "client_metadata_bytes": 22200320,
+      "summary_groups": 256,
+      "compact_integral_scans": true,
+      "wal_checkpointing": false,
+      "mysql_tds_authentication": false,
+      "group_commit": true,
+      "admission_bytes_per_client": 2813952,
+      "table_backing_bytes": 614041600,
+      "experimental_table_map_bytes": 614053888,
+      "postgres_tls_bytes_per_client": 0,
+      "postgres_scram_catalog_roles": true,
+      "postgres_scram_credential_limit": 512,
+      "runtime_tx_writes": 8192,
+      "bulk_write_sets": 2,
+      "write_set_bytes": 3244032,
+      "replay_overlay_bytes": 1572880,
+      "runtime_transaction_bytes": 4194304,
+      "schemas": 64,
+      "table_indexes": 8,
+      "table_constraints": 32,
+      "expansion_bytes": 32768,
+      "routines": 255,
+      "triggers": 255,
+      "rules": 128,
+      "casts": 64,
+      "routine_bytes": 4096,
+      "routine_depth": 16,
+      "routine_args": 16,
+      "routine_variables": 32,
+      "catalog_objects": 512,
+      "object_text_bytes": 1024,
+      "policy_roles": 16,
+      "cursors": 128,
+      "cursor_rows": 16384,
+      "listen_channels": 64,
+      "notify_queue": 1024,
+      "notify_payload_bytes": 256,
+      "advisory_locks": 1024,
+      "share_holders": 32,
+      "temp_sessions": 62,
+      "temp_relations": 16,
+      "pool_reserve_divisor": 4,
+      "value_heap_bytes": 67108864,
+      "value_scratch_bytes": 16777216,
+      "max_value_bytes": 1048576,
+      "result_value_bytes_per_client": 1048576,
+      "table_rows": [
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "table_versions": [
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192
+      ],
+      "table_integral_words": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "integral_version_banks": true,
+      "server_region_budgeting": true,
+      "memory_budget_bytes": null,
+      "os_headroom_bytes": null,
+      "parallel_extended_reads": true,
+      "postgres_compat_major": 18,
+      "large_object_pages": 0,
+      "large_object_version_slots": 0,
+      "large_object_backing_bytes": 0,
+      "mixed_version_banks": false,
+      "typed_bank_memory_profile": false,
+      "query_refs": 327680,
+      "query_reference_bytes": 1310720,
+      "read_context_payload_bytes_per_worker": 50694592,
+      "max_prepared_transactions": 0,
+      "prepared_transactions_ceiling": 61,
+      "database_cluster": false,
+      "cluster_database_ceiling": 4,
+      "compact_version_stamps": false,
+      "storage_version_bytes": 48,
+      "packed_hash_load_percent": 50,
+      "table_storage": [
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        }
+      ],
+      "read_cache_bytes": 0,
+      "read_cache_region_bytes": 0,
+      "read_cache_entries": 0,
+      "read_cache_rows_per_entry": 0,
+      "read_cache_projected_bytes": 0,
+      "read_cache_projected_entries": 0,
+      "read_cache_projected_rows_per_entry": 0
+    },
+    "build_arguments": [
+      "build",
+      "-Doptimize=ReleaseFast",
+      "-Dtarget=x86_64-linux-musl",
+      "-Dlink-libc=false",
+      "-Dcolumns=9",
+      "-Dintegral-version-banks=true",
+      "-Dtables=32",
+      "-Dtext-bytes=200"
+    ]
+  },
+  "reference": {
+    "version": "1.10.821",
+    "settings": {
+      "irdb-reviewer": "nocache=true\nQuerycache=false\nLogAll=false\n",
+      "irdb-result-cache": "nocache=false\nQuerycache=true\nQuerycache_timeout=20\nLogAll=false\n"
+    }
+  },
+  "gaps": [],
+  "complete": true,
+  "rows": [
+    {
+      "variant": "ramsql-candidate",
+      "engine": "ramsql",
+      "clients": 8,
+      "verified": true,
+      "windows": [
+        {
+          "engine": "ramsql",
+          "trial": 1,
+          "clients": 8,
+          "issues": [],
+          "variant": "ramsql-candidate",
+          "seconds": 60.006,
+          "rate": 1565.7434256574343,
+          "p95_ms": 15.999,
+          "p99_ms": 19.711,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 4896,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4896,
+              "rate": 81.5918408159184,
+              "p99_ms": 15.743,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 4928,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4928,
+              "rate": 82.1251208212512,
+              "p99_ms": 20.735,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 5001,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5001,
+              "rate": 83.34166583341666,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 5003,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5003,
+              "rate": 83.37499583374996,
+              "p99_ms": 15.999,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 4976,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4976,
+              "rate": 82.9250408292504,
+              "p99_ms": 17.151,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 4973,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4973,
+              "rate": 82.87504582875046,
+              "p99_ms": 19.199,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 4862,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4862,
+              "rate": 81.02523081025231,
+              "p99_ms": 17.151,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 5050,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5050,
+              "rate": 84.15825084158251,
+              "p99_ms": 18.175,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 5027,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5027,
+              "rate": 83.77495583774956,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 4982,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4982,
+              "rate": 83.0250308302503,
+              "p99_ms": 18.687,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 4888,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4888,
+              "rate": 81.45852081458521,
+              "p99_ms": 17.663,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 4930,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4930,
+              "rate": 82.15845082158451,
+              "p99_ms": 30.463,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 5005,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5005,
+              "rate": 83.40832583408326,
+              "p99_ms": 15.743,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 4926,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4926,
+              "rate": 82.09179082091791,
+              "p99_ms": 20.223,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 4853,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4853,
+              "rate": 80.87524580875245,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 4968,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4968,
+              "rate": 82.7917208279172,
+              "p99_ms": 16.255,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 4958,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4958,
+              "rate": 82.6250708262507,
+              "p99_ms": 15.999,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 4880,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4880,
+              "rate": 81.32520081325201,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 4848,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4848,
+              "rate": 80.79192080791921,
+              "p99_ms": 18.687,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "PostgreSQL",
+            "productVersion": "18.7",
+            "driver": "PostgreSQL JDBC Driver",
+            "driverVersion": "42.7.4",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:postgresql://127.0.0.1:36275/ramsql?sslmode=disable",
+            "user": "postgres",
+            "label": "ramsql"
+          }
+        },
+        {
+          "engine": "ramsql",
+          "trial": 2,
+          "clients": 8,
+          "issues": [],
+          "variant": "ramsql-candidate",
+          "seconds": 60.003,
+          "rate": 1560.77196140193,
+          "p95_ms": 15.999,
+          "p99_ms": 19.711,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 4813,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4813,
+              "rate": 80.21265603386497,
+              "p99_ms": 15.999,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 5027,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5027,
+              "rate": 83.77914437611453,
+              "p99_ms": 20.735,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 5058,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5058,
+              "rate": 84.29578521073947,
+              "p99_ms": 15.999,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 4963,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4963,
+              "rate": 82.71253104011465,
+              "p99_ms": 15.999,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 5063,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5063,
+              "rate": 84.37911437761446,
+              "p99_ms": 16.255,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 4872,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4872,
+              "rate": 81.19594020298985,
+              "p99_ms": 19.711,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 4852,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4852,
+              "rate": 80.86262353548989,
+              "p99_ms": 17.151,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 4962,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4962,
+              "rate": 82.69586520673967,
+              "p99_ms": 18.687,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 4913,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4913,
+              "rate": 81.87923937136476,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 4997,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4997,
+              "rate": 83.2791693748646,
+              "p99_ms": 19.199,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 4918,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4918,
+              "rate": 81.96256853823975,
+              "p99_ms": 17.663,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 4854,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4854,
+              "rate": 80.89595520223989,
+              "p99_ms": 30.975,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 4866,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4866,
+              "rate": 81.09594520273987,
+              "p99_ms": 15.743,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 4935,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4935,
+              "rate": 82.24588770561472,
+              "p99_ms": 20.223,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 4944,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4944,
+              "rate": 82.3958802059897,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 4953,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4953,
+              "rate": 82.54587270636468,
+              "p99_ms": 16.255,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 4857,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4857,
+              "rate": 80.94595270236488,
+              "p99_ms": 15.999,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 4936,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4936,
+              "rate": 82.26255353898972,
+              "p99_ms": 16.639,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 4868,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4868,
+              "rate": 81.12927686948986,
+              "p99_ms": 18.175,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "PostgreSQL",
+            "productVersion": "18.7",
+            "driver": "PostgreSQL JDBC Driver",
+            "driverVersion": "42.7.4",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:postgresql://127.0.0.1:36275/ramsql?sslmode=disable",
+            "user": "postgres",
+            "label": "ramsql"
+          }
+        }
+      ],
+      "rate": 1563.257693529682,
+      "p99_ms": 19.711,
+      "query_p99_ms": {
+        "q01_region_quarter": 15.999,
+        "q02_category_pivot": 16.703,
+        "q03_top_products": 19.455,
+        "q04_segment_country_discount": 17.151,
+        "q05_above_avg_customers": 18.431,
+        "q06_nested_in": 16.639,
+        "q07_churn_exists": 18.943,
+        "q08_cross_join_grid": 17.663,
+        "q09_store_month_stats": 30.719,
+        "q10_best_store": 15.743,
+        "q11_rank_in_category": 20.223,
+        "q12_yoy_category": 16.639,
+        "q13_monthly_active": 16.255,
+        "q14_brand_weekend": 15.999,
+        "q15_union_rollup": 16.639,
+        "q16_store_drilldown": 18.431,
+        "p01_region_quarter_month": 15.871,
+        "p11_rank_month": 20.735,
+        "p12_before_after": 16.319
+      }
+    },
+    {
+      "variant": "irdb-reviewer",
+      "engine": "irdb",
+      "clients": 8,
+      "verified": true,
+      "windows": [
+        {
+          "engine": "irdb",
+          "trial": 1,
+          "clients": 8,
+          "issues": [],
+          "variant": "irdb-reviewer",
+          "seconds": 60.075,
+          "rate": 50.68664169787765,
+          "p95_ms": 532.479,
+          "p99_ms": 745.471,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 153,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 153,
+              "rate": 2.546816479400749,
+              "p99_ms": 219.135,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 167,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 167,
+              "rate": 2.779858510195589,
+              "p99_ms": 239.615,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 155,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 155,
+              "rate": 2.580108198085726,
+              "p99_ms": 307.199,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 173,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 173,
+              "rate": 2.87973366625052,
+              "p99_ms": 380.927,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 162,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 162,
+              "rate": 2.696629213483146,
+              "p99_ms": 282.623,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 171,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 171,
+              "rate": 2.846441947565543,
+              "p99_ms": 1556.479,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 120,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 120,
+              "rate": 1.9975031210986267,
+              "p99_ms": 323.583,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 152,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 152,
+              "rate": 2.5301706200582603,
+              "p99_ms": 778.239,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 168,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 168,
+              "rate": 2.796504369538077,
+              "p99_ms": 323.583,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 150,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 150,
+              "rate": 2.4968789013732833,
+              "p99_ms": 712.703,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 155,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 155,
+              "rate": 2.580108198085726,
+              "p99_ms": 219.135,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 162,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 162,
+              "rate": 2.696629213483146,
+              "p99_ms": 260.095,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 149,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 149,
+              "rate": 2.4802330420307945,
+              "p99_ms": 274.431,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 170,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 170,
+              "rate": 2.829796088223054,
+              "p99_ms": 247.807,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 167,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 167,
+              "rate": 2.779858510195589,
+              "p99_ms": 331.775,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 142,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 142,
+              "rate": 2.3637120266333747,
+              "p99_ms": 413.695,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 191,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 191,
+              "rate": 3.1793591344153143,
+              "p99_ms": 331.775,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 169,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 169,
+              "rate": 2.813150228880566,
+              "p99_ms": 520.191,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 169,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 169,
+              "rate": 2.813150228880566,
+              "p99_ms": 219.135,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "InMemory.Net IRDB",
+            "productVersion": "server 127.0.0.1:42273, database live_sales_subset",
+            "driver": "dbmeter IRDB adapter (jirdb)",
+            "driverVersion": "0.1",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:irdb://127.0.0.1:42273/live_sales_subset",
+            "user": "default",
+            "label": "irdb"
+          }
+        },
+        {
+          "engine": "irdb",
+          "trial": 2,
+          "clients": 8,
+          "issues": [],
+          "variant": "irdb-reviewer",
+          "seconds": 60.08,
+          "rate": 43.77496671105193,
+          "p95_ms": 532.479,
+          "p99_ms": 1163.263,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 134,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 134,
+              "rate": 2.2303595206391478,
+              "p99_ms": 206.847,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 130,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 130,
+              "rate": 2.163781624500666,
+              "p99_ms": 247.807,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 129,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 129,
+              "rate": 2.1471371504660453,
+              "p99_ms": 339.967,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 145,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 145,
+              "rate": 2.4134487350199736,
+              "p99_ms": 364.543,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 153,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 153,
+              "rate": 2.5466045272969375,
+              "p99_ms": 290.815,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 145,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 145,
+              "rate": 2.4134487350199736,
+              "p99_ms": 1687.551,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 132,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 132,
+              "rate": 2.1970705725699067,
+              "p99_ms": 299.007,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 120,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 120,
+              "rate": 1.9973368841544608,
+              "p99_ms": 793.603,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 135,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 135,
+              "rate": 2.2470039946737685,
+              "p99_ms": 356.351,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 125,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 125,
+              "rate": 2.0805592543275635,
+              "p99_ms": 647.167,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 135,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 135,
+              "rate": 2.2470039946737685,
+              "p99_ms": 251.903,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 143,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 143,
+              "rate": 2.3801597869507325,
+              "p99_ms": 255.999,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 149,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 149,
+              "rate": 2.4800266311584553,
+              "p99_ms": 364.543,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 156,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 156,
+              "rate": 2.596537949400799,
+              "p99_ms": 290.815,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 154,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 154,
+              "rate": 2.563249001331558,
+              "p99_ms": 323.583,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 149,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 149,
+              "rate": 2.4800266311584553,
+              "p99_ms": 421.887,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 145,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 145,
+              "rate": 2.4134487350199736,
+              "p99_ms": 372.735,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 115,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 115,
+              "rate": 1.9141145139813582,
+              "p99_ms": 565.247,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 136,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 136,
+              "rate": 2.263648468708389,
+              "p99_ms": 260.095,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "InMemory.Net IRDB",
+            "productVersion": "server 127.0.0.1:42273, database live_sales_subset",
+            "driver": "dbmeter IRDB adapter (jirdb)",
+            "driverVersion": "0.1",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:irdb://127.0.0.1:42273/live_sales_subset",
+            "user": "default",
+            "label": "irdb"
+          }
+        }
+      ],
+      "rate": 47.23080420446479,
+      "p99_ms": 954.367,
+      "query_p99_ms": {
+        "q01_region_quarter": 372.735,
+        "q02_category_pivot": 286.719,
+        "q03_top_products": 1622.0149999999999,
+        "q04_segment_country_discount": 311.295,
+        "q05_above_avg_customers": 785.921,
+        "q06_nested_in": 339.967,
+        "q07_churn_exists": 679.935,
+        "q08_cross_join_grid": 235.519,
+        "q09_store_month_stats": 258.047,
+        "q10_best_store": 319.48699999999997,
+        "q11_rank_in_category": 269.311,
+        "q12_yoy_category": 327.679,
+        "q13_monthly_active": 417.791,
+        "q14_brand_weekend": 352.255,
+        "q15_union_rollup": 542.719,
+        "q16_store_drilldown": 239.615,
+        "p01_region_quarter_month": 212.99099999999999,
+        "p11_rank_month": 243.711,
+        "p12_before_after": 323.58299999999997
+      }
+    },
+    {
+      "variant": "irdb-result-cache",
+      "engine": "irdb",
+      "clients": 8,
+      "verified": true,
+      "windows": [
+        {
+          "engine": "irdb",
+          "trial": 1,
+          "clients": 8,
+          "issues": [],
+          "variant": "irdb-result-cache",
+          "seconds": 60.209,
+          "rate": 57.466491720506895,
+          "p95_ms": 487.423,
+          "p99_ms": 696.319,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 174,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 174,
+              "rate": 2.8899333986613294,
+              "p99_ms": 223.231,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 196,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 196,
+              "rate": 3.255327276652992,
+              "p99_ms": 266.239,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 184,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 184,
+              "rate": 3.056021525021176,
+              "p99_ms": 339.967,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 209,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 209,
+              "rate": 3.4712418409207926,
+              "p99_ms": 339.967,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 195,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 195,
+              "rate": 3.2387184640170075,
+              "p99_ms": 290.815,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 177,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 177,
+              "rate": 2.9397598365692836,
+              "p99_ms": 1523.711,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 174,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 174,
+              "rate": 2.8899333986613294,
+              "p99_ms": 339.967,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 174,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 174,
+              "rate": 2.8899333986613294,
+              "p99_ms": 5.951,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 173,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 173,
+              "rate": 2.873324586025345,
+              "p99_ms": 331.775,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 191,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 191,
+              "rate": 3.1722832134730687,
+              "p99_ms": 712.703,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 178,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 178,
+              "rate": 2.956368649205268,
+              "p99_ms": 206.847,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 190,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 190,
+              "rate": 3.155674400837084,
+              "p99_ms": 6.719,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 185,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 185,
+              "rate": 3.0726303376571606,
+              "p99_ms": 331.775,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 179,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 179,
+              "rate": 2.972977461841253,
+              "p99_ms": 266.239,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 186,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 186,
+              "rate": 3.0892391502931456,
+              "p99_ms": 290.815,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 160,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 160,
+              "rate": 2.6574100217575443,
+              "p99_ms": 438.271,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 164,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 164,
+              "rate": 2.723845272301483,
+              "p99_ms": 356.351,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 189,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 189,
+              "rate": 3.1390655882010994,
+              "p99_ms": 548.863,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 182,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 182,
+              "rate": 3.022803899749207,
+              "p99_ms": 194.559,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "InMemory.Net IRDB",
+            "productVersion": "server 127.0.0.1:42273, database live_sales_subset",
+            "driver": "dbmeter IRDB adapter (jirdb)",
+            "driverVersion": "0.1",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:irdb://127.0.0.1:42273/live_sales_subset",
+            "user": "default",
+            "label": "irdb"
+          }
+        },
+        {
+          "engine": "irdb",
+          "trial": 2,
+          "clients": 8,
+          "issues": [],
+          "variant": "irdb-result-cache",
+          "seconds": 60.151,
+          "rate": 57.388904590114876,
+          "p95_ms": 503.807,
+          "p99_ms": 729.087,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 175,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 175,
+              "rate": 2.9093448155475383,
+              "p99_ms": 210.943,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 193,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 193,
+              "rate": 3.2085917108609996,
+              "p99_ms": 274.431,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 184,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 184,
+              "rate": 3.058968263204269,
+              "p99_ms": 315.391,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 157,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 157,
+              "rate": 2.6100979202340775,
+              "p99_ms": 307.199,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 178,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 178,
+              "rate": 2.9592192980997822,
+              "p99_ms": 372.735,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 196,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 196,
+              "rate": 3.258466193413243,
+              "p99_ms": 1753.087,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 174,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 174,
+              "rate": 2.892719988030124,
+              "p99_ms": 315.391,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 191,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 191,
+              "rate": 3.1753420558261705,
+              "p99_ms": 7.359,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 175,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 175,
+              "rate": 2.9093448155475383,
+              "p99_ms": 282.623,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 176,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 176,
+              "rate": 2.925969643064953,
+              "p99_ms": 647.167,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 176,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 176,
+              "rate": 2.925969643064953,
+              "p99_ms": 247.807,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 200,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 200,
+              "rate": 3.3249655034829013,
+              "p99_ms": 8.831,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 192,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 192,
+              "rate": 3.1919668833435852,
+              "p99_ms": 348.159,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 199,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 199,
+              "rate": 3.3083406759654865,
+              "p99_ms": 331.775,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 204,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 204,
+              "rate": 3.391464813552559,
+              "p99_ms": 331.775,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 162,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 162,
+              "rate": 2.69322205782115,
+              "p99_ms": 380.927,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 174,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 174,
+              "rate": 2.892719988030124,
+              "p99_ms": 356.351,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 169,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 169,
+              "rate": 2.8095958504430514,
+              "p99_ms": 565.247,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 177,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 177,
+              "rate": 2.9425944705823674,
+              "p99_ms": 223.231,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "InMemory.Net IRDB",
+            "productVersion": "server 127.0.0.1:42273, database live_sales_subset",
+            "driver": "dbmeter IRDB adapter (jirdb)",
+            "driverVersion": "0.1",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:irdb://127.0.0.1:42273/live_sales_subset",
+            "user": "default",
+            "label": "irdb"
+          }
+        }
+      ],
+      "rate": 57.427698155310885,
+      "p99_ms": 712.703,
+      "query_p99_ms": {
+        "q01_region_quarter": 323.58299999999997,
+        "q02_category_pivot": 331.775,
+        "q03_top_products": 1638.399,
+        "q04_segment_country_discount": 327.679,
+        "q05_above_avg_customers": 6.654999999999999,
+        "q06_nested_in": 307.19899999999996,
+        "q07_churn_exists": 679.935,
+        "q08_cross_join_grid": 227.327,
+        "q09_store_month_stats": 7.775,
+        "q10_best_store": 339.967,
+        "q11_rank_in_category": 299.00699999999995,
+        "q12_yoy_category": 311.29499999999996,
+        "q13_monthly_active": 409.59900000000005,
+        "q14_brand_weekend": 356.351,
+        "q15_union_rollup": 557.0550000000001,
+        "q16_store_drilldown": 208.89499999999998,
+        "p01_region_quarter_month": 217.087,
+        "p11_rank_month": 270.335,
+        "p12_before_after": 327.679
+      }
+    },
+    {
+      "variant": "postgres",
+      "engine": "postgres",
+      "clients": 8,
+      "verified": true,
+      "windows": [
+        {
+          "engine": "postgres",
+          "trial": 1,
+          "clients": 8,
+          "issues": [],
+          "variant": "postgres",
+          "seconds": 63.196,
+          "rate": 1.6614975631369076,
+          "p95_ms": 14286.847,
+          "p99_ms": 19660.799,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 2,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 2,
+              "rate": 0.03164757263117919,
+              "p99_ms": 530.21,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 6,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 6,
+              "rate": 0.09494271789353757,
+              "p99_ms": 904.473,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 7,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 7,
+              "rate": 0.11076650420912716,
+              "p99_ms": 4030.463,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 6,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 6,
+              "rate": 0.09494271789353757,
+              "p99_ms": 3682.419,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07911893157794797,
+              "p99_ms": 19627.71,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 11,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 11,
+              "rate": 0.17406164947148553,
+              "p99_ms": 20141.992,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 4,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4,
+              "rate": 0.06329514526235838,
+              "p99_ms": 3506.175,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 1,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 1,
+              "rate": 0.015823786315589596,
+              "p99_ms": 6140.807,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 4,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4,
+              "rate": 0.06329514526235838,
+              "p99_ms": 1556.479,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 1,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 1,
+              "rate": 0.015823786315589596,
+              "p99_ms": 2644.827,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 7,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 7,
+              "rate": 0.11076650420912716,
+              "p99_ms": 761.855,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 8,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 8,
+              "rate": 0.12659029052471676,
+              "p99_ms": 2111.978,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 6,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 6,
+              "rate": 0.09494271789353757,
+              "p99_ms": 2981.887,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 7,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 7,
+              "rate": 0.11076650420912716,
+              "p99_ms": 5439.487,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 12,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 12,
+              "rate": 0.18988543578707515,
+              "p99_ms": 3822.563,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 8,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 8,
+              "rate": 0.12659029052471676,
+              "p99_ms": 14694.317,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07911893157794797,
+              "p99_ms": 4653.055,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 2,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 2,
+              "rate": 0.03164757263117919,
+              "p99_ms": 6612.588,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 3,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 3,
+              "rate": 0.04747135894676879,
+              "p99_ms": 511.999,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "PostgreSQL",
+            "productVersion": "18.3 (Debian 18.3-1.pgdg12+1)",
+            "driver": "PostgreSQL JDBC Driver",
+            "driverVersion": "42.7.4",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:postgresql://127.0.0.1:33515/postgres?sslmode=disable",
+            "user": "postgres",
+            "label": "postgres"
+          }
+        },
+        {
+          "engine": "postgres",
+          "trial": 2,
+          "clients": 8,
+          "issues": [],
+          "variant": "postgres",
+          "seconds": 63.084,
+          "rate": 1.7278549235939382,
+          "p95_ms": 11141.119,
+          "p99_ms": 15335.423,
+          "scenarios": {
+            "p01_region_quarter_month": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07925940016485955,
+              "p99_ms": 696.319,
+              "messages": []
+            },
+            "p11_rank_month": {
+              "completed": 8,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 8,
+              "rate": 0.12681504026377527,
+              "p99_ms": 563.588,
+              "messages": []
+            },
+            "p12_before_after": {
+              "completed": 4,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4,
+              "rate": 0.06340752013188763,
+              "p99_ms": 2688.178,
+              "messages": []
+            },
+            "q01_region_quarter": {
+              "completed": 10,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 10,
+              "rate": 0.1585188003297191,
+              "p99_ms": 6073.174,
+              "messages": []
+            },
+            "q02_category_pivot": {
+              "completed": 1,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 1,
+              "rate": 0.01585188003297191,
+              "p99_ms": 8722.824,
+              "messages": []
+            },
+            "q03_top_products": {
+              "completed": 6,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 6,
+              "rate": 0.09511128019783145,
+              "p99_ms": 15793.279,
+              "messages": []
+            },
+            "q04_segment_country_discount": {
+              "completed": 6,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 6,
+              "rate": 0.09511128019783145,
+              "p99_ms": 3571.711,
+              "messages": []
+            },
+            "q05_above_avg_customers": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07925940016485955,
+              "p99_ms": 9445.983,
+              "messages": []
+            },
+            "q06_nested_in": {
+              "completed": 3,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 3,
+              "rate": 0.047555640098915726,
+              "p99_ms": 1523.711,
+              "messages": []
+            },
+            "q07_churn_exists": {
+              "completed": 7,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 7,
+              "rate": 0.11096316023080337,
+              "p99_ms": 2768.723,
+              "messages": []
+            },
+            "q08_cross_join_grid": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07925940016485955,
+              "p99_ms": 870.68,
+              "messages": []
+            },
+            "q09_store_month_stats": {
+              "completed": 4,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 4,
+              "rate": 0.06340752013188763,
+              "p99_ms": 1714.933,
+              "messages": []
+            },
+            "q10_best_store": {
+              "completed": 2,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 2,
+              "rate": 0.03170376006594382,
+              "p99_ms": 2574.45,
+              "messages": []
+            },
+            "q11_rank_in_category": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07925940016485955,
+              "p99_ms": 4890.686,
+              "messages": []
+            },
+            "q12_yoy_category": {
+              "completed": 5,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 5,
+              "rate": 0.07925940016485955,
+              "p99_ms": 3162.878,
+              "messages": []
+            },
+            "q13_monthly_active": {
+              "completed": 11,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 11,
+              "rate": 0.17437068036269102,
+              "p99_ms": 12976.127,
+              "messages": []
+            },
+            "q14_brand_weekend": {
+              "completed": 9,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 9,
+              "rate": 0.14266692029674719,
+              "p99_ms": 5004.649,
+              "messages": []
+            },
+            "q15_union_rollup": {
+              "completed": 10,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 10,
+              "rate": 0.1585188003297191,
+              "p99_ms": 12976.127,
+              "messages": []
+            },
+            "q16_store_drilldown": {
+              "completed": 3,
+              "errors": 0,
+              "wrong": 0,
+              "verified": 3,
+              "rate": 0.047555640098915726,
+              "p99_ms": 379.672,
+              "messages": []
+            }
+          },
+          "database": {
+            "product": "PostgreSQL",
+            "productVersion": "18.3 (Debian 18.3-1.pgdg12+1)",
+            "driver": "PostgreSQL JDBC Driver",
+            "driverVersion": "42.7.4",
+            "jdbcVersion": "4.2",
+            "url": "jdbc:postgresql://127.0.0.1:33515/postgres?sslmode=disable",
+            "user": "postgres",
+            "label": "postgres"
+          }
+        }
+      ],
+      "rate": 1.6946762433654228,
+      "p99_ms": 17498.111,
+      "query_p99_ms": {
+        "q01_region_quarter": 4877.7965,
+        "q02_category_pivot": 14175.267,
+        "q03_top_products": 17967.6355,
+        "q04_segment_country_discount": 3538.943,
+        "q05_above_avg_customers": 7793.395,
+        "q06_nested_in": 1540.095,
+        "q07_churn_exists": 2706.775,
+        "q08_cross_join_grid": 816.2674999999999,
+        "q09_store_month_stats": 1913.4555,
+        "q10_best_store": 2778.1684999999998,
+        "q11_rank_in_category": 5165.086499999999,
+        "q12_yoy_category": 3492.7205000000004,
+        "q13_monthly_active": 13835.222,
+        "q14_brand_weekend": 4828.852000000001,
+        "q15_union_rollup": 9794.3575,
+        "q16_store_drilldown": 445.8355,
+        "p01_region_quarter_month": 613.2645,
+        "p11_rank_month": 734.0305,
+        "p12_before_after": 3359.3205
+      }
+    }
+  ],
+  "ramsql_variant_arguments": {
+    "ramsql-candidate": [
+      "--serve",
+      "--insecure-local",
+      "--port",
+      "36275",
+      "--memory",
+      "--max-clients",
+      "12",
+      "--workers",
+      "4",
+      "--idle-ms",
+      "300000",
+      "--table-rows",
+      "16,300,24,2000,100000,730,2000000,100,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1",
+      "--table-versions",
+      "256,600,256,4000,200000,1460,2065536,256,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2",
+      "--work-rows",
+      "262144",
+      "--result-rows",
+      "4096",
+      "--tx-writes",
+      "1048576",
+      "--table-integral-words",
+      "0,0,0,0,0,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"
+    ]
+  },
+  "ramsql_candidate": {
+    "source": {
+      "revision": "ae7b6bda62f307a4770499eda29dd7553c8f4401",
+      "capacity_profile": {
+        "tables": 32,
+        "columns": 9,
+        "text-bytes": 200,
+        "integral-version-banks": true
+      },
+      "integral_bank_words": {
+        "sales-full": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "size-scaling": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "read_cache_bytes": 0,
+      "reactor_cpu_locality": true,
+      "canonical_lookup": true,
+      "url": "https://github.com/SB0LTD/ramsql/archive/ae7b6bda62f307a4770499eda29dd7553c8f4401.tar.gz",
+      "sha256": "639589ec2878a4d2bbf9c0024b993b7824c5e13e5a695cdb301748e9db1a1cdd",
+      "dependency_manifest_sha256": "c8f71bf496fd5c9208a26894a43412aeaf415f9b2e42619f9a8137dc8d563050",
+      "launcher_source": {
+        "revision": "5ac84227355262723056bdc2a3c04cd9f4b2df64",
+        "release": {
+          "tag": "ci-v0.4.4-run.47633307702.1",
+          "version": "0.4.4",
+          "manifest_sha256": "be7e8535f14236991292d3780be82327ffb605c51f856fc43deab2783bff887c",
+          "archive_sha256": "f6132f73cfe64e3a8067aa94799e431b3d4da6c946e265fed54dc044bbd810bc",
+          "image_sha256": "1f0fbd416d4e900445442d7e59d2cdf419a9eda0725ddfaf352ff9c9f6e45335",
+          "launcher_sha256": "b87d71c7f331c78eddacd8c86f8634cbe26167ef0b19024958a9481fa4e770e0"
+        },
+        "canonical_lookup": true,
+        "url": "https://github.com/SB0LTD/ramsql/archive/5ac84227355262723056bdc2a3c04cd9f4b2df64.tar.gz",
+        "sha256": "f2eee90af3363d2cc723bf5f24e01cda9eacebb4be80aae22365b128b7f29b49",
+        "dependency_manifest_sha256": "6c76a252696683f40094b484edf9e9fbaae4359306a7d8dfd3124034bcbc89a7"
+      }
+    },
+    "toolchain": {
+      "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.6.7-zig0.17.0.659265f/sig-0.6.7-zig0.17.0.659265f-x86_64-linux.tar.xz",
+      "sha256": "c1d88c2263ddcec99c62ca6a762ad1d8e41d9c34177682ee2e575e84c809d214"
+    },
+    "binary_sha256": "0fadef2e11cfa9d4c69d37997394747261ea8603688ffb2ef63309c4b6de411b",
+    "dependency_manifest_sha256": "c8f71bf496fd5c9208a26894a43412aeaf415f9b2e42619f9a8137dc8d563050",
+    "runtime_preparation": {
+      "schema": 1,
+      "sig_runtime": {
+        "archive": "https://github.com/SB0LTD/sig/archive/659265f17de3dcc833682f767b338dd7f5c520f0.tar.gz",
+        "sha256": "29487c789b2b568252cce078ef9a08d89b77021ba6656c30cf6c4e24e48ff090",
+        "stdlib_base_revision": "659265f17de3dcc833682f767b338dd7f5c520f0",
+        "compiler_release": "sig-0.6.7-zig0.17.0.659265f"
+      },
+      "matched_stdlib_files": 562,
+      "matched_stdlib_sha256": "9c9b35a3a1621dca58bb2bc0cb210908689555973662a9736ed3ba24fea51642"
+    },
+    "capabilities": {
+      "schema": 1,
+      "version": "0.4.9",
+      "release_stage": "beta",
+      "production_ready": false,
+      "default_protocol": "postgres",
+      "bind": "127.0.0.1",
+      "tls": false,
+      "roles": false,
+      "isolation": "read_committed",
+      "workers": 4,
+      "sql_execution_workers": 4,
+      "exclusive_sql_workers": 1,
+      "parallel_simple_reads": true,
+      "native_workers_available": true,
+      "libc_linked": false,
+      "cpu_model": "x86_64",
+      "build_mode": "fast",
+      "rows_per_table": 4096,
+      "versions_per_table": 8192,
+      "tables": 32,
+      "columns": 9,
+      "projection_columns": 48,
+      "result_rows": 8192,
+      "work_rows": 4096,
+      "text_bytes": 200,
+      "name_bytes": 63,
+      "clients": 16,
+      "compiled_clients": 60,
+      "transaction_bytes": 4194304,
+      "tx_writes": 8192,
+      "row_locks": 1024,
+      "predicates": 8,
+      "expr_nodes": 32768,
+      "expr_depth": 64,
+      "relations": 16,
+      "subqueries": 256,
+      "ctes": 64,
+      "savepoints": 64,
+      "sequences": 64,
+      "numeric_digits": 64,
+      "json_depth": 64,
+      "copy_line_bytes": 8192,
+      "pg_packet_bytes": 65535,
+      "pg_prepared_sql_bytes": 65536,
+      "pg_statements": 256,
+      "pg_portals": 64,
+      "pg_parameters": 65535,
+      "input_bytes": 65536,
+      "output_bytes_per_client": 260250128,
+      "backing_bytes": 735826048,
+      "query_workspace_bytes": 15925248,
+      "result_bytes_per_client": 87083104,
+      "client_metadata_bytes": 22200320,
+      "summary_groups": 256,
+      "compact_integral_scans": true,
+      "wal_checkpointing": false,
+      "mysql_tds_authentication": false,
+      "group_commit": true,
+      "admission_bytes_per_client": 2813952,
+      "table_backing_bytes": 614041600,
+      "experimental_table_map_bytes": 614053888,
+      "postgres_tls_bytes_per_client": 0,
+      "postgres_scram_catalog_roles": true,
+      "postgres_scram_credential_limit": 512,
+      "runtime_tx_writes": 8192,
+      "bulk_write_sets": 2,
+      "write_set_bytes": 3244032,
+      "replay_overlay_bytes": 1572880,
+      "runtime_transaction_bytes": 4194304,
+      "schemas": 64,
+      "table_indexes": 8,
+      "table_constraints": 32,
+      "expansion_bytes": 32768,
+      "routines": 255,
+      "triggers": 255,
+      "rules": 128,
+      "casts": 64,
+      "routine_bytes": 4096,
+      "routine_depth": 16,
+      "routine_args": 16,
+      "routine_variables": 32,
+      "catalog_objects": 512,
+      "object_text_bytes": 1024,
+      "policy_roles": 16,
+      "cursors": 128,
+      "cursor_rows": 16384,
+      "listen_channels": 64,
+      "notify_queue": 1024,
+      "notify_payload_bytes": 256,
+      "advisory_locks": 1024,
+      "share_holders": 32,
+      "temp_sessions": 62,
+      "temp_relations": 16,
+      "pool_reserve_divisor": 4,
+      "value_heap_bytes": 67108864,
+      "value_scratch_bytes": 16777216,
+      "max_value_bytes": 1048576,
+      "result_value_bytes_per_client": 1048576,
+      "table_rows": [
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "table_versions": [
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192,
+        8192
+      ],
+      "table_integral_words": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "integral_version_banks": true,
+      "server_region_budgeting": true,
+      "memory_budget_bytes": null,
+      "os_headroom_bytes": null,
+      "parallel_extended_reads": true,
+      "postgres_compat_major": 18,
+      "large_object_pages": 0,
+      "large_object_version_slots": 0,
+      "large_object_backing_bytes": 0,
+      "mixed_version_banks": false,
+      "typed_bank_memory_profile": false,
+      "query_refs": 327680,
+      "query_reference_bytes": 1310720,
+      "read_context_payload_bytes_per_worker": 50694592,
+      "max_prepared_transactions": 0,
+      "prepared_transactions_ceiling": 61,
+      "database_cluster": false,
+      "cluster_database_ceiling": 4,
+      "compact_version_stamps": false,
+      "storage_version_bytes": 48,
+      "packed_hash_load_percent": 50,
+      "table_storage": [
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        },
+        {
+          "rows": 4096,
+          "versions": 8192,
+          "integral_row_words": 0,
+          "committed_scan_projection": true,
+          "secondary_hashes": 8
+        }
+      ],
+      "read_cache_bytes": 0,
+      "read_cache_region_bytes": 0,
+      "read_cache_entries": 0,
+      "read_cache_rows_per_entry": 0,
+      "read_cache_projected_bytes": 0,
+      "read_cache_projected_entries": 0,
+      "read_cache_projected_rows_per_entry": 0
+    },
+    "build_arguments": [
+      "build",
+      "-Doptimize=ReleaseFast",
+      "-Dtarget=x86_64-linux-musl",
+      "-Dlink-libc=false",
+      "-Dcolumns=9",
+      "-Dintegral-version-banks=true",
+      "-Dtables=32",
+      "-Dtext-bytes=200"
+    ]
+  }
+}
