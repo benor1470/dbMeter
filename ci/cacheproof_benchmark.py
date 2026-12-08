@@ -51,6 +51,10 @@ LABELS = {'postgres': 'PostgreSQL', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB, no su
 # IRDB runs twice: as the reviewers configured it (subquery cache on), and with nocache=true, which shows how much
 # of its speed comes from reusing parameter-independent parts of a query. The gate compares with the first.
 REFERENCES = ('postgres', 'irdb')
+# A reference engine's rare wrong answers are disclosed but do not void the comparison: they still count in its
+# throughput, which can only favour it. More than one per this many verified answers means the reference is broken
+# and the evidence is invalid. RAMSQL gets no such allowance: any wrong answer from it is an issue.
+REFERENCE_WRONG_PER = 1000
 SUITES = {
     'mix': dict(title='Mixed templates, 1 and 8 clients', sales_rows=1_000_000, clients=(1, 8), pool=20000, cold=True),
     'scale': dict(title='Four times the data (4M sales rows), 8 clients', sales_rows=4_000_000, clients=(8,), pool=6000),
@@ -262,7 +266,7 @@ def bi_percentile(stats, pct):
 
 def summarize(records, profile, clients, pool, meta):
     policy = PROFILES[profile]
-    issues, rows = [], []
+    issues, notes, rows = [], [], []
     per = {}
     engine_issues = {}
     for engine, record in records.items():
@@ -281,7 +285,13 @@ def summarize(records, profile, clients, pool, meta):
             per.setdefault(key, []).append(r)
             for kind in ('errors', 'wrong'):
                 if r[kind]:
-                    issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: {r[kind]} {kind}")
+                    text = f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: {r[kind]} {kind}"
+                    if (kind == 'wrong' and engine != 'ramsql' and not r['errors'] and
+                            r['wrong'] * REFERENCE_WRONG_PER <= r['verified'] + r['wrong']):
+                        notes.append(f"{text} of {r['verified'] + r['wrong']:,} (a fault of the reference, counted in "
+                                     'its throughput, which can only favour it)')
+                    else:
+                        issues.append(text)
             if r['exhausted']:
                 issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: parameter pool of "
                               f"{pool:,} may have wrapped for {', '.join(r['exhausted'])}; rerun with a larger --pool")
@@ -334,7 +344,7 @@ def summarize(records, profile, clients, pool, meta):
     sources = {engine: record.get('reused_from') for engine, record in records.items()}
     cold = {engine: record['cold']['result'] for engine, record in records.items()
             if (record.get('cold') or {}).get('result')}
-    return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
+    return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues, notes=notes,
                 engine_issues=engine_issues, sources=sources, cold=cold,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
@@ -390,6 +400,10 @@ def markdown(summary):
                   'harness, the data and the runner). Results from different runs come from different VMs of the same '
                   'runner type:', '']
         lines += [f"- {LABELS[e]}: {s['run_url']} (key {s['key'][:12]})" for e, s in reused.items()] + ['']
+    if summary.get('notes'):
+        lines += ['Wrong answers from a reference engine (disclosed; at most one per '
+                  f'{REFERENCE_WRONG_PER:,} verified answers, so they do not void the comparison):', '']
+        lines += ['- ' + n for n in summary['notes']] + ['']
     if summary['issues']:
         lines += ['Issues:', ''] + ['- ' + i for i in summary['issues']] + ['']
     return '\n'.join(lines) + '\n'

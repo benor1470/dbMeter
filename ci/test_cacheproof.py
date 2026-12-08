@@ -102,5 +102,37 @@ class SkewedWorkload(CacheProofWorkload):
             self.assertEqual([int(v) for v in f2], db.fingerprint()[5:])
 
 
+@unittest.skipIf(cacheproof is None, 'numpy is not installed')
+class ReferenceWrongAnswers(unittest.TestCase):
+    """A reference's rare wrong answer is disclosed; a frequent one, or any from RAMSQL, voids the evidence."""
+
+    def summary(self, wrong):
+        import cacheproof_benchmark as cb
+        def record(engine, qps):
+            w = wrong.get(engine, 0)
+            result = dict(qps=qps, count=10000, errors=0, wrong=w, verified=10000 - w, p99_ms=1.0, exhausted=[],
+                          missing=[], templates={})
+            return dict(checks_passed=True, runs=[dict(trial=1, clients=8, result=result)])
+        records = {'postgres': record('postgres', 100), 'irdb': record('irdb', 120), 'ramsql': record('ramsql', 400)}
+        return cb.summarize(records, 'smoke', (8,), 20000, {})
+
+    def test_rare_reference_wrong_answer_is_a_note(self):
+        s = self.summary({'irdb': 1})
+        self.assertTrue(s['valid'], s['issues'])
+        self.assertEqual(1, len(s['notes']))
+        self.assertIn('IRDB', s['notes'][0])
+        self.assertTrue(s['rows'][0]['advantage'])
+
+    def test_frequent_reference_wrong_answers_void_the_evidence(self):
+        s = self.summary({'irdb': 11})
+        self.assertFalse(s['valid'])
+        self.assertEqual([], s['notes'])
+
+    def test_any_ramsql_wrong_answer_voids_the_evidence(self):
+        s = self.summary({'ramsql': 1})
+        self.assertFalse(s['valid'])
+        self.assertEqual([], s['notes'])
+
+
 if __name__ == '__main__':
     unittest.main()
