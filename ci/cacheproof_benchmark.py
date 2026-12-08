@@ -52,13 +52,13 @@ LABELS = {'postgres': 'PostgreSQL', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB, no su
 # of its speed comes from reusing parameter-independent parts of a query. The gate compares with the first.
 REFERENCES = ('postgres', 'irdb')
 SUITES = {
-    'mix': dict(title='Mixed templates, 1 and 8 clients', sales_rows=1_000_000, clients=(1, 8), pool=8000, cold=True),
-    'scale': dict(title='Four times the data (4M sales rows), 8 clients', sales_rows=4_000_000, clients=(8,), pool=3000),
-    'concurrency': dict(title='24 and 48 clients on the same 4 vCPUs', sales_rows=1_000_000, clients=(24, 48), pool=8000),
+    'mix': dict(title='Mixed templates, 1 and 8 clients', sales_rows=1_000_000, clients=(1, 8), pool=20000, cold=True),
+    'scale': dict(title='Four times the data (4M sales rows), 8 clients', sales_rows=4_000_000, clients=(8,), pool=6000),
+    'concurrency': dict(title='24 and 48 clients on the same 4 vCPUs', sales_rows=1_000_000, clients=(24, 48), pool=20000),
     'skew': dict(title='Skewed data: 80% of sales on 1% of customers, half in 3 stores', sales_rows=1_000_000,
-                 clients=(8,), pool=8000, skew=True),
+                 clients=(8,), pool=20000, skew=True),
     'writes': dict(title='8 readers while 2 clients keep updating sales and customers', sales_rows=1_000_000,
-                   clients=(8,), pool=8000, writers=2, engines=('postgres', 'ramsql'),
+                   clients=(8,), pool=20000, writers=2, engines=('postgres', 'ramsql'),
                    not_applicable={'irdb': 'IRDB does not support changing data',
                                    'irdb-nocache': 'IRDB does not support changing data'}),
 }
