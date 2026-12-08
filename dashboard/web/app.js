@@ -6,6 +6,7 @@ const engines = {
   postgres: { label: 'PostgreSQL', color: 'var(--pg)' },
   irdb: { label: 'IRDB', color: 'var(--irdb)' },
 };
+const cacheproofEngines = [['ramsql', 'RamSQL'], ['postgres', 'PostgreSQL'], ['irdb', 'IRDB'], ['irdb-nocache', 'IRDB, no subquery cache']];
 const display = { service: 'Customer service reads', analytics: 'Retail analytics', transactions: 'Durable transfers' };
 const state = { result: null, original: null, metric: 'rate', settings: null, histories: null, watch: 0, localId: null, localWatch: 0 };
 const number = (value, decimals = 0) => Number.isFinite(value)
@@ -205,6 +206,8 @@ function render() {
 function view(name) {
   $('comparison').hidden = name !== 'compare';
   $('history').hidden = name !== 'history';
+  $('cacheproof').hidden = name !== 'cacheproof';
+  if (name === 'cacheproof' && !state.cacheproof) refreshCacheproof();
   for (const button of document.querySelectorAll('[data-view]')) button.classList.toggle('active', button.dataset.view === name);
   if (name === 'history') {
     refreshRuns();
@@ -216,6 +219,99 @@ function view(name) {
     }).catch(error => { $('historical-rows').textContent = error.message; });
   }
 }
+
+function table(head, rows) {
+  const wrap = element('div', undefined, 'scroll');
+  const grid = element('table');
+  const top = element('tr');
+  top.append(...head.map(text => element('th', text)));
+  const thead = element('thead');
+  thead.append(top);
+  const tbody = element('tbody');
+  tbody.append(...rows.map(cells => {
+    const row = element('tr');
+    row.append(...cells.map(cell => {
+      if (!(cell instanceof Node)) return element('td', cell);
+      const td = element('td');
+      td.append(cell);
+      return td;
+    }));
+    return row;
+  }));
+  grid.append(thead, tbody);
+  wrap.append(grid);
+  return wrap;
+}
+
+function ratioCell(ratio) {
+  return element('strong', ratio === undefined ? '—' : `${number(ratio, 2)}×`, ratio >= 2 ? 'cp-win' : 'cp-loss');
+}
+
+function cacheproofSuite(summary) {
+  const shown = cacheproofEngines.filter(([key]) => !(summary.not_applicable || {})[key]);
+  const panel = element('section', undefined, 'panel detail-panel cp-suite');
+  const head = element('div', undefined, 'panel-head');
+  const title = element('div');
+  const badge = element('span', summary.valid ? 'Valid evidence' : 'Invalid or incomplete', summary.valid ? 'cp-badge cp-ok' : 'cp-badge cp-bad');
+  const rows = summary.sales_rows ? `${number(summary.sales_rows)} sales rows${summary.skew ? ' (skewed)' : ''}` : '';
+  const detail = element('p', [rows, `${summary.policy.trials} trial(s) of ${summary.policy.duration} s`,
+    `${number(summary.pool)} fresh parameter rows per template`].filter(Boolean).join(' · '));
+  title.append(badge, element('h2', summary.suite_title || summary.suite), detail);
+  head.append(title);
+  if (summary.run_url) {
+    const link = element('a', 'CI evidence ↗', 'quiet-button');
+    link.href = summary.run_url;
+    head.append(link);
+  }
+  panel.append(head);
+  panel.append(table(['Clients', ...shown.map(([, name]) => `${name} q/s`), 'RamSQL / fastest', 'p99 ms (' + shown.map(([, name]) => name.split(',')[0]).join(' · ') + ')'],
+    summary.rows.map(row => [String(row.clients),
+      ...shown.map(([key]) => row.engines[key] ? number(row.engines[key].median_qps, 1) : 'not scored'),
+      ratioCell(row.ratio_to_fastest),
+      shown.map(([key]) => row.engines[key] ? number(row.engines[key].median_p99_ms, 1) : '-').join(' · ')])));
+  const writes = summary.rows.flatMap(row => shown.filter(([key]) => row.engines[key] && row.engines[key].writes_tps !== undefined)
+    .map(([key, name]) => [String(row.clients), name, number(row.engines[key].writes_tps, 1), number(row.engines[key].writes_p99_ms, 1)]));
+  if (writes.length) {
+    panel.append(element('h3', `Writes during the reads (${summary.writers} writer clients)`, 'cp-sub'));
+    panel.append(table(['Readers', 'Engine', 'Updates/s', 'Update p99 ms'], writes));
+  }
+  const last = summary.rows[summary.rows.length - 1];
+  if (last && Object.keys(last.engines).length) {
+    const details = element('details', undefined, 'cp-templates');
+    details.append(element('summary', `Per template, ${last.clients} clients (median q/s)`));
+    details.append(table(['Template', ...shown.map(([, name]) => name)], summary.templates.map(name =>
+      [name, ...shown.map(([key]) => last.engines[key] ? number(last.engines[key].templates[name], 1) : '-')])));
+    panel.append(details);
+  }
+  for (const [list, heading] of [[summary.notes, 'Wrong answers from a reference engine (disclosed)'], [summary.issues, 'Issues']]) {
+    if (list && list.length) {
+      panel.append(element('h3', heading, 'cp-sub'));
+      const ul = element('ul', undefined, 'cp-list');
+      ul.append(...list.map(text => element('li', text)));
+      panel.append(ul);
+    }
+  }
+  return panel;
+}
+
+async function refreshCacheproof() {
+  $('cacheproof-suites').replaceChildren(element('p', 'Loading the latest cache-proof results…', 'cp-loading'));
+  try {
+    state.cacheproof = await request('/api/cacheproof');
+  } catch (error) {
+    $('cacheproof-suites').replaceChildren(element('p', error.message, 'cp-loading'));
+    return;
+  }
+  $('cacheproof-summary').replaceChildren(...state.cacheproof.flatMap(summary => summary.rows
+    .filter(row => row.ratio_to_fastest !== undefined).map(row => {
+      const tile = element('div', undefined, 'cp-tile');
+      tile.append(element('span', `${summary.suite} · ${row.clients} client${row.clients === 1 ? '' : 's'}`), ratioCell(row.ratio_to_fastest));
+      return tile;
+    })));
+  $('cacheproof-suites').replaceChildren(...state.cacheproof.map(cacheproofSuite));
+}
+
+$('cacheproof-refresh').onclick = refreshCacheproof;
 
 function historyTable() {
   const selection = $('historical-engine').value;
