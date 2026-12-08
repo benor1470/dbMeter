@@ -115,3 +115,19 @@ fieldset { border: 1px solid var(--line); border-radius: 7px; }legend { color: v
   .numbers { gap: 6px; }.metric-card { padding: 9px 7px; }.metric-card small { font-size: 10px; }
   .metric-card .engine { font-size: 11px; }.metric-card strong { font-size: 20px; }
 }
+
+.cp-numbers { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); padding: 0 22px 18px; margin: 14px 0 0; }
+.cp-tile { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
+.cp-tile span { display: block; font-size: 12px; opacity: .7; margin-bottom: 6px; }
+.cp-tile strong { font-size: 26px; }
+.cp-suite { margin-top: 14px; padding-bottom: 14px; }
+.cp-suite > .scroll, .cp-suite > details, .cp-suite > h3, .cp-suite > ul { margin-left: 22px; margin-right: 22px; }
+.cp-win { color: var(--ram); }
+.cp-loss { color: var(--irdb); }
+.cp-badge { display: inline-block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; margin-bottom: 8px; }
+.cp-ok { background: color-mix(in srgb, var(--ram) 18%, transparent); color: var(--ram); }
+.cp-bad { background: color-mix(in srgb, var(--irdb) 18%, transparent); color: var(--irdb); }
+.cp-sub { font-size: 13px; margin-top: 16px; margin-bottom: 6px; }
+.cp-list { font-size: 13px; padding-left: 40px; }
+.cp-templates summary { cursor: pointer; font-size: 13px; margin: 14px 0 6px; }
+.cp-loading { padding: 18px 22px; }

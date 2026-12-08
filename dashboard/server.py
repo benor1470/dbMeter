@@ -27,6 +27,10 @@ CACHE = ROOT / 'reports/dashboard'
 LOCAL = ROOT / 'reports/local'
 LOCAL_ID = '[a-f0-9]{12}'
 LOCAL_LOCK = threading.Lock()
+RESULTS_BRANCH = 'benchmark-results'
+CACHEPROOF_SUITES = ('mix', 'scale', 'concurrency', 'skew', 'writes')
+CACHEPROOF_TTL = 300
+CACHEPROOF_CACHE = dict(at=0.0, data=None)
 
 
 def gh(*args):
@@ -53,6 +57,25 @@ def read_result(run_id, attempt):
             raise RuntimeError('The report belongs to a different CI run or attempt')
         files[0].replace(ready)
     return result
+
+
+def cacheproof_latest():
+    """The latest stored comparison of each cache-proof suite, read from the results branch."""
+    if CACHEPROOF_CACHE['data'] is not None and time.monotonic() - CACHEPROOF_CACHE['at'] < CACHEPROOF_TTL:
+        return CACHEPROOF_CACHE['data']
+    suites = []
+    for suite in CACHEPROOF_SUITES:
+        # `gh api` takes no -R, so this cannot go through gh().
+        command = subprocess.run(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+                                  f'repos/{REPO}/contents/cacheproof/latest/{suite}.json?ref={RESULTS_BRANCH}'],
+                                 capture_output=True, text=True, encoding='utf-8', timeout=60)
+        if command.returncode:
+            if 'Not Found' in command.stdout + command.stderr:
+                continue   # this suite has not been measured yet
+            raise RuntimeError(command.stderr.strip() or 'GitHub CLI request failed')
+        suites.append(json.loads(command.stdout))
+    CACHEPROOF_CACHE.update(at=time.monotonic(), data=suites)
+    return suites
 
 
 def run_history():
@@ -198,6 +221,8 @@ class Handler(SimpleHTTPRequestHandler):
                                     local=sys.platform in ('linux', 'win32')))
             elif path == '/api/runs':
                 self.send_json(run_history())
+            elif path == '/api/cacheproof':
+                self.send_json(cacheproof_latest())
             elif path == '/api/history':
                 self.send_json(historical_rows())
             elif path == '/api/local':
