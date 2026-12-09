@@ -157,8 +157,7 @@ class EngineReuseTests(unittest.TestCase):
         records = dict(postgres=record('postgres', 10, dict(tps=50, count=500, errors=0, p99_ms=3)),
                        ramsql=record('ramsql', 25, dict(tps=0, count=0, errors=0, p99_ms=0)))
         meta = dict(suite='writes', suite_title='w', skew=False, writers=2, cold_start=True, sales_rows=1000,
-                    not_applicable={'irdb': 'IRDB does not support changing data',
-                                    'irdb-nocache': 'IRDB does not support changing data'})
+                    not_applicable=b.SUITES['writes']['not_applicable'])
         summary = b.summarize(records, 'smoke', [8], 100, meta)
         self.assertEqual(summary['issues'], ['RAMSQL trial 1: the writers completed no update'])
         row = summary['rows'][0]
@@ -168,6 +167,9 @@ class EngineReuseTests(unittest.TestCase):
         text = b.markdown(summary)
         self.assertIn('IRDB: not run. IRDB does not support changing data.', text)
         self.assertNotIn('IRDB q/s', text)
+        self.assertNotIn('DuckDB q/s', text)
+        self.assertIn('ClickHouse: not run.', text)
+        self.assertIn('Ratios are against PostgreSQL. Bold', text)
         self.assertIn('First seconds after loading', text)
         self.assertIn('Writes during the reads', text)
 

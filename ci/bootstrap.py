@@ -282,6 +282,10 @@ def main():
                         raise ValueError('Unsafe server archive path')
                 contents.extractall(RUNTIME / 'irdb')
             dotnet = subprocess.check_output(['dotnet', '--info'], text=True)
+            # The analytical references of the cache-proof comparison (DuckDB embedded, ClickHouse in Docker).
+            for spec in (VERSIONS['duckdb']['jdbc'], VERSIONS['clickhouse_jdbc'], *VERSIONS['clickhouse_jdbc']['requires']):
+                download(spec, drivers / spec['url'].rsplit('/', 1)[1])
+            subprocess.run(['docker', 'pull', VERSIONS['clickhouse_image']], check=True)
         subprocess.run(['docker', 'pull', VERSIONS['postgres_image']], check=True)
         image = json.loads(subprocess.check_output(['docker', 'image', 'inspect', VERSIONS['postgres_image']]))[0]
         (RUNTIME / 'dependencies.json').write_text(json.dumps(dict(

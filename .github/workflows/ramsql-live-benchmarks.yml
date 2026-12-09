@@ -358,7 +358,7 @@ jobs:
         run: |
           chmod +x .ci-runtime/ramsql/bin/ramsql
           python ci/bootstrap.py dependencies
-          python -m pip install --quiet numpy==2.2.6
+          python -m pip install --quiet numpy==2.2.6 "duckdb==$(python -c "import json; print(json.load(open('ci/versions.json'))['duckdb']['python'])")"
           sh build.sh
       - name: Test the workload generator and its oracle
         run: python -m unittest discover -s ci -p test_cacheproof.py -v

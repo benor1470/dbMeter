@@ -604,8 +604,10 @@ def main():
     ap.add_argument('--slices', type=int, required=True, help='disjoint parameter pools, one per timed run')
     ap.add_argument('--pool', type=int, required=True, help='parameter rows per template and slice')
     ap.add_argument('--skew', action='store_true', help='skewed customers and stores (see the module docstring)')
+    ap.add_argument('--workers', type=int, help='oracle processes (default: one per CPU); each needs scratch memory '
+                                                'proportional to the data')
     a = ap.parse_args()
-    data = generate(a.out, a.sales_rows, a.slices, a.pool, skew=a.skew)
+    data = generate(a.out, a.sales_rows, a.slices, a.pool, workers=a.workers, skew=a.skew)
     (a.out / 'data-fingerprint.json').write_text(json.dumps(data) + '\n')
 
 

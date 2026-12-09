@@ -30,7 +30,7 @@ RUNTIME = ROOT / '.ci-runtime'
 VERSIONS = json.loads((ROOT / 'ci/versions.json').read_text())
 PG_IMAGE = VERSIONS['postgres_image']
 PG_CONTAINER = 'dbmeter-bi-postgres'
-PORTS = dict(pg=5432, irdb=5060, ramsql=5433)
+PORTS = dict(pg=5432, irdb=5060, ramsql=5433, clickhouse=8123)
 # Same budgets as examples/bi/start_ramsql.ps1, in CREATE order; padded to the build's table slot count.
 RAMSQL_TABLE_ROWS = [16, 512, 64, 4096, 131072, 1024, 2_000_000, 256]
 RAMSQL_MAX_CLIENTS = 56
@@ -114,11 +114,41 @@ def psql(conn, script=None, command=None, env=None):
 
 # ---------------------------------------------------------------- engines
 
+def host_memory_gb():
+    return os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 2**30
+
+
+def pg_settings():
+    """PostgreSQL settings a DBA would give an analytics server on this machine, instead of the image defaults.
+
+    plan_cache_mode matters most: the JDBC driver prepares a statement on the server after 5 executions, and
+    PostgreSQL then switches to a generic plan that ignores the bound date windows and ranges. Measured on the
+    cache-proof templates, the generic plan made c02 924 ms instead of 19 ms (worst 1.56 s: the p99 that CI showed),
+    c03 161 instead of 34 and c05 77 instead of 16. JIT compilation is off because these statements run for tens of
+    milliseconds, where compiling costs more than it saves. Memory and parallelism follow the machine."""
+    memory, cpus = host_memory_gb(), len(os.sched_getaffinity(0))
+    mb = lambda gb: f'{int(gb * 1024)}MB'
+    return dict(plan_cache_mode='force_custom_plan', jit='off',
+                shared_buffers=mb(min(8, memory / 4)), effective_cache_size=mb(memory * 3 / 4),
+                work_mem='64MB', maintenance_work_mem='1GB', random_page_cost='1.1',
+                max_worker_processes=str(cpus + 4), max_parallel_workers=str(cpus),
+                max_parallel_workers_per_gather=str(max(2, min(4, cpus // 2))))
+
+
+# Secondary indexes for the filters the BI and cache-proof statements use (date windows, customer lookups and
+# ranges); every other column filter joins a dimension. Only PostgreSQL gets them: IRDB and RAMSQL have no such DDL,
+# DuckDB and ClickHouse scan columns instead.
+PG_INDEXES = ('CREATE INDEX sales_date_key ON bi.sales (date_key)',
+              'CREATE INDEX sales_customer_date ON bi.sales (customer_id, date_key)')
+
+
 @contextlib.contextmanager
 def postgres(out):
     subprocess.run(['docker', 'rm', '-f', PG_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    run(['docker', 'create', '--name', PG_CONTAINER, '--network', 'host', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust',
-         PG_IMAGE, 'postgres', '-c', 'listen_addresses=127.0.0.1'])
+    settings = [arg for k, v in pg_settings().items() for arg in ('-c', f'{k}={v}')]
+    # Parallel workers exchange data in /dev/shm: Docker's default 64 MB is too small for parallel hash joins.
+    run(['docker', 'create', '--name', PG_CONTAINER, '--network', 'host', '--shm-size', '2g',
+         '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', PG_IMAGE, 'postgres', '-c', 'listen_addresses=127.0.0.1', *settings])
     yield from _postgres_started(out)
 
 
@@ -180,6 +210,79 @@ def irdb(work, out, nocache):
     return server(['dotnet', dll, ini], PORTS['irdb'], out / 'irdb-server.log')
 
 
+CH_IMAGE = VERSIONS['clickhouse_image']
+CH_CONTAINER = 'dbmeter-bi-clickhouse'
+
+
+@contextlib.contextmanager
+def clickhouse(out):
+    """ClickHouse server in Docker (host network, HTTP on 8123), image defaults: every core per query, query cache
+    off. CLICKHOUSE_SKIP_USER_SETUP keeps the passwordless default user reachable over the network."""
+    subprocess.run(['docker', 'rm', '-f', CH_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    run(['docker', 'run', '-d', '--name', CH_CONTAINER, '--network', 'host', '--ulimit', 'nofile=262144:262144',
+         '-e', 'CLICKHOUSE_SKIP_USER_SETUP=1', '-v', f'{DATA}:/data:ro', CH_IMAGE])
+    try:
+        wait_port(PORTS['clickhouse'])
+        for _ in range(600):
+            if subprocess.run(['docker', 'exec', CH_CONTAINER, 'clickhouse-client', '-q', 'SELECT 1'],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError('ClickHouse did not finish starting')
+        yield
+    finally:
+        with open(out / 'clickhouse-server.log', 'ab') as f:
+            subprocess.run(['docker', 'logs', CH_CONTAINER], stdout=f, stderr=subprocess.STDOUT)
+        subprocess.run(['docker', 'rm', '-f', CH_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def clickhouse_ddl():
+    """The load.ps1 schema in ClickHouse types: MergeTree tables sorted by their primary key."""
+    statements = []
+    for stmt in (s.strip() for s in DDL.split(';') if s.strip()):
+        key = re.search(r'\((\w+)', stmt).group(1)
+        stmt = re.sub(r'\bTEXT\b', 'String', stmt)
+        stmt = re.sub(r'\bBIGINT\b', 'Int64', re.sub(r'\bINT\b', 'Int32', stmt))
+        stmt = stmt.replace(' PRIMARY KEY', '').replace(' NOT NULL', '').replace('CREATE TABLE ', 'CREATE TABLE bi.')
+        statements.append(f'{stmt} ENGINE = MergeTree ORDER BY {key}')
+    return statements
+
+
+def load_clickhouse():
+    client = ['docker', 'exec', '-i', CH_CONTAINER, 'clickhouse-client', '--multiquery']
+    run(client, stdin='DROP DATABASE IF EXISTS bi; CREATE DATABASE bi;\n' + ';\n'.join(clickhouse_ddl()) + ';\n')
+    for t in TABLES:
+        t0 = time.monotonic()
+        run(['docker', 'exec', CH_CONTAINER, 'sh', '-c',
+             f"clickhouse-client --query 'INSERT INTO bi.{t} FORMAT CSV' < /data/{t}.csv"])
+        log(f'{t:<11} {time.monotonic() - t0:6.1f} s')
+    # One part per table, as after a quiet night: queries do not merge parts on the fly.
+    run(client, stdin=''.join(f'OPTIMIZE TABLE bi.{t} FINAL;\n' for t in TABLES))
+
+
+def load_duckdb(path):
+    """A DuckDB database file with the load.ps1 schema (its PRIMARY KEYs become ART indexes), filled from the CSVs
+    with the pinned Python package, the same DuckDB version as the pinned JDBC driver."""
+    import duckdb
+    if duckdb.__version__ != VERSIONS['duckdb']['python']:
+        raise RuntimeError(f"duckdb {duckdb.__version__} installed, {VERSIONS['duckdb']['python']} pinned")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for old in (path, path.with_name(path.name + '.wal')):
+        old.unlink(missing_ok=True)
+    con = duckdb.connect(str(path))
+    try:
+        con.execute(DDL)
+        for t in TABLES:
+            t0 = time.monotonic()
+            con.execute(f"COPY {t} FROM '{(DATA / (t + '.csv')).as_posix()}' (FORMAT csv, HEADER false)")
+            log(f'{t:<11} {time.monotonic() - t0:6.1f} s')
+        con.execute('ANALYZE')
+        con.execute('CHECKPOINT')
+    finally:
+        con.close()
+
+
 def ramsql_binary():
     return RUNTIME / 'ramsql/bin/ramsql'
 
@@ -217,6 +320,7 @@ def load_pg():
         t0 = time.monotonic()
         psql(conn, command=f"\\copy bi.{t} FROM '/data/{t}.csv' WITH (FORMAT csv)")
         log(f'{t:<11} {time.monotonic() - t0:6.1f} s')
+    psql(conn, ';\n'.join(PG_INDEXES) + ';\n')
     psql(conn, command='VACUUM ANALYZE ' + ', '.join('bi.' + t for t in TABLES))
 
 

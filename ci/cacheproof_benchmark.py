@@ -1,4 +1,4 @@
-"""Cache-proof comparison: PostgreSQL, IRDB and RAMSQL on 14 BI templates with a fresh, verified answer per execution.
+"""Cache-proof comparison: PostgreSQL, DuckDB, ClickHouse, IRDB and RAMSQL on 14 BI templates with a fresh, verified answer per execution.
 
 Every timed execution binds a parameter row that no other execution against the same server process used: each
 (trial, client count) run reads its own disjoint pool (ci/cacheproof.py), and the run is declared invalid if the
@@ -46,21 +46,39 @@ def percentile(histograms, pct):
 ROOT = bi.ROOT
 RUNTIME = bi.RUNTIME
 OUT = ROOT / 'reports/cacheproof'
-ENGINES = ('postgres', 'irdb', 'irdb-nocache', 'ramsql')
-LABELS = {'postgres': 'PostgreSQL', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB, no subquery cache', 'ramsql': 'RAMSQL'}
+ENGINES = ('postgres', 'duckdb', 'clickhouse', 'irdb', 'irdb-nocache', 'ramsql')
+LABELS = {'postgres': 'PostgreSQL', 'duckdb': 'DuckDB', 'clickhouse': 'ClickHouse', 'irdb': 'IRDB',
+          'irdb-nocache': 'IRDB, no subquery cache', 'ramsql': 'RAMSQL'}
 # IRDB runs twice: as the reviewers configured it (subquery cache on), and with nocache=true, which shows how much
 # of its speed comes from reusing parameter-independent parts of a query. The gate compares with the first.
-REFERENCES = ('postgres', 'irdb')
+# DuckDB and ClickHouse are the analytical engines RAMSQL competes with; PostgreSQL runs tuned (bi.pg_settings).
+REFERENCES = ('postgres', 'duckdb', 'clickhouse', 'irdb')
+SETUPS = {
+    'postgres': 'tuned for this machine (plan_cache_mode=force_custom_plan, JIT off, memory and parallel workers '
+                'sized to it), indexes on sales(date_key) and sales(customer_id, date_key)',
+    'duckdb': 'embedded in the dbMeter JVM through its JDBC driver: no network or wire protocol, which favours it',
+    'clickhouse': 'Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP',
+}
 SUITES = {
     'mix': dict(title='Mixed templates, 1 and 8 clients', sales_rows=1_000_000, clients=(1, 8), pool=20000, cold=True),
     'scale': dict(title='Four times the data (4M sales rows), 8 clients', sales_rows=4_000_000, clients=(8,), pool=6000),
     'concurrency': dict(title='24 and 48 clients on the same 4 vCPUs', sales_rows=1_000_000, clients=(24, 48), pool=20000),
     'skew': dict(title='Skewed data: 80% of sales on 1% of customers, half in 3 stores', sales_rows=1_000_000,
                  clients=(8,), pool=20000, skew=True),
+    # Not in the CI matrix: it needs a ~48 GB machine. 50M rows is what RAMSQL's dense storage holds in ~40 GB
+    # (ramsql --machine-capacity: 21.6 GB at 25M, 40.0 at 50M, 76.6 at 100M); one client shows how fast each engine
+    # scans alone, 16 saturate the CPUs. Pool: each execution reads millions of rows, so few run per trial.
+    'heavy': dict(title='Heavy scans: 50M sales rows (~40 GB in RAMSQL), 1 and 16 clients', sales_rows=50_000_000,
+                  clients=(1, 16), pool=1500, cold=True, gen_workers=14,
+                  engines=('postgres', 'duckdb', 'clickhouse', 'irdb', 'ramsql')),
     'writes': dict(title='8 readers while 2 clients keep updating sales and customers', sales_rows=1_000_000,
                    clients=(8,), pool=20000, writers=2, engines=('postgres', 'ramsql'),
                    not_applicable={'irdb': 'IRDB does not support changing data',
-                                   'irdb-nocache': 'IRDB does not support changing data'}),
+                                   'irdb-nocache': 'IRDB does not support changing data',
+                                   'duckdb': 'DuckDB is embedded: one process owns the database file, and the '
+                                             'writers run in a second dbMeter process',
+                                   'clickhouse': 'ClickHouse has no transactional row UPDATE (updates are '
+                                                 'asynchronous mutations)'}),
 }
 RAMSQL_RESULT_ROWS = 32_768   # the largest full-result check at 4M rows: c04_having_band, 17,777 rows
 COLD_SECONDS = dict(smoke=5, qualification=20)
@@ -69,6 +87,11 @@ WRITE_SQL = ('UPDATE sales SET quantity = quantity WHERE id = :{i:long};\n'
 PROFILES = {'smoke': dict(trials=1, ramp=1, warmup=2, duration=3),
             'qualification': dict(trials=3, ramp=5, warmup=15, duration=60)}
 MIN_RATIO = 2.0
+DUCKDB_JAR = 'drivers/' + bi.VERSIONS['duckdb']['jdbc']['url'].rsplit('/', 1)[1]
+# The driver's "all" jar leaves out slf4j-api, which its Driver class needs (no binding: logging is off).
+CLICKHOUSE_JARS = ['drivers/' + spec['url'].rsplit('/', 1)[1]
+                   for spec in (bi.VERSIONS['clickhouse_jdbc'], *bi.VERSIONS['clickhouse_jdbc']['requires'])]
+DUCKDB_FILE = RUNTIME / 'cacheproof-duckdb/bi.duckdb'
 FINGERPRINTS = ('f_sales', 'f_sales2', 'f_dims', 'f_dim_sums', 'f_days')
 
 
@@ -77,6 +100,14 @@ def connection(engine):
         return ['driver.jar=' + (ROOT / 'drivers/postgresql-42.7.4.jar').as_posix(),
                 f'jdbc.url=jdbc:postgresql://127.0.0.1:{bi.PORTS["pg"]}/postgres', 'jdbc.user=postgres',
                 'jdbc.password=', 'connection.init.sql=SET search_path TO bi']
+    if engine == 'duckdb':
+        # Read-only: every dbMeter process opens the file afresh, and none may change it.
+        return ['driver.jar=' + (ROOT / DUCKDB_JAR).as_posix(), f'jdbc.url=jdbc:duckdb:{DUCKDB_FILE.as_posix()}',
+                'jdbc.prop.duckdb.read_only=true']
+    if engine == 'clickhouse':
+        return ['driver.jar=' + ','.join((ROOT / j).as_posix() for j in CLICKHOUSE_JARS),
+                f'jdbc.url=jdbc:clickhouse://127.0.0.1:{bi.PORTS["clickhouse"]}/bi', 'jdbc.user=default',
+                'jdbc.password=']
     if engine.startswith('irdb'):
         jars = ('build/irdb-jdbc.jar', 'drivers/jirdb-2025-02-02.jar', 'drivers/fastutil-8.5.15.jar')
         return ['driver.jar=' + ','.join((ROOT / j).as_posix() for j in jars),
@@ -119,7 +150,10 @@ def engine_key(engine, settings):
     workload settings, and the runner class with its CPU count and memory. While the key is unchanged, the stored
     result is reused instead of measuring the engine again."""
     v = bi.VERSIONS
-    specific = dict(postgres=dict(image=v['postgres_image'], jdbc=v['postgres_jdbc']),
+    specific = dict(postgres=dict(image=v['postgres_image'], jdbc=v['postgres_jdbc'], settings=bi.pg_settings(),
+                                  indexes=bi.PG_INDEXES),
+                    duckdb=dict(duckdb=v['duckdb']),
+                    clickhouse=dict(image=v['clickhouse_image'], jdbc=v['clickhouse_jdbc'], ddl=bi.clickhouse_ddl()),
                     irdb=dict(server=v['irdb'], jdbc=v['irdb_jdbc_sha256'], fastutil=v['fastutil'],
                               adapter=files_digest(('irdb-jdbc/**/*',)), subquery_cache=irdb_cache(engine)),
                     ramsql=dict(binary=cacheproof_digest(bi.ramsql_binary()), pin=v['ramsql'], jdbc=v['postgres_jdbc']))
@@ -153,7 +187,8 @@ def release_memory(seconds=120):
         bi.log('\n'.join(line[:200] for line in listing[:9]))
     if available >= 0.7 * total:
         return
-    subprocess.run(['docker', 'rm', '-f', bi.PG_CONTAINER], capture_output=True)
+    for container in (bi.PG_CONTAINER, bi.CH_CONTAINER):
+        subprocess.run(['docker', 'rm', '-f', container], capture_output=True)
     for pattern in ('irdbServerConsole', 'dbmeter.irdb.CopyToIrdb', 'build/dbmeter.jar'):
         subprocess.run(['pkill', '-f', pattern], capture_output=True)
     subprocess.run(['sudo', '-n', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'], capture_output=True)
@@ -367,8 +402,14 @@ def summarize(records, profile, clients, pool, meta):
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
 
-SHOWN = ('ramsql', 'postgres', 'irdb', 'irdb-nocache')
-SHORT = {'ramsql': 'RAMSQL', 'postgres': 'PG', 'irdb': 'IRDB', 'irdb-nocache': 'IRDB no cache'}
+SHOWN = ('ramsql', 'postgres', 'duckdb', 'clickhouse', 'irdb', 'irdb-nocache')
+SHORT = {'ramsql': 'RAMSQL', 'postgres': 'PG', 'duckdb': 'DuckDB', 'clickhouse': 'CH', 'irdb': 'IRDB',
+         'irdb-nocache': 'IRDB no cache'}
+
+
+def reference_names(summary):
+    names = [LABELS[r] for r in REFERENCES if r not in summary.get('not_applicable', {})]
+    return ' and '.join(names) if len(names) < 3 else ', '.join(names[:-1]) + ' and ' + names[-1]
 
 
 def markdown(summary):
@@ -409,9 +450,15 @@ def markdown(summary):
         lines += [f"| {LABELS[x]} | {c['qps']:,.1f} | {c['p99_ms']:.1f} |" for x, c in summary['cold'].items()]
     for engine, reason in summary.get('not_applicable', {}).items():
         lines += ['', f'{LABELS[engine]}: not run. {reason}.']
-    lines += ['', 'Ratios are against the faster of PostgreSQL and IRDB as the reviewers configured it (subquery cache '
-              'on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template\'s SQL '
-              'is in ci/cacheproof.py.', '']
+    setups = [f"- {LABELS[e]}: {text}." for e, text in summary.get('setups', {}).items() if e in shown]
+    if setups:
+        lines += ['', 'Engine setups:', ''] + setups
+    refs = reference_names(summary)
+    note = f'Ratios are against {refs}' if ' and ' not in refs else f'Ratios are against the fastest of {refs}'
+    if 'irdb' in shown:
+        note += (', IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown '
+                 'for comparison only')
+    lines += ['', note + ". Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.", '']
     reused = {e: s for e, s in summary.get('sources', {}).items() if s}
     if reused:
         lines += ['Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the '
@@ -491,7 +538,8 @@ def main():
         shutil.rmtree(workload, ignore_errors=True)
         generator = subprocess.Popen([sys.executable, ROOT / 'ci/cacheproof.py', workload, '--sales-rows',
                                       str(a.sales_rows), '--slices', str(slices + (1 if cold else 0)),
-                                      '--pool', str(a.pool)] + (['--skew'] if skew else []),
+                                      '--pool', str(a.pool)] + (['--skew'] if skew else []) +
+                                     (['--workers', str(suite['gen_workers'])] if 'gen_workers' in suite else []),
                                      stdout=open(OUT / 'workload.log', 'w'), stderr=subprocess.STDOUT)
 
     def workload_ready():
@@ -513,6 +561,8 @@ def main():
     meta = dict(suite=a.suite, suite_title=suite['title'], skew=skew, writers=writers, cold_start=cold,
                 not_applicable=not_applicable, sales_rows=a.sales_rows, ramsql_version=version,
                 irdb_subquery_cache=irdb_cache('irdb'), postgres_image=bi.PG_IMAGE, host=bi.host_info(),
+                postgres_settings=bi.pg_settings(), postgres_indexes=bi.PG_INDEXES, clickhouse_image=bi.CH_IMAGE,
+                duckdb_version=bi.VERSIONS['duckdb']['python'], setups=SETUPS,
                 run_url=f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
                         f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
     records = {}
@@ -555,6 +605,17 @@ def main():
                 bi.load_irdb()
             return run_engine(engine, workload, profile, clients, env, a.pool, cold_slice)
 
+    def duckdb_phase():
+        bi.load_duckdb(DUCKDB_FILE)
+        workload_ready()
+        return run_engine('duckdb', workload, profile, clients, env, a.pool, cold_slice)
+
+    def clickhouse_phase():
+        with bi.clickhouse(OUT):
+            bi.load_clickhouse()
+            workload_ready()
+            return run_engine('clickhouse', workload, profile, clients, env, a.pool, cold_slice)
+
     def ramsql_phase():
         # Decide the storage now, not at start-up: an hour of PostgreSQL and IRDB leaves less memory free. Dense
         # rows if they fit this machine now, else compact integer banks; a start rejected for its memory budget
@@ -564,6 +625,10 @@ def main():
         for storage in ('auto', 'compact'):
             args, used = bi.ramsql_args(a.sales_rows, storage)
             if source.get('reactor_cpu_locality') is True:
+                # Locality pins one worker to each CPU the server may use, and RAMSQL refuses to start unless the
+                # counts match (ReactorLocalityNeedsOneCpuPerWorker): on a 4-vCPU runner that is the usual 4, on
+                # larger machines it lifts bi.ramsql_args' cap of 8 workers.
+                args[args.index('--workers') + 1] = str(len(os.sched_getaffinity(0)))
                 args.append('--reactor-cpu-locality')
             # The full-result checks of a few templates exceed RAMSQL's default 8,192-row result limit at 4M rows
             # (the timed statements return one row). The server's own option raises it; it is in server_arguments.
@@ -593,6 +658,11 @@ def main():
     for engine in irdbs:
         phase(engine, lambda: irdb_phase(engine))
     subprocess.run(['docker', 'rm', '-f', bi.PG_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if 'duckdb' in to_run:
+        phase('duckdb', duckdb_phase)
+        DUCKDB_FILE.unlink(missing_ok=True)   # its memory and page cache go back before the next engine
+    if 'clickhouse' in to_run:
+        phase('clickhouse', clickhouse_phase)
     if 'ramsql' in to_run:
         phase('ramsql', ramsql_phase)
     records.update(cached)
