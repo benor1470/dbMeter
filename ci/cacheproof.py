@@ -568,6 +568,17 @@ def generate(out, sales_rows, slices, pool, seed=20261207, workers=None, skew=Fa
             'SELECT q.k, q.a, q.b FROM (\n' + template.sql + '\n) q\nORDER BY q.k\n')
     # One job per template: all its slices come from one stream, so rows never repeat across slices.
     jobs = [(i, seed * 1000 + i, pool * slices + 3, sales_rows) for i in range(len(TEMPLATES))]
+    # Fail now, not hours in: a template with fewer distinct parameter rows than needed (c14 has 100,000 customers
+    # x 2 years) would otherwise draw forever. Drawing parameters is cheap; computing their answers is not.
+    for index, job_seed, count, _ in jobs:
+        rng, seen, template = random.Random(job_seed), set(), TEMPLATES[index]
+        for _ in range(20 * count + 1000):
+            seen.add(tuple(sorted((t_id_range(rng, sales_rows) if template.params is None else template.params(rng)).items())))
+            if len(seen) >= count:
+                break
+        else:
+            raise ValueError(f'{template.name} has only ~{len(seen):,} distinct parameter rows, {count:,} needed '
+                             f'(pool x slices + 3); use a smaller --pool or fewer client counts')
     with ProcessPoolExecutor(max_workers=workers or os.cpu_count(), mp_context=multiprocessing.get_context('fork')) as ex:
         for index, _, rows in ex.map(_evaluate, jobs):
             template = TEMPLATES[index]
