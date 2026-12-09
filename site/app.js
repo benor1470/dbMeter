@@ -1,8 +1,9 @@
 'use strict';
 
 // The static results page: data/index.json lists the suites copied from the benchmark-results branch.
-const ENGINES = [['ramsql', 'RamSQL'], ['postgres', 'PostgreSQL'], ['irdb', 'IRDB'], ['irdb-nocache', 'IRDB, no subquery cache']];
-const SHORT = { ramsql: 'RamSQL', postgres: 'PG', irdb: 'IRDB', 'irdb-nocache': 'IRDB no cache' };
+const ENGINES = [['ramsql', 'RamSQL'], ['postgres', 'PostgreSQL'], ['duckdb', 'DuckDB'], ['clickhouse', 'ClickHouse'],
+  ['irdb', 'IRDB'], ['irdb-nocache', 'IRDB, no subquery cache']];
+const SHORT = { ramsql: 'RamSQL', postgres: 'PG', duckdb: 'DuckDB', clickhouse: 'CH', irdb: 'IRDB', 'irdb-nocache': 'IRDB no cache' };
 const $ = id => document.getElementById(id);
 const number = (value, decimals = 0) => Number.isFinite(value)
   ? new Intl.NumberFormat('en', { maximumFractionDigits: decimals, minimumFractionDigits: decimals }).format(value) : '—';
@@ -43,7 +44,8 @@ function ratio(value) {
 }
 
 function suite(summary) {
-  const shown = ENGINES.filter(([key]) => !(summary.not_applicable || {})[key]);
+  // Engines this summary measured: older summaries have no DuckDB or ClickHouse columns at all.
+  const shown = ENGINES.filter(([key]) => !(summary.not_applicable || {})[key] && summary.rows.some(row => row.engines[key]));
   const panel = element('section', undefined, 'panel suite');
   panel.id = summary.suite;
   const head = element('div', undefined, 'panel-head');
@@ -71,6 +73,14 @@ function suite(summary) {
   if (writes.length) {
     panel.append(element('h3', `Writes during the reads (${summary.writers} writer clients, 2 statements per update)`));
     panel.append(table(['Readers', 'Engine', 'Updates/s', 'Update p99 ms'], writes, 2));
+  }
+  const memory = shown.filter(([key]) => (summary.memory || {})[key]);
+  if (memory.length) {
+    const gb = value => value === null || value === undefined ? '—' : number(value, 1);
+    panel.append(element('h3', 'Memory, GB (machine memory in use; DuckDB runs inside the dbMeter JVM)'));
+    panel.append(table(['Engine', 'Held after loading', 'Peak over idle', 'Server peak RSS', 'dbMeter JVM peak RSS', 'Database file'],
+      memory.map(([key, name]) => { const m = summary.memory[key];
+        return [name, gb(m.held_after_load_gb), gb(m.peak_over_idle_gb), gb(m.server_peak_rss_gb), gb(m.client_rss_gb), gb(m.database_file_gb)]; })));
   }
   const last = summary.rows[summary.rows.length - 1];
   if (last && Object.keys(last.engines).length) {
