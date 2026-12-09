@@ -264,6 +264,7 @@ def summarize(folder, lookup_clients=None):
                 input_revision=campaign['input_revision'], ci=campaign.get('ci', {}), read_cache_bytes_requested=cache_request,
                 socket_probe_sha256=socket_probe_sha256,
                 correctness_evidence_passed=not correctness_issues, correctness_issues=correctness_issues,
+                reused_references=campaign.get('reused_references', {}),
                 issues=sorted(set(issues)), rows=rows,
                 **({'lookup_threshold_met': thresholds_met} if lookup_clients is not None else {}))
 
@@ -295,6 +296,14 @@ def markdown(summary):
         cells.append(('**' if ratio >= MIN_RATIO else '') + f'{ratio:.2f}×' + ('**' if ratio >= MIN_RATIO else '') if ratio is not None else 'unqualified')
         lines.append('| ' + ' | '.join(cells) + ' |')
     lines += ['', 'Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.', '']
+    reused = summary.get('reused_references') or {}
+    if reused:
+        lines += ['Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type '
+                  'are unchanged; their correctness checks ran again in this run). They come from another VM of the '
+                  'same runner type:', '']
+        names = dict(postgres='PostgreSQL', irdb='IRDB')
+        lines += [f"- {names.get(e, e)}: {r['run_url']} (recorded {r['recorded']}, key {r['key'][:12]})"
+                  for e, r in reused.items()] + ['']
     for row in summary['rows']:
         if not row.get('scenarios') or not row['engines']:
             continue

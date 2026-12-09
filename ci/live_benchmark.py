@@ -18,6 +18,10 @@ from bootstrap import ROOT, RUNTIME, SIZE_PARTITIONS, QUERY_KINDS, VERSIONS, dig
 from runner import actions_context, host_snapshot
 
 ENGINES = ('ramsql', 'postgres', 'irdb')
+# The references' timed trials are reused from the benchmark-results branch while nothing that can change them
+# changed (see Campaign.reference_key); their correctness checks still run every time. BENCHMARK_RESULTS names a
+# checkout of that branch, BENCHMARK_RERUN=true measures every engine anyway.
+REFERENCES = ('postgres', 'irdb')
 SIZES = (100, 512, 1000, 10000, 100000, 1000000)
 TABLES = ('regions', 'stores', 'categories', 'products', 'customers', 'sales')
 PROFILES = {'smoke': dict(trials=1, warmup='2s', duration='3s', ramp='1s'),
@@ -237,6 +241,76 @@ class Campaign:
 
     def save(self):
         (self.out / 'campaign.json').write_text(json.dumps(self.report, indent=2) + '\n')
+
+    def reference_key(self, engine):
+        """Hash of everything that can change a reference's timed trials: its pins and settings, the frozen
+        reviewer inputs (dbMeter, adapter, workloads), this harness, the cases and policy, and the runner class.
+        A new RAMSQL build changes none of it."""
+        pins = (dict(image=VERSIONS['postgres_image'], jdbc=VERSIONS['postgres_jdbc']) if engine == 'postgres' else
+                dict(server=VERSIONS['irdb'], jdbc=VERSIONS['irdb_jdbc_sha256'], fastutil=VERSIONS['fastutil'],
+                     settings=irdb_settings(), indexes=irdb_index_tables(self.suite)))
+        harness = hashlib.sha256((ROOT / 'ci/live_benchmark.py').read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+        memory = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 2**30
+        parts = dict(engine=engine, pins=pins, original_inputs=ORIGINAL_INPUTS_SHA256, harness=harness,
+                     suite=self.suite, profile=self.profile, policy=self.policy, cases=[list(c) for c in self.cases],
+                     size_partition=self.report.get('size_partition'), query_kind=self.report.get('query_kind'),
+                     runner=dict(label=os.environ.get('RUNNER_CLASS', 'local'), cpus=os.cpu_count(),
+                                 memory_gb=2 ** round(__import__('math').log2(memory))))
+        text = json.dumps(parts, sort_keys=True, separators=(',', ':'))
+        return hashlib.sha256(text.encode()).hexdigest(), parts
+
+    def reference_path(self, engine):
+        results = os.environ.get('BENCHMARK_RESULTS')
+        return Path(results) / 'live' / engine / f'{self.reference_key(engine)[0]}.json' if results else None
+
+    def reuse_references(self):
+        """Put stored timed trials of unchanged references into this campaign. Returns the reused engines."""
+        reused = []
+        if os.environ.get('BENCHMARK_RERUN') == 'true':
+            return reused
+        expected = {(t + 1, f'{s}/{c}') for t in range(self.policy['trials']) for s, c in self.cases}
+        for engine in REFERENCES:
+            path = self.reference_path(engine)
+            if not path or not path.exists():
+                continue
+            record = json.loads(path.read_text())
+            if {(run['trial'], run['case']) for run in record['runs']} != expected:
+                continue
+            for run in record['runs']:
+                scenario, clients = run['case'].split('/')
+                name = f'{engine}-trial{run["trial"]}-{scenario}-{clients}'
+                (self.out / name).mkdir(parents=True, exist_ok=True)
+                (self.out / name / 'local.json').write_text(json.dumps(run['raw']))
+                self.report['runs'].append(dict(engine=engine, trial=run['trial'], case=run['case'], returncode=0,
+                                                report=f'{name}/local.json', reused_from=record['run_url']))
+            self.report.setdefault('reused_references', {})[engine] = dict(
+                run_url=record['run_url'], key=record['key'], recorded=record['recorded'])
+            reused.append(engine)
+        self.save()
+        return reused
+
+    def store_references(self, measured):
+        """Keep each freshly measured reference whose every timed trial passes the evidence checks."""
+        results = os.environ.get('BENCHMARK_RESULTS')
+        if not results:
+            return
+        from evidence import read_run   # evidence imports this module
+        for engine in measured:
+            runs = [run for run in self.report['runs'] if run['engine'] == engine]
+            try:
+                for run in runs:
+                    read_run(self.out, self.report, run)
+            except (KeyError, ValueError, OSError, TypeError):
+                continue
+            key, parts = self.reference_key(engine)
+            ci = self.report.get('ci') or {}
+            record = dict(engine=engine, key=key, key_parts=parts, run_url=ci.get('run_url', 'local'),
+                          recorded=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                          runs=[dict(trial=run['trial'], case=run['case'],
+                                     raw=json.loads((self.out / run['report']).read_text())) for run in runs])
+            path = self.reference_path(engine)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(record, separators=(',', ':')) + '\n')
 
     def command(self, name, argv, *, stdin=None, timeout=600, env=None):
         self.report['commands'].append(dict(name=name, argv=list(map(str, argv))))
@@ -543,9 +617,12 @@ class Campaign:
         self.setup()
         if not all(self.report['checks'].get(engine, False) for engine in ENGINES):
             return
+        reused = self.reuse_references()
         for trial in range(self.policy['trials']):
             order = ENGINES[trial % 3:] + ENGINES[:trial % 3]
             for engine in order:
+                if engine in reused:
+                    continue
                 with self.running(engine):
                     if engine == 'ramsql':
                         for source in self.data_files:
@@ -569,6 +646,7 @@ class Campaign:
                         self.save()
         self.report['completed'] = True
         self.save()
+        self.store_references([engine for engine in REFERENCES if engine not in reused])
 
 
 def main():

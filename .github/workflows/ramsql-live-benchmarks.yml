@@ -23,6 +23,10 @@ on:
         description: 'Also run size scaling (otherwise only the daily scheduled run does)'
         type: boolean
         default: false
+      reference_rerun:
+        description: 'Measure PostgreSQL and IRDB in the live suites again, even if their stored trials still apply'
+        type: boolean
+        default: false
       cacheproof_rerun:
         description: 'Measure every engine in the cache-proof mix, even if a result for its exact inputs is stored'
         type: boolean
@@ -171,8 +175,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.benchmark) }}
+    # Stores the PostgreSQL and IRDB timed trials on the benchmark-results branch: while nothing that can change them
+    # changes (a new RAMSQL build does not), later runs reuse them and measure RAMSQL only.
+    permissions:
+      contents: write
     env:
       BENCHMARK_PROFILE: ${{ (github.event_name != 'workflow_dispatch' || inputs.qualification) && 'qualification' || 'smoke' }}
+      RUNNER_CLASS: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
+      BENCHMARK_RERUN: ${{ github.event_name == 'workflow_dispatch' && inputs.reference_rerun && 'true' || 'false' }}
+      STORE: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'true' || 'false' }}
       BENCHMARK_SIZE_PARTITION: ${{ matrix.size_partition || '' }}
       BENCHMARK_QUERY_KIND: ${{ matrix.query_kind || '' }}
     steps:
@@ -213,12 +224,16 @@ jobs:
         run: python ci/bootstrap.py dependencies
       - name: Build the unchanged dbMeter and IRDB adapter
         run: sh build.sh
+      - name: Stored reference trials of earlier runs
+        if: matrix.kind == 'live' && env.STORE == 'true'
+        run: python ci/results_branch.py checkout .results
       - name: Live original JDBC checks and isolated comparisons
         if: matrix.kind == 'live'
         env:
           BENCHMARK_SUITE: ${{ matrix.suite }}
           CANONICAL_LOOKUP: ${{ needs.plan.outputs.canonical }}
         run: |
+          if [[ "$STORE" == true ]]; then export BENCHMARK_RESULTS="$PWD/.results"; fi
           partition=()
           if [[ -n "$BENCHMARK_SIZE_PARTITION" ]]; then partition=(--size-partition "$BENCHMARK_SIZE_PARTITION"); fi
           if [[ -n "$BENCHMARK_QUERY_KIND" ]]; then partition+=(--query-kind "$BENCHMARK_QUERY_KIND"); fi
@@ -242,6 +257,9 @@ jobs:
           if [[ -n "$BENCHMARK_SIZE_PARTITION" ]]; then partition=(--size-partition "$BENCHMARK_SIZE_PARTITION"); fi
           if [[ -n "$BENCHMARK_QUERY_KIND" ]]; then partition+=(--query-kind "$BENCHMARK_QUERY_KIND"); fi
           python ci/evidence.py suite --suite "$BENCHMARK_SUITE" "${partition[@]}"
+      - name: Record the measured reference trials on the benchmark-results branch
+        if: always() && matrix.kind == 'live' && env.STORE == 'true'
+        run: python ci/results_branch.py publish .results "live ${{ matrix.suite }} references ${{ env.BENCHMARK_PROFILE }} · run ${{ github.run_id }}"
       - name: Same-runner baseline/candidate AB BA AB comparison
         if: matrix.kind == 'paired'
         run: python ci/paired_benchmark.py

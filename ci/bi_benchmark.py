@@ -261,26 +261,32 @@ def load_clickhouse():
     run(client, stdin=''.join(f'OPTIMIZE TABLE bi.{t} FINAL;\n' for t in TABLES))
 
 
+_DUCKDB_LOADER = r'''
+import sys, time, duckdb
+path, data, pinned, ddl, tables = sys.argv[1], sys.argv[2], sys.argv[3], sys.stdin.read(), sys.argv[4:]
+if duckdb.__version__ != pinned:
+    sys.exit(f"duckdb {duckdb.__version__} installed, {pinned} pinned")
+con = duckdb.connect(path)
+con.execute(ddl)
+for t in tables:
+    t0 = time.monotonic()
+    con.execute(f"COPY {t} FROM '{data}/{t}.csv' (FORMAT csv, HEADER false)")
+    print(f'{t:<11} {time.monotonic() - t0:6.1f} s', flush=True)
+con.execute('ANALYZE')
+con.execute('CHECKPOINT')
+con.close()
+'''
+
+
 def load_duckdb(path):
     """A DuckDB database file with the load.ps1 schema (its PRIMARY KEYs become ART indexes), filled from the CSVs
-    with the pinned Python package, the same DuckDB version as the pinned JDBC driver."""
-    import duckdb
-    if duckdb.__version__ != VERSIONS['duckdb']['python']:
-        raise RuntimeError(f"duckdb {duckdb.__version__} installed, {VERSIONS['duckdb']['python']} pinned")
+    with the pinned Python package, the same DuckDB version as the pinned JDBC driver. Loaded in its own process,
+    so no memory of the load stays in this one while DuckDB is measured."""
     path.parent.mkdir(parents=True, exist_ok=True)
     for old in (path, path.with_name(path.name + '.wal')):
         old.unlink(missing_ok=True)
-    con = duckdb.connect(str(path))
-    try:
-        con.execute(DDL)
-        for t in TABLES:
-            t0 = time.monotonic()
-            con.execute(f"COPY {t} FROM '{(DATA / (t + '.csv')).as_posix()}' (FORMAT csv, HEADER false)")
-            log(f'{t:<11} {time.monotonic() - t0:6.1f} s')
-        con.execute('ANALYZE')
-        con.execute('CHECKPOINT')
-    finally:
-        con.close()
+    run([sys.executable, '-c', _DUCKDB_LOADER, path, DATA.as_posix(), VERSIONS['duckdb']['python'], *TABLES],
+        stdin=DDL)
 
 
 def ramsql_binary():

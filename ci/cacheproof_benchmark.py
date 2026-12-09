@@ -150,15 +150,17 @@ def engine_key(engine, settings):
     workload settings, and the runner class with its CPU count and memory. While the key is unchanged, the stored
     result is reused instead of measuring the engine again."""
     v = bi.VERSIONS
-    specific = dict(postgres=dict(image=v['postgres_image'], jdbc=v['postgres_jdbc'], settings=bi.pg_settings(),
-                                  indexes=bi.PG_INDEXES),
-                    duckdb=dict(duckdb=v['duckdb']),
-                    clickhouse=dict(image=v['clickhouse_image'], jdbc=v['clickhouse_jdbc'], ddl=bi.clickhouse_ddl()),
-                    irdb=dict(server=v['irdb'], jdbc=v['irdb_jdbc_sha256'], fastutil=v['fastutil'],
-                              adapter=files_digest(('irdb-jdbc/**/*',)), subquery_cache=irdb_cache(engine)),
-                    ramsql=dict(binary=cacheproof_digest(bi.ramsql_binary()), pin=v['ramsql'], jdbc=v['postgres_jdbc']))
+    specific = dict(postgres=lambda: dict(image=v['postgres_image'], jdbc=v['postgres_jdbc'],
+                                          settings=bi.pg_settings(), indexes=bi.PG_INDEXES),
+                    duckdb=lambda: dict(duckdb=v['duckdb']),
+                    clickhouse=lambda: dict(image=v['clickhouse_image'], jdbc=v['clickhouse_jdbc'],
+                                            ddl=bi.clickhouse_ddl()),
+                    irdb=lambda: dict(server=v['irdb'], jdbc=v['irdb_jdbc_sha256'], fastutil=v['fastutil'],
+                                      adapter=files_digest(('irdb-jdbc/**/*',)), subquery_cache=irdb_cache(engine)),
+                    ramsql=lambda: dict(binary=cacheproof_digest(bi.ramsql_binary()), pin=v['ramsql'],
+                                        jdbc=v['postgres_jdbc']))
     specific['irdb-nocache'] = specific['irdb']
-    parts = dict(engine=engine, specific=specific[engine], harness=files_digest(COMMON_INPUTS), settings=settings,
+    parts = dict(engine=engine, specific=specific[engine](), harness=files_digest(COMMON_INPUTS), settings=settings,
                  runner=dict(label=os.environ.get('RUNNER_CLASS', 'local'), cpus=os.cpu_count(),
                              memory_gb=memory_class()))
     text = json.dumps(parts, sort_keys=True, separators=(',', ':'))
@@ -172,6 +174,67 @@ def cacheproof_digest(path):
 def available_gb():
     info = dict(line.split(':', 1) for line in Path('/proc/meminfo').read_text().splitlines())
     return int(info['MemAvailable'].split()[0]) / 2**20, int(info['MemTotal'].split()[0]) / 2**20
+
+
+def used_gb():
+    """Memory in use on the machine, page cache that can be dropped excluded (MemTotal - MemAvailable)."""
+    available, total = available_gb()
+    return total - available
+
+
+def rss_gb(pid, field='VmRSS'):
+    try:
+        status = Path(f'/proc/{pid}/status').read_text()
+    except OSError:
+        return 0.0
+    for line in status.splitlines():
+        if line.startswith(field + ':'):
+            return int(line.split()[1]) / 2**20
+    return 0.0
+
+
+def dbmeter_pids():
+    """dbMeter client JVMs: with DuckDB, the engine runs inside them."""
+    pids = []
+    for proc in Path('/proc').iterdir():
+        if proc.name.isdigit():
+            try:
+                if b'dbmeter.jar' in (proc / 'cmdline').read_bytes():
+                    pids.append(int(proc.name))
+            except OSError:
+                pass
+    return pids
+
+
+class MemoryWatch:
+    """Peaks, sampled every 0.5 s: machine memory in use, the server process (RAMSQL) and the dbMeter JVMs."""
+
+    def __init__(self, server_pid=None):
+        import threading
+        self.server_pid, self.stop_event = server_pid, threading.Event()
+        self.peak = dict(used_gb=0.0, server_rss_gb=0.0, client_rss_gb=0.0)
+        self.thread = threading.Thread(target=self._sample, daemon=True)
+
+    def _sample(self):
+        while not self.stop_event.is_set():
+            sample = dict(used_gb=used_gb(), client_rss_gb=sum(rss_gb(p) for p in dbmeter_pids()),
+                          server_rss_gb=rss_gb(self.server_pid) if self.server_pid else 0.0)
+            for k, v in sample.items():
+                self.peak[k] = max(self.peak[k], v)
+            self.stop_event.wait(.5)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop_event.set()
+        self.thread.join()
+        if self.server_pid:   # the server's own high-water mark covers loading too
+            self.peak['server_peak_rss_gb'] = rss_gb(self.server_pid, 'VmHWM')
+
+
+IDLE = {}   # machine memory in use just before each engine started, set by the phases
 
 
 def release_memory(seconds=120):
@@ -234,9 +297,24 @@ def dbmeter_load(engine, config, out, name, threads, ramp, warmup, duration, env
                   out / f'{name}.txt', check=False, env=env)
 
 
-def run_engine(engine, workload, profile, clients, env, pool, cold_slice=None, writers=0):
+def run_engine(engine, workload, profile, clients, env, pool, cold_slice=None, writers=0, server_pid=None):
     """Checks, then every trial and client count on its own parameter slice. Returns the engine's record, with
     each run's numbers already read so that the record stands on its own when it is stored and reused."""
+    loaded = used_gb()
+    with MemoryWatch(server_pid) as watch:
+        record = _run_engine(engine, workload, profile, clients, env, pool, cold_slice, writers)
+    idle = IDLE.get(engine)
+    record['memory'] = dict(idle_used_gb=idle, loaded_used_gb=loaded, **watch.peak,
+                            held_after_load_gb=None if idle is None else loaded - idle,
+                            peak_over_idle_gb=None if idle is None else watch.peak['used_gb'] - idle)
+    if engine == 'duckdb' and DUCKDB_FILE.exists():
+        record['memory']['database_file_gb'] = DUCKDB_FILE.stat().st_size / 2**30
+    bi.log(f'{LABELS[engine]} memory: ' + json.dumps({k: round(v, 2) if isinstance(v, float) else v
+                                                    for k, v in record['memory'].items()}))
+    return record
+
+
+def _run_engine(engine, workload, profile, clients, env, pool, cold_slice=None, writers=0):
     out = OUT / engine
     out.mkdir(parents=True, exist_ok=True)
     java = ['java', '-Duser.timezone=UTC', '-jar', ROOT / 'build/dbmeter.jar']
@@ -397,8 +475,9 @@ def summarize(records, profile, clients, pool, meta):
     sources = {engine: record.get('reused_from') for engine, record in records.items()}
     cold = {engine: record['cold']['result'] for engine, record in records.items()
             if (record.get('cold') or {}).get('result')}
+    memory = {engine: record['memory'] for engine, record in records.items() if record.get('memory')}
     return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
-                engine_issues=engine_issues, sources=sources, cold=cold,
+                engine_issues=engine_issues, sources=sources, cold=cold, memory=memory,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
 
@@ -450,6 +529,19 @@ def markdown(summary):
         lines += [f"| {LABELS[x]} | {c['qps']:,.1f} | {c['p99_ms']:.1f} |" for x, c in summary['cold'].items()]
     for engine, reason in summary.get('not_applicable', {}).items():
         lines += ['', f'{LABELS[engine]}: not run. {reason}.']
+    memory = {e: m for e, m in summary.get('memory', {}).items() if e in shown}
+    if memory:
+        gb = lambda v: '-' if v is None else f'{v:.1f}'
+        lines += ['', '### Memory (GB)', '',
+                  'Machine memory in use (MemTotal − MemAvailable) before the engine started, held once its data was '
+                  'loaded, and at the peak of the checks and timed runs; the client column is the dbMeter JVMs, '
+                  'in which DuckDB runs.', '',
+                  '| Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | '
+                  'Database file |', '| --- | ---: | ---: | ---: | ---: | ---: |']
+        for e, m in memory.items():
+            lines.append(f"| {LABELS[e]} | {gb(m.get('held_after_load_gb'))} | {gb(m.get('peak_over_idle_gb'))} | "
+                         f"{gb(m.get('server_peak_rss_gb'))} | {gb(m.get('client_rss_gb'))} | "
+                         f"{gb(m.get('database_file_gb'))} |")
     setups = [f"- {LABELS[e]}: {text}." for e, text in summary.get('setups', {}).items() if e in shown]
     if setups:
         lines += ['', 'Engine setups:', ''] + setups
@@ -600,29 +692,36 @@ def main():
 
     profile, env = a.profile, {}
 
+    # Each phase waits for the workload generator (13 GB of oracle data at 50M rows) before it notes the idle memory
+    # and starts its engine, so the memory an engine holds is measured without the generator's.
+    def idle(engine):
+        workload_ready()
+        IDLE[engine] = used_gb()
+
     def pg_phase():
+        idle('postgres')
         with bi.postgres(OUT):
             bi.load_pg()
-            workload_ready()
             if 'postgres' in to_run:
                 return run_engine('postgres', workload, profile, clients, env, a.pool, cold_slice, writers)
 
     def irdb_phase(engine):
         shutil.rmtree(work, ignore_errors=True)   # a fresh data directory for each configuration
+        idle(engine)
         with bi.irdb(work, OUT, nocache=not irdb_cache(engine)):
             with bi.postgres_again(OUT):   # source for CopyToIrdb only, stopped before timing
                 bi.load_irdb()
             return run_engine(engine, workload, profile, clients, env, a.pool, cold_slice)
 
     def duckdb_phase():
+        idle('duckdb')
         bi.load_duckdb(DUCKDB_FILE)
-        workload_ready()
         return run_engine('duckdb', workload, profile, clients, env, a.pool, cold_slice)
 
     def clickhouse_phase():
+        idle('clickhouse')
         with bi.clickhouse(OUT):
             bi.load_clickhouse()
-            workload_ready()
             return run_engine('clickhouse', workload, profile, clients, env, a.pool, cold_slice)
 
     def ramsql_phase():
@@ -646,11 +745,12 @@ def main():
             attempts.append(dict(storage=used, args=args, capacity=capacity))
             meta.update(ramsql_args=args, ramsql_storage=used)
             bi.log(f'RAMSQL {used} storage: ' + json.dumps(attempts[-1]))
+            idle('ramsql')
             try:
-                with bi.server([bi.ramsql_binary()] + args, bi.PORTS['ramsql'], OUT / 'ramsql-server.log'):
+                with bi.server([bi.ramsql_binary()] + args, bi.PORTS['ramsql'], OUT / 'ramsql-server.log') as child:
                     bi.load_ramsql()
-                    workload_ready()
-                    record = run_engine('ramsql', workload, profile, clients, env, a.pool, cold_slice, writers)
+                    record = run_engine('ramsql', workload, profile, clients, env, a.pool, cold_slice, writers,
+                                        server_pid=child.pid)
                     return dict(record, storage=used, server_arguments=args)
             except RuntimeError as error:
                 attempts[-1]['error'] = str(error)[-500:]
