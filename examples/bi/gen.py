@@ -229,10 +229,7 @@ for k in ALL:
         a = cell.setdefault(key, [0, 0])
         a[0] += 1; a[1] += S_AMT[k]
 rows = [[region_name[r], cat_name[c]] + cell.get((r, c), [0, 0]) for r, _ in regions for c, _, _ in categories]
-assert any(r[2] > 0 for r in rows)
-if not any(r[2] == 0 for r in rows):
-    # From roughly 20M rows every cell of that day has such a sale: q08 then no longer exercises empty cells.
-    print('note: q08 grid has no empty cell at this size; its LEFT JOIN check covers filled cells only')
+assert any(r[2] == 0 for r in rows) and any(r[2] > 0 for r in rows)
 expect("q08_cross_join_grid", ["region", "category", "sales", "revenue_cents"], sorted(rows))
 
 # q09: aggregate of aggregates via a CTE (store-months per region)

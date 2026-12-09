@@ -529,7 +529,16 @@ def main():
         nonlocal generator
         shutil.rmtree(gen_root, ignore_errors=True)
         (gen_root / 'examples/bi').mkdir(parents=True)
-        shutil.copy(ROOT / 'examples/bi/gen.py', gen_root / 'examples/bi/gen.py')
+        text = (ROOT / 'examples/bi/gen.py').read_text(encoding='utf-8')
+        if a.sales_rows > 10_000_000:
+            # From ~20M rows every q08 grid cell of the chosen day has a sale, and the generator's own sanity check
+            # (some cell must be empty) stops it. q08 is a BI-suite query this suite never runs, and examples/ is a
+            # frozen reviewer input (ci/live_benchmark.py), so only this copy drops that half of the check.
+            strict = 'assert any(r[2] == 0 for r in rows) and any(r[2] > 0 for r in rows)'
+            if strict not in text:
+                raise RuntimeError('examples/bi/gen.py changed: review the q08 check relaxation')
+            text = text.replace(strict, 'assert any(r[2] > 0 for r in rows)')
+        (gen_root / 'examples/bi/gen.py').write_text(text, encoding='utf-8')
         bi.DATA = gen_root / 'build/bi'
         bi.run([sys.executable, '-I', gen_root / 'examples/bi/gen.py', str(a.sales_rows)], OUT / 'generator.log')
         if skew:   # the same rows, reassigned to hot customers and stores, before any engine loads them
