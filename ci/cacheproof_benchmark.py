@@ -19,6 +19,14 @@ Suites, each in its own CI job so that every one gets a whole runner (16 GB, 4 v
     writes       8 readers while 2 clients update sales and customers to their current values, so every read
                  still has a verifiable answer while every table version changes. PostgreSQL and RAMSQL only:
                  IRDB does not support changing data.
+    capacity-8m, capacity-16m, capacity-32m
+                 how much data each engine holds and answers on the runner it is given (PostgreSQL, DuckDB, IRDB,
+                 RAMSQL; 8 clients). An engine that cannot start, load or finish is the result, with its reason.
+    heavy        50M rows, 1 and 16 clients: not in CI, it needs a ~48 GB machine.
+
+Above 4M rows, examples/bi/gen.py (which holds every row in Python lists) writes the dimension tables and the first
+4M sales rows only; the oracle, whose rows are the same functions of the id, streams every sales file, and the two
+must agree on those first rows. The oracle itself needs a few hundred MB at any row count (ci/cacheproof.py).
 """
 import argparse
 import random
@@ -62,6 +70,13 @@ SETUPS = {
 SUITES = {
     'mix': dict(title='Mixed templates, 1 and 8 clients', sales_rows=1_000_000, clients=(1, 8), pool=20000, cold=True),
     'scale': dict(title='Four times the data (4M sales rows), 8 clients', sales_rows=4_000_000, clients=(8,), pool=6000),
+    # Capacity: how much data each engine holds and answers on the machine it is given (the standard 16 GB, 4-vCPU
+    # runner in CI). An engine that cannot start or load is a result, not an invalid run. The pool shrinks as the
+    # data grows (fewer, slower executions per trial), which keeps the oracle's work near the scale suite's.
+    **{f'capacity-{rows // 1_000_000}m': dict(
+        title=f'Capacity: {rows // 1_000_000}M sales rows on the given machine, 8 clients', sales_rows=rows,
+        clients=(8,), pool=24_000_000_000 // rows, capacity=True, engines=('postgres', 'duckdb', 'irdb', 'ramsql'))
+       for rows in (8_000_000, 16_000_000, 32_000_000)},
     'concurrency': dict(title='24 and 48 clients on the same 4 vCPUs', sales_rows=1_000_000, clients=(24, 48), pool=20000),
     'skew': dict(title='Skewed data: 80% of sales on 1% of customers, half in 3 stores', sales_rows=1_000_000,
                  clients=(8,), pool=20000, skew=True),
@@ -237,6 +252,9 @@ class MemoryWatch:
 IDLE = {}   # machine memory in use just before each engine started, set by the phases
 
 
+GEN_PY_ROWS = 4_000_000   # the largest data the CI suites ran gen.py for, before the oracle wrote larger data
+
+
 def release_memory(seconds=120):
     """Before RAMSQL starts: what still holds memory, then stop what the earlier engines left behind.
 
@@ -406,9 +424,17 @@ def summarize(records, profile, clients, pool, meta):
     issues, rows = [], []
     per = {}
     engine_issues = {}
+    capacity = {}
     for engine, record in records.items():
         start = len(issues)
         engine_issues[engine] = issues  # replaced below by this engine's own slice
+        if meta.get('capacity_suite'):
+            # Whether each engine can hold this data on this machine is the measurement: an engine that cannot start,
+            # load or finish is recorded with its reason. Wrong answers from the engines that ran still invalidate.
+            capacity[engine] = dict(ran=not record.get('error'), reason=record.get('error'))
+            if record.get('error'):
+                engine_issues[engine] = []
+                continue
         if record.get('error'):
             issues.append(f"{LABELS[engine]}: {record['error']}")
         if not record.get('checks_passed'):
@@ -476,8 +502,11 @@ def summarize(records, profile, clients, pool, meta):
     cold = {engine: record['cold']['result'] for engine, record in records.items()
             if (record.get('cold') or {}).get('result')}
     memory = {engine: record['memory'] for engine, record in records.items() if record.get('memory')}
+    if meta.get('capacity_suite') and not any(c['ran'] for c in capacity.values()):
+        valid = False
+        issues.append('no engine ran: the machine, not the engines, is the likely cause')
     return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
-                engine_issues=engine_issues, sources=sources, cold=cold, memory=memory,
+                engine_issues=engine_issues, sources=sources, cold=cold, memory=memory, capacity=capacity,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
 
@@ -529,6 +558,17 @@ def markdown(summary):
         lines += [f"| {LABELS[x]} | {c['qps']:,.1f} | {c['p99_ms']:.1f} |" for x, c in summary['cold'].items()]
     for engine, reason in summary.get('not_applicable', {}).items():
         lines += ['', f'{LABELS[engine]}: not run. {reason}.']
+    capacity = {e: c for e, c in summary.get('capacity', {}).items() if e in shown}
+    if capacity:
+        mem = summary.get('memory', {})
+        lines += ['', f"### Capacity: {summary['sales_rows']:,} sales rows on this machine "
+                      f"({summary.get('machine', {}).get('memory_gb', '?')} GB, {summary.get('machine', {}).get('cpus', '?')} CPUs)", '',
+                  '| Engine | Held the data and answered | Peak memory over idle (GB) | Why not |', '| --- | --- | ---: | --- |']
+        for e, c in capacity.items():
+            peak = (mem.get(e) or {}).get('peak_over_idle_gb')
+            why = '' if c['ran'] else ' '.join((c['reason'] or '').split())[-300:].replace('|', '/')
+            lines.append(f"| {LABELS[e]} | {'yes' if c['ran'] else '**no**'} | "
+                         f"{'-' if peak is None else f'{peak:.1f}'} | {why} |")
     memory = {e: m for e, m in summary.get('memory', {}).items() if e in shown}
     if memory:
         gb = lambda v: '-' if v is None else f'{v:.1f}'
@@ -621,21 +661,23 @@ def main():
         nonlocal generator
         shutil.rmtree(gen_root, ignore_errors=True)
         (gen_root / 'examples/bi').mkdir(parents=True)
-        text = (ROOT / 'examples/bi/gen.py').read_text(encoding='utf-8')
-        if a.sales_rows > 10_000_000:
-            # From ~20M rows every q08 grid cell of the chosen day has a sale, and the generator's own sanity check
-            # (some cell must be empty) stops it. q08 is a BI-suite query this suite never runs, and examples/ is a
-            # frozen reviewer input (ci/live_benchmark.py), so only this copy drops that half of the check.
-            strict = 'assert any(r[2] == 0 for r in rows) and any(r[2] > 0 for r in rows)'
-            if strict not in text:
-                raise RuntimeError('examples/bi/gen.py changed: review the q08 check relaxation')
-            text = text.replace(strict, 'assert any(r[2] > 0 for r in rows)')
-        (gen_root / 'examples/bi/gen.py').write_text(text, encoding='utf-8')
+        shutil.copy(ROOT / 'examples/bi/gen.py', gen_root / 'examples/bi/gen.py')
         bi.DATA = gen_root / 'build/bi'
-        bi.run([sys.executable, '-I', gen_root / 'examples/bi/gen.py', str(a.sales_rows)], OUT / 'generator.log')
-        if skew:   # the same rows, reassigned to hot customers and stores, before any engine loads them
-            cacheproof.write_sales(cacheproof.Data(a.sales_rows, skew=True), bi.DATA, gen_root / 'examples/bi/expected')
-            bi.log('sales files rewritten with skewed customers and stores')
+        # gen.py holds every sales row in Python lists (~180 bytes a row): above GEN_PY_ROWS it writes the dimension
+        # tables and the first GEN_PY_ROWS sales rows only, and the oracle, whose rows are the same functions of the id,
+        # streams all sales files. Its fingerprint of those first rows must equal the oracle's.
+        gen_rows = min(a.sales_rows, GEN_PY_ROWS)
+        bi.run([sys.executable, '-I', gen_root / 'examples/bi/gen.py', str(gen_rows)], OUT / 'generator.log')
+        expected = gen_root / 'examples/bi/expected'
+        if gen_rows < a.sales_rows or skew:
+            theirs = [int(v) for name in ('f_sales', 'f_sales2')
+                      for v in (expected / f'{name}.csv').read_text().splitlines()[1].split(',')]
+            if cacheproof.Data(a.sales_rows).fingerprint(gen_rows) != theirs:
+                raise RuntimeError('the numpy oracle does not reproduce the generator data')
+            # Skewed: the same rows, reassigned to hot customers and stores, before any engine loads them.
+            cacheproof.write_sales(cacheproof.Data(a.sales_rows, skew=skew), bi.DATA, expected)
+            bi.log(f'{a.sales_rows:,} sales rows written by the oracle' + (' (skewed)' if skew else '')
+                   + f'; gen.py data matches its first {gen_rows:,} rows')
         shutil.rmtree(workload, ignore_errors=True)
         generator = subprocess.Popen([sys.executable, ROOT / 'ci/cacheproof.py', workload, '--sales-rows',
                                       str(a.sales_rows), '--slices', str(slices + (1 if cold else 0)),
@@ -663,7 +705,8 @@ def main():
                 not_applicable=not_applicable, sales_rows=a.sales_rows, ramsql_version=version,
                 irdb_subquery_cache=irdb_cache('irdb'), postgres_image=bi.PG_IMAGE, host=bi.host_info(),
                 postgres_settings=bi.pg_settings(), postgres_indexes=bi.PG_INDEXES, clickhouse_image=bi.CH_IMAGE,
-                duckdb_version=bi.VERSIONS['duckdb']['python'], setups=SETUPS,
+                duckdb_version=bi.VERSIONS['duckdb']['python'], setups=SETUPS, capacity_suite=suite.get('capacity', False),
+                machine=dict(memory_gb=round(available_gb()[1], 1), cpus=len(os.sched_getaffinity(0))),
                 run_url=f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
                         f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
     records = {}
@@ -692,7 +735,7 @@ def main():
 
     profile, env = a.profile, {}
 
-    # Each phase waits for the workload generator (13 GB of oracle data at 50M rows) before it notes the idle memory
+    # Each phase waits for the workload generator (its scratch memory and page cache) before it notes the idle memory
     # and starts its engine, so the memory an engine holds is measured without the generator's.
     def idle(engine):
         workload_ready()

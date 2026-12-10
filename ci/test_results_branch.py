@@ -173,6 +173,37 @@ class EngineReuseTests(unittest.TestCase):
         self.assertIn('First seconds after loading', text)
         self.assertIn('Writes during the reads', text)
 
+    def test_capacity_records_an_engine_that_cannot_hold_the_data_and_still_rejects_wrong_answers(self):
+        b = cacheproof_benchmark
+        templates = {t.name: dict(qps=1.0, p50_ms=1.0) for t in b.cacheproof.TEMPLATES}
+        result = lambda qps, wrong=0: dict(qps=qps, count=100, errors=0, wrong=wrong, verified=100, p99_ms=5.0,
+                                           exhausted=[], templates=templates, missing=[])
+        ran = lambda engine, qps, wrong=0: dict(engine=engine, checks_passed=True,
+                                                runs=[dict(trial=1, clients=8, result=result(qps, wrong))])
+        refused = 'RuntimeError: ramsql: startup needs 21.2 GiB of memory, but this machine grants 14.6 GiB'
+        meta = dict(suite='capacity-32m', suite_title='c', sales_rows=32_000_000, capacity_suite=True,
+                    machine=dict(memory_gb=15.6, cpus=4))
+        records = dict(duckdb=ran('duckdb', 30), ramsql=dict(engine='ramsql', error=refused))
+        summary = b.summarize(records, 'smoke', [8], 100, meta)
+        self.assertTrue(summary['valid'], summary['issues'])
+        self.assertEqual(summary['capacity'], dict(duckdb=dict(ran=True, reason=None),
+                                                   ramsql=dict(ran=False, reason=refused)))
+        text = b.markdown(summary)
+        self.assertIn('### Capacity: 32,000,000 sales rows on this machine (15.6 GB, 4 CPUs)', text)
+        self.assertIn('| RAMSQL | **no** | - | RuntimeError: ramsql: startup needs 21.2 GiB', text)
+        self.assertIn('| DuckDB | yes |', text)
+        records['duckdb'] = ran('duckdb', 30, wrong=3)
+        self.assertFalse(b.summarize(records, 'smoke', [8], 100, meta)['valid'], 'wrong answers still invalidate')
+        records['duckdb'] = dict(engine='duckdb', error='out of memory')
+        self.assertFalse(b.summarize(records, 'smoke', [8], 100, meta)['valid'], 'no engine ran at all')
+
+    def test_capacity_suites_keep_the_oracle_work_of_the_scale_suite(self):
+        suites = cacheproof_benchmark.SUITES
+        scale = suites['scale']['sales_rows'] * suites['scale']['pool']
+        for name in ('capacity-8m', 'capacity-16m', 'capacity-32m'):
+            self.assertTrue(suites[name]['capacity'])
+            self.assertEqual(suites[name]['sales_rows'] * suites[name]['pool'], scale, name)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -3,6 +3,7 @@ import csv
 from pathlib import Path
 import tempfile
 import unittest
+import unittest.mock
 
 try:
     import numpy  # noqa: F401
@@ -35,8 +36,9 @@ class CacheProofWorkload(unittest.TestCase):
         self.assertEqual(self.data[0], 20000)
         self.assertEqual(self.data[1], 20000 * 20001 // 2)
         product = (1 * 1103515245) % cacheproof.P % 2000 + 1
-        self.assertEqual(db.by_id['product'][0], product)
-        self.assertEqual(db.by_id['region'].tolist(), db.st_region[db.by_id['store']].tolist())
+        c = db.columns(0, db.n)
+        self.assertEqual(c['product'][0], product)
+        self.assertEqual(c['region'].tolist(), db.st_region[c['store']].tolist())
 
     def test_every_parameter_row_is_new_across_all_slices(self):
         for template in cacheproof.TEMPLATES:
@@ -82,11 +84,43 @@ class CacheProofWorkload(unittest.TestCase):
                     self.assertIn(f'check.{template.name}_{c}_{kind}.file=', text)
 
 
+@unittest.skipIf(cacheproof is None, 'numpy is not installed')
+class StreamedOracleMatchesTheReference(unittest.TestCase):
+    """The constant-memory oracle (chunks of a day-ordered copy on disk, cubes, rows computed from their ids) gives
+    exactly the complete answers of the original in-memory oracle, kept in ci/cacheproof_reference.py."""
+
+    def check(self, skew):
+        import random
+        import cacheproof_reference as reference
+        rows = 30_000
+        with unittest.mock.patch.object(cacheproof, 'CHUNK', 1000):   # every window spans many chunks
+            new = cacheproof.Data(rows, skew)
+        old = reference.Data(rows, skew)
+        self.assertEqual(new.fingerprint(), old.fingerprint())
+        cacheproof._DB = reference._DB = new
+        try:
+            for index, template in enumerate(cacheproof.TEMPLATES):
+                rng = random.Random(index)
+                for _ in range(40):
+                    params = cacheproof.t_id_range(rng, rows) if template.params is None else template.params(rng)
+                    with unittest.mock.patch.object(cacheproof, 'CHUNK', 1000):
+                        got = template.oracle(new, params)
+                    self.assertEqual(got, reference.TEMPLATES[index].oracle(old, params), (template.name, params))
+        finally:
+            cacheproof._DB = reference._DB = None
+
+    def test_uniform_data(self):
+        self.check(False)
+
+    def test_skewed_data(self):
+        self.check(True)
+
+
 class SkewedWorkload(CacheProofWorkload):
     skew = True
 
     def test_most_sales_belong_to_the_hot_customers_and_stores(self):
-        c = cacheproof.Data(20000, skew=True).by_id
+        c = cacheproof.Data(20000, skew=True).columns(0, 20000)
         self.assertGreater((c['customer'] <= cacheproof.HOT_CUSTOMERS).mean(), 0.75)
         self.assertGreater((c['store'] <= cacheproof.HOT_STORES).mean(), 0.45)
 

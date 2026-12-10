@@ -335,10 +335,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [mix, scale, concurrency, skew, writes]
+        # capacity-*: how much data each engine holds and answers on this runner; one that cannot is a result.
+        suite: [mix, scale, concurrency, skew, writes, capacity-8m, capacity-16m, capacity-32m]
     if: github.event_name != 'workflow_dispatch' || !inputs.paired_only
     runs-on: ${{ vars.RAMSQL_BENCHMARK_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 150
+    timeout-minutes: ${{ startsWith(matrix.suite, 'capacity') && 300 || 150 }}
     # Writes the per-engine results to the benchmark-results branch, so an engine whose inputs did not change is not run again.
     permissions:
       contents: write
@@ -349,6 +350,11 @@ jobs:
       # Pull requests from forks get a read-only token: they measure everything and store nothing.
       STORE: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'true' || 'false' }}
     steps:
+      - name: Disk for the capacity suites (CSV files, PostgreSQL, IRDB and DuckDB data, the oracle's copy)
+        if: startsWith(matrix.suite, 'capacity')
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}

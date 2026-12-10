@@ -43,12 +43,22 @@ DATE_KEYS = np.array([(lambda d: d.year * 10000 + d.month * 100 + d.day)(date(20
                       for i in range(N_DAYS)], dtype=np.int64)
 
 
-class Data:
-    """The BI data, regenerated with numpy from the formulas of examples/bi/gen.py."""
+CHUNK = 1 << 20   # rows per streamed chunk: the oracle's memory does not grow with the data
+# The day-ordered copy on disk, in the smallest exact types (amounts stay below 7 x 20,099 cents).
+STORED = dict(day=np.int16, store=np.int16, product=np.int16, customer=np.int32, qty=np.int8, disc=np.int8,
+              amount=np.int32, cost=np.int32, region=np.int8, cat=np.int8)
 
-    def __init__(self, n, skew=False):
+
+class Data:
+    """The BI data, regenerated with numpy from the formulas of examples/bi/gen.py.
+
+    Every sales column is a function of the row id, so rows are computed in chunks (columns) and never held whole.
+    Answers read a day-ordered copy written once to disk (`directory`, ~22 bytes a row), a contiguous slice per date
+    window, in chunks of CHUNK rows; the per-customer monthly totals of c14 are a small cube. Memory stays at a few
+    hundred MB at any row count; the copy on disk sits in the page cache, which the OS can reclaim."""
+
+    def __init__(self, n, skew=False, directory=None):
         self.n, self.skew = n, skew
-        i = np.arange(1, n + 1, dtype=np.int64)
         prod = np.arange(N_PRODUCTS + 1, dtype=np.int64)
         price = 100 + (prod * 7919) % 20000
         self.p_cat = (prod * 13) % N_CATS + 1
@@ -68,50 +78,146 @@ class Data:
         self.d_yr = np.array([d.year for d in days])
         self.d_mon = np.array([d.month for d in days])
         self.d_weekend = np.array([1 if d.isoweekday() >= 6 else 0 for d in days])
+        self.directory, self.by_day, self._fingerprint = directory, None, None
 
+    def columns(self, lo, hi):
+        """Sales rows with lo < id <= hi, computed from the id."""
+        i = np.arange(lo + 1, hi + 1, dtype=np.int64)
         product = (i * 1103515245) % P % N_PRODUCTS + 1
         qty = (i * 1226874159) % P % 7 + 1
         disc = (i * 630360016) % P % 6 * 5
         cols = dict(id=i, day=(i * 1583458089) % P % N_DAYS, store=(i * 950706376) % P % N_STORES + 1,
                     product=product, customer=(i * 742938285) % P % N_CUSTOMERS + 1, qty=qty, disc=disc,
-                    amount=qty * price[product] * (100 - disc) // 100, cost=qty * self.p_cost[product])
-        if skew:
+                    amount=qty * self.p_price[product] * (100 - disc) // 100, cost=qty * self.p_cost[product])
+        if self.skew:
             hot = (i * 1043618065) % P % 100
             cols['customer'] = np.where(hot < 80, cols['customer'] % HOT_CUSTOMERS + 1, cols['customer'])
             hot = (i * 1356472631) % P % 100
             cols['store'] = np.where(hot < 50, cols['store'] % HOT_STORES + 1, cols['store'])
         cols['region'] = self.st_region[cols['store']]
         cols['cat'] = self.p_cat[product]
-        # Rows in id order (range probes) and in day order (every date window is one contiguous slice).
-        self.by_id = cols
-        order = np.argsort(cols['day'], kind='stable')
-        self.by_day = {k: v[order] for k, v in cols.items()}
-        self.day_start = np.searchsorted(self.by_day['day'], np.arange(N_DAYS + 1))
-        order = np.argsort(cols['customer'], kind='stable')
-        self.by_cust = {k: v[order] for k, v in cols.items()}
-        self.cust_start = np.searchsorted(self.by_cust['customer'], np.arange(N_CUSTOMERS + 2))
+        return cols
 
-    def fingerprint(self):
-        """Matches expected/f_sales.csv and f_sales2.csv of examples/bi/gen.py for the same row count."""
-        c = self.by_id
-        return [int(x) for x in (self.n, c['id'].sum(), DATE_KEYS[c['day']].sum(), c['store'].sum(),
-                                 c['product'].sum(), c['customer'].sum(), c['qty'].sum(), c['disc'].sum(),
-                                 c['amount'].sum(), c['cost'].sum())]
+    def chunks(self, n=None):
+        n = self.n if n is None else n
+        for lo in range(0, n, CHUNK):
+            yield self.columns(lo, min(lo + CHUNK, n))
 
-    def window(self, d0, d1):
-        """Sales rows with d0 <= day index <= d1."""
-        lo, hi = self.day_start[d0], self.day_start[d1 + 1]
-        return {k: v[lo:hi] for k, v in self.by_day.items()}
+    def fingerprint(self, n=None):
+        """Matches expected/f_sales.csv and f_sales2.csv of examples/bi/gen.py for the same row count; n: the first n
+        rows only (gen.py's own data when it was run for fewer rows)."""
+        if n is not None and n != self.n:
+            return fingerprint_of(self.chunks(n), n)
+        if self._fingerprint is None:
+            self._fingerprint = fingerprint_of(self.chunks(), self.n)
+        return list(self._fingerprint)
+
+    def prepare(self):
+        """Builds what the answers read, once: before worker processes fork, so they share it."""
+        if self.by_day is None:
+            self._build(self.directory)
+        return self
+
+    def _build(self, store):
+        import tempfile
+        import shutil
+        import weakref
+        if store is None:
+            store = tempfile.mkdtemp(prefix='cacheproof-oracle-')
+            weakref.finalize(self, shutil.rmtree, store, True)
+        store = Path(store)
+        store.mkdir(parents=True, exist_ok=True)
+        # Pass 1: rows per day (where each day's slice starts) and the c14 cube.
+        per_day = np.zeros(N_DAYS, dtype=np.int64)
+        months = (N_CUSTOMERS + 1) * 24
+        self.cust_n = np.zeros(months, dtype=np.int64)
+        self.cust_amount = np.zeros(months, dtype=np.int64)
+        for c in self.chunks():
+            per_day += np.bincount(c['day'], minlength=N_DAYS)
+            key = c['customer'] * 24 + (self.d_yr[c['day']] - 2025) * 12 + self.d_mon[c['day']] - 1
+            n, s = group_sums(key, months, c['amount'])
+            self.cust_n += n
+            self.cust_amount += s
+        self.day_start = np.concatenate([[0], np.cumsum(per_day)])
+        # Pass 2: every chunk's rows into their days' slices, in id order within a day.
+        self.by_day = {k: np.lib.format.open_memmap(store / f'{k}.npy', mode='w+', dtype=t, shape=(self.n,))
+                       for k, t in STORED.items()}
+        cursor = self.day_start[:-1].copy()
+        for c in self.chunks():
+            order = np.argsort(c['day'], kind='stable')
+            day = c['day'][order]
+            count = np.bincount(day, minlength=N_DAYS)
+            first = np.concatenate([[0], np.cumsum(count)])[:-1]
+            dest = cursor[day] + np.arange(len(day)) - first[day]
+            for k, column in self.by_day.items():
+                column[dest] = c[k][order]
+            cursor += count
+        for column in self.by_day.values():
+            column.flush()
+
+    def window_chunks(self, d0, d1):
+        """Sales rows with d0 <= day index <= d1, as int64 columns in chunks of at most CHUNK rows (at least one,
+        possibly empty)."""
+        self.prepare()
+        lo, hi = int(self.day_start[d0]), int(self.day_start[d1 + 1])
+        for start in range(lo, max(hi, lo + 1), CHUNK):
+            yield _Chunk(self.by_day, start, min(start + CHUNK, hi))
+
+    def group(self, d0, d1, select, size):
+        """Over the window: [COUNT(*), SUM(v) for each v] per integer key in [0, size), exact int64 arrays.
+        select(w) returns (mask, keys, [values]) for one chunk w."""
+        total = None
+        for w in self.window_chunks(d0, d1):
+            mask, keys, values = select(w)
+            part = group_sums(keys[mask], size, *(v[mask] for v in values))
+            total = part if total is None else [a + b for a, b in zip(total, part)]
+        return total
+
+
+def fingerprint_of(chunks, n):
+    sums = [0] * 9
+    for c in chunks:
+        for k, v in enumerate((c['id'], DATE_KEYS[c['day']], c['store'], c['product'], c['customer'], c['qty'],
+                               c['disc'], c['amount'], c['cost'])):
+            sums[k] += int(v.sum())
+    return [n] + sums
+
+
+class _Chunk(dict):
+    """One chunk of the day-ordered copy: a column is read and widened to int64 only when a template uses it."""
+
+    def __init__(self, columns, start, end):
+        super().__init__()
+        self.columns, self.start, self.end = columns, start, end
+
+    def __missing__(self, name):
+        value = self[name] = np.asarray(self.columns[name][self.start:self.end], dtype=np.int64)
+        return value
+
+
+def group_sums(keys, size, *values):
+    """[COUNT(*), SUM(v)...] per key in [0, size). float64 bincounts are exact while a chunk's partial sums stay below
+    2**53: a chunk of 2**20 rows sums to under 2**38."""
+    out = [np.bincount(keys, minlength=size).astype(np.int64)]
+    for v in values:
+        out.append(np.rint(np.bincount(keys, weights=v.astype(np.float64), minlength=size)).astype(np.int64))
+    return out
+
+
+def present(count, *sums, offset=0):
+    """(key, sum...) rows for the keys that have rows, in key order."""
+    return [(int(k) + offset, *(int(s[k]) for s in sums)) for k in np.nonzero(count)[0]]
 
 
 def write_sales(db, build, expected, chunk=1_000_000):
     """The sales files of examples/bi/gen.py, regenerated from db (skewed), and their two fingerprint results."""
-    c = db.by_id
-    table = np.stack([c['id'], DATE_KEYS[c['day']], c['store'], c['product'], c['customer'], c['qty'], c['disc'],
-                      c['amount'], c['cost']], axis=1)
-    np.savetxt(Path(build) / 'sales.csv', table, fmt='%d', delimiter=',')
-    for k, lo in enumerate(range(0, db.n, chunk)):
-        np.savetxt(Path(build) / f'sales_{k}.csv', table[lo:lo + chunk], fmt='%d', delimiter=',')
+    with open(Path(build) / 'sales.csv', 'w') as whole:
+        for k, lo in enumerate(range(0, db.n, chunk)):
+            c = db.columns(lo, min(lo + chunk, db.n))
+            table = np.stack([c['id'], DATE_KEYS[c['day']], c['store'], c['product'], c['customer'], c['qty'],
+                              c['disc'], c['amount'], c['cost']], axis=1)
+            np.savetxt(whole, table, fmt='%d', delimiter=',')
+            np.savetxt(Path(build) / f'sales_{k}.csv', table, fmt='%d', delimiter=',')
     f = db.fingerprint()
     write_csv(Path(expected) / 'f_sales.csv', ['row_count', 'sum_id', 'sum_date_key', 'sum_store', 'sum_product'],
               [f[:5]])
@@ -168,10 +274,9 @@ def t_grid(rng):
 
 
 def o_grid(db, p):
-    w = db.window(p['d0'], p['d1'])
-    m = (w['qty'] >= p['qmin']) & (w['disc'] <= p['dmax'])
-    have = {k: (a, b) for k, a, b in exact_groups(w['region'][m] * 100 + w['cat'][m], None, w['amount'][m])}
-    return [(k, *have.get(k, (0, 0))) for k in sorted(r * 100 + c for r in range(1, 7) for c in range(1, N_CATS + 1))]
+    n, rev = db.group(p['d0'], p['d1'], lambda w: ((w['qty'] >= p['qmin']) & (w['disc'] <= p['dmax']),
+                                                   w['region'] * 100 + w['cat'], [w['amount']]), 700)
+    return [(k, int(n[k]), int(rev[k])) for k in sorted(r * 100 + c for r in range(1, 7) for c in range(1, N_CATS + 1))]
 
 
 def t_store_pivot(rng):
@@ -183,12 +288,11 @@ def t_store_pivot(rng):
 
 
 def o_store_pivot(db, p):
-    w = db.window(p['d0'], p['d1'])
-    m = (np.isin(w['region'], [p['r1'], p['r2']]) & (w['store'] >= p['s0']) & (w['store'] <= p['s1'])
-         & (w['disc'] <= p['dmax']) & (w['qty'] >= p['qmin']))
-    a = np.where(w['disc'][m] >= 10, w['amount'][m], 0)
-    b = np.where(w['qty'][m] > 4, w['cost'][m], 0)
-    return exact_groups(w['store'][m], a, b)
+    def select(w):
+        m = (np.isin(w['region'], [p['r1'], p['r2']]) & (w['store'] >= p['s0']) & (w['store'] <= p['s1'])
+             & (w['disc'] <= p['dmax']) & (w['qty'] >= p['qmin']))
+        return m, w['store'], [np.where(w['disc'] >= 10, w['amount'], 0), np.where(w['qty'] > 4, w['cost'], 0)]
+    return present(*db.group(p['d0'], p['d1'], select, N_STORES + 1))
 
 
 def t_margin_top(rng):
@@ -197,9 +301,9 @@ def t_margin_top(rng):
 
 
 def o_margin_top(db, p):
-    w = db.window(p['d0'], p['d1'])
-    m = (db.cu_segment[w['customer']] == SEGMENTS.index(p['seg'])) & (db.p_launch[w['product']] >= p['ly'])
-    rows = exact_groups(w['product'][m], w['amount'][m] - w['cost'][m], w['qty'][m])
+    rows = present(*db.group(p['d0'], p['d1'], lambda w: (
+        (db.cu_segment[w['customer']] == SEGMENTS.index(p['seg'])) & (db.p_launch[w['product']] >= p['ly']),
+        w['product'], [w['amount'] - w['cost'], w['qty']]), N_PRODUCTS + 1))
     rows.sort(key=lambda r: (-r[1], r[0]))
     return sorted(rows[:25])
 
@@ -211,14 +315,9 @@ def t_having(rng):
 
 
 def o_having(db, p):
-    w = db.window(p['d0'], p['d1'])
-    m = (w['customer'] >= p['c0']) & (w['customer'] <= p['c1'])
-    totals = np.bincount(w['customer'][m] - p['c0'], weights=w['amount'][m].astype(np.float64),
-                         minlength=p['c1'] - p['c0'] + 1)
-    # float64 sums are exact below 2**53; recompute the few qualifying groups in integers anyway.
-    keys = np.nonzero(totals > p['thr'] - 1)[0] + p['c0']
-    sel = m & np.isin(w['customer'], keys)
-    return [r for r in exact_groups(w['customer'][sel], w['amount'][sel], None) if r[1] > p['thr']]
+    n, total = db.group(p['d0'], p['d1'], lambda w: ((w['customer'] >= p['c0']) & (w['customer'] <= p['c1']),
+                                                     w['customer'] - p['c0'], [w['amount']]), p['c1'] - p['c0'] + 1)
+    return [(k, a, b) for k, a, b in present(n, total, n, offset=p['c0']) if a > p['thr']]
 
 
 def t_nested_in(rng):
@@ -229,11 +328,13 @@ def t_nested_in(rng):
 
 
 def o_nested_in(db, p):
-    w = db.window(p['d0'], p['d1'])
-    price = db.p_price[w['product']]
-    m = ((price >= p['p0']) & (price <= p['p1']) & (db.c_dept[w['cat']] == DEPTS.index(p['dept']))
-         & (db.cu_signup[w['customer']] >= p['y0']) & (db.cu_country[w['customer']] == COUNTRIES.index(p['country'])))
-    return exact_groups(w['region'][m], None, w['amount'][m])
+    # The IN lists are dimension attributes: decide them once per product and customer, then look rows up.
+    price = db.p_price
+    products = (price >= p['p0']) & (price <= p['p1']) & (db.c_dept[db.p_cat] == DEPTS.index(p['dept']))
+    customers = (db.cu_signup >= p['y0']) & (db.cu_country == COUNTRIES.index(p['country']))
+    n, rev = db.group(p['d0'], p['d1'], lambda w: (products[w['product']] & customers[w['customer']],
+                                                   w['region'], [w['amount']]), 7)
+    return present(n, n, rev)
 
 
 def t_churn(rng):
@@ -245,8 +346,10 @@ def t_churn(rng):
 
 def o_churn(db, p):
     bought = np.zeros(N_CUSTOMERS + 1, dtype=bool)
-    bought[db.window(p['a0'], p['a1'])['customer']] = True
-    bought[db.window(p['b0'], p['b1'])['customer']] = False
+    for w in db.window_chunks(p['a0'], p['a1']):
+        bought[w['customer']] = True
+    for w in db.window_chunks(p['b0'], p['b1']):
+        bought[w['customer']] = False
     ids = np.nonzero(bought[p['c0']:p['c1'] + 1])[0].astype(np.int64) + p['c0']
     return exact_groups(db.cu_signup[ids], None, ids)
 
@@ -259,9 +362,8 @@ def t_before_after(rng):
 def o_before_after(db, p):
     out = []
     for lo, hi in ((p['d0'], p['cut'] - 1), (p['cut'], p['d1'])):
-        w = db.window(lo, hi)
-        m = w['store'] <= p['smax']
-        out.append({k: a for k, a, _ in exact_groups(w['cat'][m], w['amount'][m], None)})
+        n, rev = db.group(lo, hi, lambda w: (w['store'] <= p['smax'], w['cat'], [w['amount']]), N_CATS + 1)
+        out.append({k: a for k, a in present(n, rev)})
     before, after = out
     return [(k, before[k], after[k]) for k in sorted(set(before) & set(after))]
 
@@ -272,10 +374,15 @@ def t_share(rng):
 
 
 def o_share(db, p):
-    w = db.window(p['d0'], p['d1'])
-    total = int(w['amount'].sum())
-    m = db.p_brand[w['product']] == int(p['brand'][6:])
-    return [r for r in exact_groups(w['product'][m], w['amount'][m], None) if r[1] * SHARE_DEN > total]
+    brand = int(p['brand'][6:])
+    total = 0
+
+    def select(w):
+        nonlocal total
+        total += int(w['amount'].sum())
+        return db.p_brand[w['product']] == brand, w['product'], [w['amount']]
+    n, rev = db.group(p['d0'], p['d1'], select, N_PRODUCTS + 1)
+    return [r for r in present(n, rev, n) if r[1] * SHARE_DEN > total]
 
 
 def t_union(rng):
@@ -284,13 +391,13 @@ def t_union(rng):
 
 
 def o_union(db, p):
-    c = db.by_day
-    days = (db.d_weekend == 1) & (db.d_mon == p['mon'])
-    m = days[c['day']] & (c['qty'] >= p['qmin'])
-    first = exact_groups(c['cat'][m], None, c['amount'][m])
-    w = db.window(p['d0'], p['d1'])
-    m = w['disc'] == p['disc']
-    second = exact_groups(100 + w['region'][m], None, w['cost'][m])
+    n, rev = np.zeros(N_CATS + 1, dtype=np.int64), np.zeros(N_CATS + 1, dtype=np.int64)
+    for day in np.nonzero((db.d_weekend == 1) & (db.d_mon == p['mon']))[0]:   # each such day is its own slice
+        dn, drev = db.group(day, day, lambda w: (w['qty'] >= p['qmin'], w['cat'], [w['amount']]), N_CATS + 1)
+        n, rev = n + dn, rev + drev
+    first = present(n, n, rev)
+    n, cost = db.group(p['d0'], p['d1'], lambda w: (w['disc'] == p['disc'], w['region'], [w['cost']]), 7)
+    second = present(n, n, cost, offset=100)
     return sorted(first + second)
 
 
@@ -300,12 +407,12 @@ def t_day_grid(rng):
 
 
 def o_day_grid(db, p):
-    w = db.window(p['d0'], p['d1'])
-    m = (db.st_size[w['store']] == SIZES.index(p['sz'])) & (w['customer'] <= p['cmax'])
-    key = lambda day, region: (DATE_KEYS[day] - 20250000) * 10 + region
-    have = {k: (a, b) for k, a, b in exact_groups(key(w['day'][m], w['region'][m]), None, w['amount'][m])}
-    return [(int(k), *have.get(int(k), (0, 0))) for k in sorted(key(d, r) for d in range(p['d0'], p['d1'] + 1)
-                                                               for r in range(1, 7))]
+    d0, d1 = p['d0'], p['d1']
+    n, rev = db.group(d0, d1, lambda w: ((db.st_size[w['store']] == SIZES.index(p['sz'])) & (w['customer'] <= p['cmax']),
+                                         (w['day'] - d0) * 7 + w['region'], [w['amount']]), (d1 - d0 + 1) * 7)
+    # Date keys grow with the day and regions are below 10, so (day, region) order is key order.
+    return [(int((DATE_KEYS[d] - 20250000) * 10 + r), int(n[(d - d0) * 7 + r]), int(rev[(d - d0) * 7 + r]))
+            for d in range(d0, d1 + 1) for r in range(1, 7)]
 
 
 def t_star(rng):
@@ -315,13 +422,16 @@ def t_star(rng):
 
 
 def o_star(db, p):
-    c = db.by_day
-    lo, hi = (0, db.day_start[365]) if p['yr'] == 2025 else (db.day_start[365], db.n)
-    c = {k: v[lo:hi] for k, v in c.items()}
-    m = ((db.c_dept[c['cat']] == DEPTS.index(p['dept'])) & (db.st_size[c['store']] == SIZES.index(p['sz']))
-         & (db.cu_country[c['customer']] == COUNTRIES.index(p['country']))
-         & (c['customer'] >= p['c0']) & (c['customer'] <= p['c1']))
-    return exact_groups(db.d_mon[c['day'][m]], None, c['amount'][m])
+    d0, d1 = (0, 364) if p['yr'] == 2025 else (365, N_DAYS - 1)
+    # Each dimension's filter decided once per member, then one lookup per row and dimension.
+    cats = db.c_dept == DEPTS.index(p['dept'])
+    stores = db.st_size == SIZES.index(p['sz'])
+    customers = db.cu_country == COUNTRIES.index(p['country'])
+    customers[:p['c0']] = False
+    customers[p['c1'] + 1:] = False
+    n, rev = db.group(d0, d1, lambda c: (customers[c['customer']] & stores[c['store']] & cats[c['cat']],
+                                         db.d_mon[c['day']], [c['amount']]), 13)
+    return present(n, n, rev)
 
 
 def t_distinct(rng):
@@ -330,13 +440,13 @@ def t_distinct(rng):
 
 
 def o_distinct(db, p):
-    w = db.window(p['d0'], p['d1'])
-    m = (w['cat'] == p['cat']) & (w['qty'] <= p['qmax'])
-    rows = []
-    for region in np.unique(w['region'][m]):
-        r = m & (w['region'] == region)
-        rows.append((int(region), int(len(np.unique(w['customer'][r]))), int(r.sum())))
-    return rows
+    seen = np.zeros((7, N_CUSTOMERS + 1), dtype=bool)   # which customers bought, per region
+    n = np.zeros(7, dtype=np.int64)
+    for w in db.window_chunks(p['d0'], p['d1']):
+        m = (w['cat'] == p['cat']) & (w['qty'] <= p['qmax'])
+        seen[w['region'][m], w['customer'][m]] = True
+        n += np.bincount(w['region'][m], minlength=7)
+    return [(int(r), int(seen[r].sum()), int(n[r])) for r in np.nonzero(n)[0]]
 
 
 def t_id_range(rng, n):
@@ -345,10 +455,9 @@ def t_id_range(rng, n):
 
 
 def o_id_range(db, p):
-    c = db.by_id
-    s = slice(p['i0'] - 1, p['i1'])
-    m = c['qty'][s] >= p['qmin']
-    return exact_groups(c['disc'][s][m], None, c['amount'][s][m])
+    c = db.columns(p['i0'] - 1, min(p['i1'], db.n))   # computed from the ids: nothing stored
+    m = c['qty'] >= p['qmin']
+    return exact_groups(c['disc'][m], None, c['amount'][m])
 
 
 def t_customer(rng):
@@ -358,10 +467,9 @@ def t_customer(rng):
 
 
 def o_customer(db, p):
-    lo, hi = db.cust_start[p['cust']], db.cust_start[p['cust'] + 1]
-    day = db.by_cust['day'][lo:hi]
-    m = db.d_yr[day] == p['yr']
-    return exact_groups(db.d_mon[day[m]], None, db.by_cust['amount'][lo:hi][m])
+    lo = p['cust'] * 24 + (p['yr'] - 2025) * 12   # the customer's 12 months of that year in the cube
+    db.prepare()
+    return present(db.cust_n[lo:lo + 12], db.cust_n[lo:lo + 12], db.cust_amount[lo:lo + 12], offset=1)
 
 
 SHARE_DEN = 2000   # products with more than 1/2000 of the window's revenue
@@ -559,7 +667,7 @@ def generate(out, sales_rows, slices, pool, seed=20261207, workers=None, skew=Fa
     for sub in ('sql', 'params', 'expected'):
         (out / sub).mkdir(parents=True, exist_ok=True)
     global _DB
-    db = _DB = Data(sales_rows, skew)
+    db = _DB = Data(sales_rows, skew).prepare()   # its day-ordered copy is in a temporary directory, removed with it
     (out / 'expected/ok.csv').write_text('ok\n1\n')
     checks = []
     for template in TEMPLATES:
@@ -615,8 +723,8 @@ def main():
     ap.add_argument('--slices', type=int, required=True, help='disjoint parameter pools, one per timed run')
     ap.add_argument('--pool', type=int, required=True, help='parameter rows per template and slice')
     ap.add_argument('--skew', action='store_true', help='skewed customers and stores (see the module docstring)')
-    ap.add_argument('--workers', type=int, help='oracle processes (default: one per CPU); each needs scratch memory '
-                                                'proportional to the data')
+    ap.add_argument('--workers', type=int, help='oracle processes (default: one per CPU); each needs a few hundred MB '
+                                                'of scratch memory, whatever the row count')
     a = ap.parse_args()
     data = generate(a.out, a.sales_rows, a.slices, a.pool, workers=a.workers, skew=a.skew)
     (a.out / 'data-fingerprint.json').write_text(json.dumps(data) + '\n')
