@@ -515,6 +515,15 @@ SHORT = {'ramsql': 'RAMSQL', 'postgres': 'PG', 'duckdb': 'DuckDB', 'clickhouse':
          'irdb-nocache': 'IRDB no cache'}
 
 
+def capacity_reason(reason):
+    """The part of an engine's failure that says why, on one line: RAMSQL's own startup refusal ("startup needs N GiB
+    ... grants M GiB") when there is one, else the end of the error."""
+    text = ' '.join((reason or '').replace('%0A', ' ').split())
+    start = text.find('startup needs')
+    text = text[start:].split(' Lower --table-rows')[0][:200] if start >= 0 else text[-300:]
+    return text.replace('|', '/')
+
+
 def reference_names(summary):
     names = [LABELS[r] for r in REFERENCES if r not in summary.get('not_applicable', {})]
     return ' and '.join(names) if len(names) < 3 else ', '.join(names[:-1]) + ' and ' + names[-1]
@@ -566,7 +575,7 @@ def markdown(summary):
                   '| Engine | Held the data and answered | Peak memory over idle (GB) | Why not |', '| --- | --- | ---: | --- |']
         for e, c in capacity.items():
             peak = (mem.get(e) or {}).get('peak_over_idle_gb')
-            why = '' if c['ran'] else ' '.join((c['reason'] or '').split())[-300:].replace('|', '/')
+            why = capacity_reason(c['reason']) if not c['ran'] else ''
             lines.append(f"| {LABELS[e]} | {'yes' if c['ran'] else '**no**'} | "
                          f"{'-' if peak is None else f'{peak:.1f}'} | {why} |")
     memory = {e: m for e, m in summary.get('memory', {}).items() if e in shown}

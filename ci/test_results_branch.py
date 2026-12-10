@@ -180,7 +180,11 @@ class EngineReuseTests(unittest.TestCase):
                                            exhausted=[], templates=templates, missing=[])
         ran = lambda engine, qps, wrong=0: dict(engine=engine, checks_passed=True,
                                                 runs=[dict(trial=1, clients=8, result=result(qps, wrong))])
-        refused = 'RuntimeError: ramsql: startup needs 21.2 GiB of memory, but this machine grants 14.6 GiB'
+        refused = ('RuntimeError: server on port 5433 exited before accepting connections (exit code 1); server '
+                   'output:\nramsql: startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants '
+                   '14.71 GiB: 14.96 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, '
+                   '--result-rows or --max-clients, start with --capacity auto to size every budget from this '
+                   'machine, or free memory.\nerror: BudgetExceeded')
         meta = dict(suite='capacity-32m', suite_title='c', sales_rows=32_000_000, capacity_suite=True,
                     machine=dict(memory_gb=15.6, cpus=4))
         records = dict(duckdb=ran('duckdb', 30), ramsql=dict(engine='ramsql', error=refused))
@@ -190,7 +194,8 @@ class EngineReuseTests(unittest.TestCase):
                                                    ramsql=dict(ran=False, reason=refused)))
         text = b.markdown(summary)
         self.assertIn('### Capacity: 32,000,000 sales rows on this machine (15.6 GB, 4 CPUs)', text)
-        self.assertIn('| RAMSQL | **no** | - | RuntimeError: ramsql: startup needs 21.2 GiB', text)
+        self.assertIn('| RAMSQL | **no** | - | startup needs 19.44 GiB (20880912384 bytes) of memory, but this '
+                      'machine grants 14.71 GiB: 14.96 GiB available, 0.25 GiB kept for the OS. |', text)
         self.assertIn('| DuckDB | yes |', text)
         records['duckdb'] = ran('duckdb', 30, wrong=3)
         self.assertFalse(b.summarize(records, 'smoke', [8], 100, meta)['valid'], 'wrong answers still invalidate')
