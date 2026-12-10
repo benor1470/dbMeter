@@ -194,7 +194,8 @@ class ProductionCampaign(Campaign):
                 '--work-rows', '262144' if self.workload == 'analytics' else '65536', '--result-rows', '4096']
         if 'sales' in self.rows:
             argv += ['--tx-writes', '1048576']
-            if variant not in ('ramsql-row', 'ramsql-row-indexed'):
+            # Table banks (RAMSQL 0.5.0's default) pack sales by its schema and refuse --table-integral-words.
+            if variant not in ('ramsql-row', 'ramsql-row-indexed') and caps.get('table_banks') is not True:
                 argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables']))]
         if variant in ('ramsql-cached', 'ramsql-candidate-cached'):
             argv += ['--read-cache-bytes', str(64 << 20)]
