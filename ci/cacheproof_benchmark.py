@@ -827,7 +827,7 @@ def main():
     if 'ramsql' in to_run:
         phase('ramsql', ramsql_phase)
     records.update(cached)
-    if 'ramsql' in records:
+    if records.get('ramsql') is not None:   # None: RAMSQL could not hold the data (reported as such)
         meta['ramsql_storage'] = records['ramsql'].get('storage', meta.get('ramsql_storage'))
 
     summary = summarize(records, profile, clients, a.pool, meta)
