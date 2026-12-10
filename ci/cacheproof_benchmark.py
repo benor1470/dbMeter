@@ -731,7 +731,7 @@ def main():
         release_memory()
         attempts = meta['ramsql_attempts'] = []
         for storage in ('auto', 'compact'):
-            args, used = bi.ramsql_args(a.sales_rows, storage)
+            args, used = bi.ramsql_args(a.sales_rows, storage, read_only=not writers)
             if source.get('reactor_cpu_locality') is True:
                 # Locality pins one worker to each CPU the server may use, and RAMSQL refuses to start unless the
                 # counts match (ReactorLocalityNeedsOneCpuPerWorker): on a 4-vCPU runner that is the usual 4, on

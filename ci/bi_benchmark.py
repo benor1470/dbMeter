@@ -297,9 +297,13 @@ SALES_SLOT = 6           # sales is the 7th table created (load.ps1); all 9 of i
 SALES_INTEGRAL_WORDS = 9
 
 
-def ramsql_args(sales_rows, storage):
+def ramsql_args(sales_rows, storage, read_only=False):
     """Server arguments; storage 'dense' (default row storage), 'compact' (integer row banks for sales, ~4x less
-    memory) or 'auto' (dense if it fits this machine, else compact). Returns (args, storage used)."""
+    memory) or 'auto' (dense if it fits this machine, else compact). Returns (args, storage used).
+
+    By default RAMSQL keeps two row versions per row. Read-only workloads never write a second version of a sales
+    row, so they get one per row plus 64K: at 50M rows the default 100M versions is refused at CREATE TABLE ("out of
+    row versions for this table"; 40M rows with 80M versions is accepted), and the unused half costs memory."""
     binary = ramsql_binary()
     slots = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))['tables']
     budgets = list(RAMSQL_TABLE_ROWS)
@@ -308,6 +312,10 @@ def ramsql_args(sales_rows, storage):
     workers = min(8, len(os.sched_getaffinity(0)))
     args = ['--memory', '--insecure-local', '--port', str(PORTS['ramsql']), '--max-clients', str(RAMSQL_MAX_CLIENTS),
             '--workers', str(workers), '--work-rows', str(RAMSQL_WORK_ROWS), '--table-rows', ','.join(map(str, rows))]
+    if read_only:
+        versions = [max(2, count * 2) for count in rows]
+        versions[SALES_SLOT] = sales_rows + 65536
+        args += ['--table-versions', ','.join(map(str, versions))]
     words = [0] * slots
     words[SALES_SLOT] = SALES_INTEGRAL_WORDS
     compact = args + ['--table-integral-words', ','.join(map(str, words))]
