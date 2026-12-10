@@ -305,7 +305,8 @@ def ramsql_args(sales_rows, storage, read_only=False):
     row, so they get one per row plus 64K: at 50M rows the default 100M versions is refused at CREATE TABLE ("out of
     row versions for this table"; 40M rows with 80M versions is accepted), and the unused half costs memory."""
     binary = ramsql_binary()
-    slots = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))['tables']
+    caps = json.loads(subprocess.check_output([binary, '--capabilities'], text=True))
+    slots = caps['tables']
     budgets = list(RAMSQL_TABLE_ROWS)
     budgets[SALES_SLOT] = sales_rows
     rows = budgets + [64] * (slots - len(budgets))
@@ -319,6 +320,10 @@ def ramsql_args(sales_rows, storage, read_only=False):
     words = [0] * slots
     words[SALES_SLOT] = SALES_INTEGRAL_WORDS
     compact = args + ['--table-integral-words', ','.join(map(str, words))]
+    if caps.get('table_banks') is True:
+        # Table banks (RAMSQL 0.5.0's default) already pack sales by its schema and refuse
+        # --table-integral-words: the default arguments are the compact layout.
+        return args, 'typed'
     if storage == 'auto':
         fits = json.loads(subprocess.check_output([binary, '--machine-capacity'] + args, text=True)).get('startup_fits')
         storage = 'dense' if fits else 'compact'

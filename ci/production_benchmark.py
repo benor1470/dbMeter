@@ -187,8 +187,10 @@ class ProductionCampaign(Campaign):
                 '--table-versions', ','.join(map(str, versions)),
                 '--work-rows', '262144' if self.workload == 'analytics' else '65536', '--result-rows', '4096']
         if 'sales' in self.rows:
-            argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables'])),
-                     '--tx-writes', '1048576']
+            # Table banks (RAMSQL 0.5.0's default) size sales rows by schema and refuse --table-integral-words.
+            if caps.get('table_banks') is not True:
+                argv += ['--table-integral-words', ','.join('7' if index == 6 else '0' for index in range(caps['tables']))]
+            argv += ['--tx-writes', '1048576']
         self.report['ramsql_arguments'] = list(map(str, argv[1:]))
         self.save()
         with target.open('wb') as log, subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT) as process:

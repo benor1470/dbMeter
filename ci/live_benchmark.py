@@ -376,7 +376,10 @@ class Campaign:
                 for flag in capacity_flags:
                     index = argv.index(flag)
                     probe += argv[index:index + 2]
-                integral_words = integral_bank_words(self.ramsql_source, self.suite, capabilities['tables'])
+                # Table banks (RAMSQL 0.5.0's default) pack every table's rows by its schema and refuse the
+                # fixed integral-bank and mixed-bank layouts; the pinned strides only apply to older builds.
+                integral_words = (None if capabilities.get('table_banks') is True else
+                                  integral_bank_words(self.ramsql_source, self.suite, capabilities['tables']))
                 if integral_words is not None:
                     if capabilities.get('integral_version_banks') is not True:
                         raise RuntimeError('The pinned executable lacks integral version banks')
