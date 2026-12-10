@@ -39,7 +39,7 @@ def download(spec, target):
                 break
             except urllib.error.HTTPError as error:
                 if delay is None or error.code not in (429, 500, 502, 503, 504):
-                    raise
+                    raise RuntimeError(f"Download of {spec['url']} failed: HTTP {error.code}") from error
                 retry_after = error.headers.get('Retry-After', '')
                 if retry_after.isdecimal():
                     delay = max(delay, min(120, int(retry_after)))
