@@ -94,7 +94,7 @@ class ReleaseInputTests(unittest.TestCase):
         limited = HTTPError(url, 429, 'Too Many Requests', {'Retry-After': '5'}, None)
         spec = dict(url=url, sha256=hashlib.sha256(self.image).hexdigest())
         with patch('bootstrap.urllib.request.urlopen', side_effect=[limited, io.BytesIO(self.image)]) as open_url, \
-             patch('bootstrap.time.sleep') as sleep:
+             patch('bootstrap.random.uniform', return_value=0), patch('bootstrap.time.sleep') as sleep:
             path = download(spec, self.runtime / 'pinned.jar')
         self.assertEqual(path.read_bytes(), self.image)
         self.assertEqual(open_url.call_count, 2)

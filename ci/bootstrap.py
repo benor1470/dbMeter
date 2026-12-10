@@ -1,6 +1,7 @@
 """Checksum-verified benchmark dependencies; no benchmark engine code lives here."""
 import base64
 import hashlib
+import random
 import json
 import os
 from pathlib import Path
@@ -29,7 +30,9 @@ def digest(path):
 def download(spec, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
-        for delay in (2, 8, 32, None):
+        # Many jobs of one run start together and fetch the same GitHub archives; GitHub answers
+        # 429 for a while, so back off for up to about eight minutes, with jitter to spread retries.
+        for delay in (5, 15, 30, 60, 120, 240, None):
             try:
                 with urllib.request.urlopen(spec['url'], timeout=120) as response:
                     target.write_bytes(response.read())
@@ -40,7 +43,7 @@ def download(spec, target):
                 retry_after = error.headers.get('Retry-After', '')
                 if retry_after.isdecimal():
                     delay = max(delay, min(120, int(retry_after)))
-                time.sleep(delay)
+                time.sleep(delay + random.uniform(0, delay / 2))
     if digest(target) != spec['sha256']:
         raise ValueError(f'Checksum mismatch for {target.name}')
     return target
