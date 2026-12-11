@@ -83,7 +83,37 @@ class Tracker:
         return sum(value - self.base.get(pid, 0) for pid, value in self.seen.items())
 
 
-def load(props, env, size, clients, seconds, warmup, out, server_pids):
+TRACE_SCRIPT = '''cd /sys/kernel/tracing || cd /sys/kernel/debug/tracing
+echo 0 > tracing_on; echo > trace; echo 16384 > buffer_size_kb
+echo 1 > events/sched/sched_wakeup/enable; echo 1 > tracing_on; sleep 0.5
+echo 0 > tracing_on; echo 0 > events/sched/sched_wakeup/enable; cat trace; echo > trace'''
+
+
+def wakeups(java_pid):
+    """Half a second of sched_wakeup events (ftrace, sudo): for wakeups of dbMeter's load threads, by waker,
+    how many landed on the waker's own CPU."""
+    try:
+        trace = subprocess.run(['sudo', '-n', 'sh', '-c', TRACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    import re
+    pattern = re.compile(r'^\s*(.+?)-(\d+)\s+\[(\d+)\].*sched_wakeup: comm=(.*) pid=(\d+) prio=\d+ target_cpu=(\d+)')
+    tally = {}
+    for line in trace.splitlines():
+        match = pattern.match(line)
+        if not match or not match.group(4).startswith('dbmeter-worker'):
+            continue
+        waker = re.sub(r'\d+$', '', match.group(1).strip())[:24]
+        same = match.group(3).lstrip('0') == match.group(6).lstrip('0') or (int(match.group(3)) == int(match.group(6)))
+        entry = tally.setdefault(waker, [0, 0])
+        entry[0 if same else 1] += 1
+    result = {waker: dict(same_cpu=v[0], other_cpu=v[1]) for waker, v in sorted(tally.items(), key=lambda kv: -sum(kv[1]))[:6]}
+    if not result:
+        result['_none'] = dict(lines=len(trace.splitlines()))
+    return result
+
+
+def load(props, env, size, clients, seconds, warmup, out, server_pids, trace=False):
     argv = [lg.java(), '-Xms32m', '-Xmx256m', '-jar', str(ROOT / 'build/dbmeter.jar'), 'load', '--skip-setup',
             '-c', str(props), '--set', f'load.threads={clients}', '--set', f'load.warmup={warmup}s',
             '--set', f'load.duration={seconds}s', '--set', 'load.rampUp=0s', '--only', f's{size}_pk',
@@ -92,6 +122,7 @@ def load(props, env, size, clients, seconds, warmup, out, server_pids):
     server, java = Tracker(server_pids), Tracker(lambda: tree(client.pid))
     time.sleep(warmup + 0.5)
     server.start(); java.start()
+    traced = wakeups(client.pid) if trace else None
     total0, idle0, ctxt0 = machine()
     deadline = time.monotonic() + seconds - 1.0
     while time.monotonic() < deadline and client.poll() is None:
@@ -108,7 +139,7 @@ def load(props, env, size, clients, seconds, warmup, out, server_pids):
     return dict(qps=round(qps), errors=stats['errors'], p99_ms=stats.get('p99', None),
                 server_us=round(server.used() * 1e6 / queries, 2), client_us=round(java.used() * 1e6 / queries, 2),
                 idle_pct=round(100 * (idle1 - idle0) / max(1, total1 - total0), 1),
-                ctxt_per_q=round((ctxt1 - ctxt0) / queries, 2))
+                ctxt_per_q=round((ctxt1 - ctxt0) / queries, 2), **(dict(wakeups=traced) if traced is not None else {}))
 
 
 def ramsql_run(binary, extra, size, clients, seconds, warmup, work):
@@ -133,7 +164,7 @@ def ramsql_run(binary, extra, size, clients, seconds, warmup, work):
                             '-v', 'ON_ERROR_STOP=1'], stdin=data, check=True, stdout=subprocess.DEVNULL)
         env = dict(os.environ, RAMSQL_PORT=str(port), RAMSQL_LABEL='ramsql')
         return load(ROOT / 'examples/size-scaling/ramsql.properties', env, size, clients, seconds, warmup,
-                    Path(tempfile.mkdtemp(dir=work)), lambda: [server.pid])
+                    Path(tempfile.mkdtemp(dir=work)), lambda: [server.pid], trace=clients == 1)
     finally:
         server.terminate()
         server.wait(30)
@@ -196,7 +227,10 @@ def main():
     nice = resource.getrlimit(resource.RLIMIT_NICE)
     topology = subprocess.run(['lscpu', '-p=CPU,CORE,SOCKET'], capture_output=True, text=True).stdout
     cores = sorted({line.split(',')[1] for line in topology.splitlines() if line and not line.startswith('#')})
-    lines = [f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs on {len(cores)} cores), RLIMIT_NICE {nice}", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    kernel = subprocess.run(['uname', '-r'], capture_output=True, text=True).stdout.strip()
+    features = subprocess.run(['sudo', '-n', 'cat', '/sys/kernel/debug/sched/features'], capture_output=True, text=True).stdout.strip()
+    wakes = [f"- {r['engine']} ({r['clients']}): {json.dumps(r['wakeups'])}" for r in rows if r.get('wakeups')]
+    lines = [f"Kernel {kernel}; sched features: {features}", ''] + wakes + ['', f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs on {len(cores)} cores), RLIMIT_NICE {nice}", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     lines += [f"| {r['engine']} | {r['clients']} | {r['qps']:,} | {r['server_us']} | {r['client_us']} | {r['idle_pct']} | {r['ctxt_per_q']} |" for r in rows]
     (args.out / 'pk-probe.md').write_text('\n'.join(lines) + '\n')
     print('\n'.join(lines))
