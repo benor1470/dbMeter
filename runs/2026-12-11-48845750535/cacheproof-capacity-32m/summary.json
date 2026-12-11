@@ -1,0 +1,561 @@
+{
+  "schema": 1,
+  "profile": "qualification",
+  "policy": {
+    "trials": 3,
+    "ramp": 5,
+    "warmup": 15,
+    "duration": 60
+  },
+  "pool": 750,
+  "clients": [
+    8
+  ],
+  "valid": true,
+  "issues": [],
+  "engine_issues": {
+    "postgres": [],
+    "irdb": [],
+    "duckdb": [],
+    "ramsql": []
+  },
+  "sources": {
+    "postgres": null,
+    "irdb": null,
+    "duckdb": null,
+    "ramsql": null
+  },
+  "cold": {},
+  "memory": {
+    "postgres": {
+      "idle_used_gb": 1.084930419921875,
+      "loaded_used_gb": 4.191558837890625,
+      "used_gb": 5.9251251220703125,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.12697219848632812,
+      "held_after_load_gb": 3.10662841796875,
+      "peak_over_idle_gb": 4.8401947021484375
+    },
+    "irdb": {
+      "idle_used_gb": 1.2023849487304688,
+      "loaded_used_gb": 2.971485137939453,
+      "used_gb": 3.3725738525390625,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.12348175048828125,
+      "held_after_load_gb": 1.7691001892089844,
+      "peak_over_idle_gb": 2.1701889038085938
+    },
+    "duckdb": {
+      "idle_used_gb": 1.0850906372070312,
+      "loaded_used_gb": 2.3428306579589844,
+      "used_gb": 2.3428306579589844,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.7209091186523438,
+      "held_after_load_gb": 1.2577400207519531,
+      "peak_over_idle_gb": 1.2577400207519531,
+      "database_file_gb": 0.7412223815917969
+    }
+  },
+  "capacity": {
+    "postgres": {
+      "ran": true,
+      "reason": null
+    },
+    "irdb": {
+      "ran": true,
+      "reason": null
+    },
+    "duckdb": {
+      "ran": true,
+      "reason": null
+    },
+    "ramsql": {
+      "ran": false,
+      "reason": "RuntimeError: server on port 5433 exited before accepting connections (exit code 1); server output:\nramsql: startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.3 GiB: 14.28 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\nerror: BudgetExceeded"
+    }
+  },
+  "rows": [
+    {
+      "clients": 8,
+      "engines": {
+        "postgres": {
+          "median_qps": 2.7465026260419845,
+          "min_qps": 2.500477798305409,
+          "max_qps": 2.9773462783171523,
+          "median_p99_ms": 10092.543,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 512,
+          "templates": {
+            "c01_cross_grid": 0.2087984452546538,
+            "c02_store_pivot": 0.17667560752316858,
+            "c03_margin_top": 0.1779935275080906,
+            "c04_having_band": 0.240921282986139,
+            "c05_nested_in": 0.2087984452546538,
+            "c06_churn_not_in": 0.21035598705501618,
+            "c07_before_after": 0.24271844660194175,
+            "c08_scalar_share": 0.1779935275080906,
+            "c09_union_all": 0.11242993206019819,
+            "c10_day_region_grid": 0.22653721682847897,
+            "c11_star_month": 0.1284913509259408,
+            "c12_distinct": 0.20704593234375995,
+            "c13_id_range": 0.16181229773462785,
+            "c14_customer_history": 0.20704593234375995
+          }
+        },
+        "duckdb": {
+          "median_qps": 14.405643038100441,
+          "min_qps": 14.38157567724298,
+          "max_qps": 14.688835160467658,
+          "median_p99_ms": 1228.799,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 2625,
+          "templates": {
+            "c01_cross_grid": 0.9273672705594012,
+            "c02_store_pivot": 0.9273672705594012,
+            "c03_margin_top": 1.1598044901002402,
+            "c04_having_band": 1.0432881793793263,
+            "c05_nested_in": 1.0432881793793263,
+            "c06_churn_not_in": 0.9770476600536547,
+            "c07_before_after": 1.076283675260378,
+            "c08_scalar_share": 1.1094000960376202,
+            "c09_union_all": 1.0266090440945141,
+            "c10_day_region_grid": 1.0598483092107442,
+            "c11_star_month": 0.9769344129286507,
+            "c12_distinct": 1.1094000960376202,
+            "c13_id_range": 1.010050833705893,
+            "c14_customer_history": 0.9272597817627871
+          }
+        },
+        "irdb": {
+          "median_qps": 21.472597034815927,
+          "min_qps": 21.36830368287041,
+          "max_qps": 21.51397075964965,
+          "median_p99_ms": 663.551,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 3865,
+          "templates": {
+            "c01_cross_grid": 1.4977782955282997,
+            "c02_store_pivot": 1.3826420123271697,
+            "c03_margin_top": 1.4320444932893728,
+            "c04_having_band": 1.6152129749891764,
+            "c05_nested_in": 1.548606254371066,
+            "c06_churn_not_in": 1.715123055916342,
+            "c07_before_after": 1.482592037314676,
+            "c08_scalar_share": 1.482592037314676,
+            "c09_union_all": 1.7324670997834415,
+            "c10_day_region_grid": 1.4977782955282997,
+            "c11_star_month": 1.4653478535984281,
+            "c12_distinct": 1.5477042387125763,
+            "c13_id_range": 1.3493253373313343,
+            "c14_customer_history": 1.6325170747959354
+          }
+        }
+      }
+    }
+  ],
+  "templates": [
+    "c01_cross_grid",
+    "c02_store_pivot",
+    "c03_margin_top",
+    "c04_having_band",
+    "c05_nested_in",
+    "c06_churn_not_in",
+    "c07_before_after",
+    "c08_scalar_share",
+    "c09_union_all",
+    "c10_day_region_grid",
+    "c11_star_month",
+    "c12_distinct",
+    "c13_id_range",
+    "c14_customer_history"
+  ],
+  "suite": "capacity-32m",
+  "suite_title": "Capacity: 32M sales rows on the given machine, 8 clients",
+  "skew": false,
+  "writers": 0,
+  "cold_start": false,
+  "not_applicable": {},
+  "sales_rows": 32000000,
+  "ramsql_version": "0.5.0",
+  "irdb_subquery_cache": true,
+  "postgres_image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
+  "host": {
+    "cpus": 4,
+    "affinity": 4,
+    "mem_total_gb": 15.3,
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "runner": "GitHub Actions 1000001699",
+    "image": "ubuntu24 20261129.29.1"
+  },
+  "postgres_settings": {
+    "plan_cache_mode": "force_custom_plan",
+    "jit": "off",
+    "shared_buffers": "3925MB",
+    "effective_cache_size": "11776MB",
+    "work_mem": "64MB",
+    "maintenance_work_mem": "1GB",
+    "random_page_cost": "1.1",
+    "max_worker_processes": "8",
+    "max_parallel_workers": "4",
+    "max_parallel_workers_per_gather": "2"
+  },
+  "postgres_indexes": [
+    "CREATE INDEX sales_date_key ON bi.sales (date_key)",
+    "CREATE INDEX sales_customer_date ON bi.sales (customer_id, date_key)"
+  ],
+  "clickhouse_image": "clickhouse/clickhouse-server:26.8.60.11@sha256:aaa47f90455292d14ce649d8ede85b449270098fbfbdb718c1d431a488cbcb00",
+  "duckdb_version": "2.0.1",
+  "setups": {
+    "postgres": "tuned for this machine (plan_cache_mode=force_custom_plan, JIT off, memory and parallel workers sized to it), indexes on sales(date_key) and sales(customer_id, date_key)",
+    "duckdb": "embedded in the dbMeter JVM through its JDBC driver: no network or wire protocol, which favours it",
+    "clickhouse": "Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP"
+  },
+  "capacity_suite": true,
+  "machine": {
+    "memory_gb": 15.3,
+    "cpus": 4
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
+  "ramsql_attempts": [
+    {
+      "storage": "compact",
+      "args": [
+        "--memory",
+        "--insecure-local",
+        "--port",
+        "5433",
+        "--max-clients",
+        "56",
+        "--workers",
+        "4",
+        "--work-rows",
+        "262144",
+        "--table-rows",
+        "16,512,64,4096,131072,1024,32000000,256,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64",
+        "--table-versions",
+        "32,1024,128,8192,262144,2048,32065536,512,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128",
+        "--table-integral-words",
+        "0,0,0,0,0,0,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+        "--reactor-cpu-locality",
+        "--result-rows",
+        "32768"
+      ],
+      "capacity": {
+        "schema": 1,
+        "scope": "machine_capacity",
+        "usable_cpus": 4,
+        "cpu_quota_milli": null,
+        "physical_cores": null,
+        "numa_localities": null,
+        "physical_total": 16464269312,
+        "available_physical": 15341993984,
+        "available_kind": "os_estimate",
+        "process_resident": 811008,
+        "process_committed": 0,
+        "available_commit": null,
+        "available_address_space": null,
+        "scope_limit": null,
+        "scope_used": null,
+        "visible_scope_levels": 3,
+        "immediate_job": false,
+        "commit_source": "not_enforced",
+        "headroom_bytes": 1029016832,
+        "process_budget_bytes": 14313788160,
+        "shared_pool_bytes": 14313788160,
+        "preferred_storage_bytes": 10735341120,
+        "preferred_execution_bytes": 3578447040,
+        "suggested_cpu_workers": 4,
+        "admitted_tasks": 4,
+        "new_region_bytes": 14312977152,
+        "legacy_startup_bytes": 20880910080,
+        "startup_region_bytes": 20880912384,
+        "startup_fits": false,
+        "pressure": false,
+        "server_region_budgeting": true,
+        "elastic_sql_storage": false,
+        "parallel_sql": true,
+        "read_workers": 4,
+        "parallel_sql_scope": "postgres_simple_and_extended_autocommit_reads",
+        "backing_bytes": 19717922496,
+        "query_workspace_bytes": 1019215872,
+        "client_metadata_bytes": 77711424,
+        "postgres_compat_major": 18,
+        "large_object_pages": 0,
+        "large_object_version_slots": 0,
+        "large_object_backing_bytes": 0,
+        "row_storage": "dense",
+        "mixed_version_banks": false,
+        "typed_bank_memory_profile": false,
+        "query_refs": 128000000,
+        "query_reference_bytes": 512000000,
+        "read_context_payload_bytes_per_worker": 1570214584,
+        "max_prepared_transactions": 0,
+        "prepared_transactions_ceiling": 61,
+        "database_cluster": false,
+        "cluster_database_ceiling": 4,
+        "compact_version_stamps": false,
+        "storage_version_bytes": 48,
+        "packed_hash_load_percent": 50,
+        "table_storage": [
+          {
+            "rows": 16,
+            "versions": 32,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 512,
+            "versions": 1024,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 4096,
+            "versions": 8192,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 131072,
+            "versions": 262144,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 1024,
+            "versions": 2048,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 32000000,
+            "versions": 32065536,
+            "integral_row_words": 9,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 256,
+            "versions": 512,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          }
+        ],
+        "read_cache_bytes": 0,
+        "read_cache_region_bytes": 0,
+        "read_cache_entries": 0,
+        "read_cache_rows_per_entry": 0,
+        "read_cache_projected_bytes": 0,
+        "read_cache_projected_entries": 0,
+        "read_cache_projected_rows_per_entry": 0
+      },
+      "error": "server on port 5433 exited before accepting connections (exit code 1); server output:\nramsql: startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.3 GiB: 14.28 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\nerror: BudgetExceeded\n"
+    }
+  ],
+  "ramsql_args": [
+    "--memory",
+    "--insecure-local",
+    "--port",
+    "5433",
+    "--max-clients",
+    "56",
+    "--workers",
+    "4",
+    "--work-rows",
+    "262144",
+    "--table-rows",
+    "16,512,64,4096,131072,1024,32000000,256,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64",
+    "--table-versions",
+    "32,1024,128,8192,262144,2048,32065536,512,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128",
+    "--table-integral-words",
+    "0,0,0,0,0,0,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+    "--reactor-cpu-locality",
+    "--result-rows",
+    "32768"
+  ],
+  "ramsql_storage": "compact"
+}
