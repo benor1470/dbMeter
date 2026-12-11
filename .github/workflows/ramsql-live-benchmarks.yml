@@ -38,7 +38,7 @@ on:
       production_workload:
         description: Production workload, or original for the frozen suite
         type: choice
-        options: [original, service, analytics, transactions]
+        options: [original, service, analytics, transactions, pk-probe]
         default: original
       production_profile:
         description: Production measurement duration
@@ -62,13 +62,48 @@ concurrency:
 
 jobs:
   production:
-    if: github.event_name == 'workflow_dispatch' && inputs.production_workload != 'original'
+    if: github.event_name == 'workflow_dispatch' && inputs.production_workload != 'original' && inputs.production_workload != 'pk-probe'
     uses: ./.github/workflows/production-benchmarks.yml
     with:
       workload: ${{ inputs.production_workload }}
       profile: ${{ inputs.production_profile }}
       clients: ${{ inputs.production_clients }}
     secrets: inherit
+
+  pk-probe:
+    name: pk probe (diagnostic, never evidence)
+    if: github.event_name == 'workflow_dispatch' && inputs.production_workload == 'pk-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the pinned RAMSQL
+        run: python ci/bootstrap.py ramsql
+      - name: Build dbMeter and the size-scaling inputs
+        run: |
+          python ci/bootstrap.py postgres-dependency
+          sh build.sh
+          python -I examples/size-scaling/gen.py
+          docker pull "$(python -c 'import json; print(json.load(open("ci/versions.json"))["postgres_image"])')"
+      - name: Probe
+        run: |
+          python ci/pk_probe.py --binary .ci-runtime/ramsql/bin/ramsql --clients 1,8 --seconds 20 \
+            --variant '' --variant '--reactor-spin-us 0' --variant '--reactor-spin-us 50' --variant '--reactor-spin-us 1000' \
+            --variant '--workers 2 --no-locality' --variant '--workers 4 --no-locality'
+          cat reports/pk-probe/pk-probe.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pk-probe
+          path: reports/pk-probe/
+          if-no-files-found: ignore
 
   harness:
     name: Verify the benchmark harness and frozen inputs
