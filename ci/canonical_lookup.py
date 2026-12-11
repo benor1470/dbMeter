@@ -16,12 +16,16 @@ PORTS = 1 << 16
 
 
 @contextmanager
-def attachment(launcher, port, size, path):
-    source = VERSIONS['ramsql']
-    release = source if 'release' in source else source['launcher_source']
-    pin = release['release']['launcher_sha256']
-    if digest(launcher) != pin:
-        raise ValueError('Canonical launcher differs from the pinned release')
+def attachment(launcher, port, size, path, pinned=True):
+    """pinned=False only for diagnostics (ci/pk_probe.py): the launcher built with the probe's source."""
+    if pinned:
+        source = VERSIONS['ramsql']
+        release = source if 'release' in source else source['launcher_source']
+        pin = release['release']['launcher_sha256']
+        if digest(launcher) != pin:
+            raise ValueError('Canonical launcher differs from the pinned release')
+    else:
+        pin = digest(launcher)
     launcher.chmod(0o755)
     observed = dict(launcher_sha256=pin, port=port, arena_bytes=size, log=path.name)
     receiver, writer = socket.socketpair()

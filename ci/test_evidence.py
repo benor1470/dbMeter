@@ -285,6 +285,21 @@ class GateContracts(unittest.TestCase):
                 self.assertFalse(result['qualified'])
                 self.assertIn('RAMSQL reactor idle-priority arguments differ from the pin', result['issues'])
 
+    def test_canonical_lookup_requires_the_attached_kernel_path(self):
+        source = dict(VERSIONS['ramsql'], canonical_lookup=True)
+        attached = ['--experimental-table-map-fd', '3', '--experimental-flow-map-fd', '4']
+
+        def campaign(kind='pk', sessions=(dict(direct_replies=1000),), startup=attached):
+            return dict(suite='size-scaling', query_kind=kind, canonical_lookup_sessions=list(sessions),
+                        ramsql_server_arguments=startup)
+        self.assertTrue(evidence.canonical_lookup_attached(source, campaign()))
+        self.assertTrue(evidence.canonical_lookup_attached(source, campaign('filter', [dict(direct_replies=0)])))
+        self.assertFalse(evidence.canonical_lookup_attached(source, campaign(sessions=[])))
+        self.assertFalse(evidence.canonical_lookup_attached(source, campaign(sessions=[dict(direct_replies=0)])))
+        self.assertFalse(evidence.canonical_lookup_attached(source, campaign(startup=[])))
+        self.assertTrue(evidence.canonical_lookup_attached(dict(source, canonical_lookup=False), campaign(sessions=[])))
+        self.assertTrue(evidence.canonical_lookup_attached(source, dict(campaign(sessions=[]), suite='sales-subset')))
+
     def test_smoke_can_never_qualify(self):
         self.campaign.update(profile='smoke', policy=PROFILES['smoke'])
         self.assertFalse(self.result()['qualified'])

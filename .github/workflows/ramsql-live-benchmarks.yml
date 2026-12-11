@@ -94,10 +94,15 @@ jobs:
           docker pull "$(python -c 'import json; print(json.load(open("ci/versions.json"))["postgres_image"])')"
       - name: Probe
         run: |
+          python ci/kernel_pk_check.py --binary .ci-runtime/ramsql/bin/ramsql \
+            --launcher .ci-runtime/ramsql/bin/pg-local-launcher --size 1000000 --extra=--reactor-idle-priority
           python ci/pk_probe.py --binary .ci-runtime/ramsql/bin/ramsql --clients 1,8 --seconds 20 \
-            --variant='' --variant='--reactor-idle-priority' --variant='--reactor-idle-priority --reactor-spin-us 0' \
-            --variant='--reactor-idle-priority --reactor-spin-us 20' --variant='--reactor-spin-us 0'
-          cat reports/pk-probe/pk-probe.md >> "$GITHUB_STEP_SUMMARY"
+            --launcher .ci-runtime/ramsql/bin/pg-local-launcher \
+            --variant='--reactor-idle-priority' --variant='--reactor-idle-priority --kernel'
+          python ci/pk_probe.py --binary .ci-runtime/ramsql/bin/ramsql --clients 1,8 --seconds 20 --size 1000000 \
+            --launcher .ci-runtime/ramsql/bin/pg-local-launcher --out reports/pk-probe/s1000000 \
+            --variant='--reactor-idle-priority' --variant='--reactor-idle-priority --kernel'
+          cat reports/pk-probe/pk-probe.md reports/pk-probe/s1000000/pk-probe.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -407,6 +407,20 @@ class Campaign:
                         launcher = self.binary.with_name('pg-local-launcher')
                         canonical = attachment(launcher, self.port[engine], size,
                                                self.out / f'canonical-kernel-{len(sessions)}.log')
+                elif self.suite == 'size-scaling' and self.ramsql_source.get('canonical_lookup') is True:
+                    # Table banks live in the launcher's shared table map, typed rows in its row section: the same
+                    # published kernel reader answers repeated pk reads. Writes retire its plans (the map epoch).
+                    from canonical_lookup import attachment
+                    planned = json.loads(subprocess.check_output([str(self.binary), '--capabilities', *probe[2:]],
+                                                                 text=True, timeout=30))
+                    size = planned.get('experimental_table_map_bytes')
+                    if type(size) is not int or size <= 0:
+                        raise RuntimeError('RAMSQL did not plan a shared table map for its table banks')
+                    self.report['ramsql_backing_bytes'] = planned['backing_bytes']
+                    sessions = self.report.setdefault('canonical_lookup_sessions', [])
+                    launcher = self.binary.with_name('pg-local-launcher')
+                    canonical = attachment(launcher, self.port[engine], size,
+                                           self.out / f'canonical-kernel-{len(sessions)}.log')
                 cache_request = source_read_cache_bytes(self.ramsql_source)
                 if cache_request:
                     flags = ['--read-cache-bytes', str(cache_request)]

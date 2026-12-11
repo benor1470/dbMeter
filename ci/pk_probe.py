@@ -142,10 +142,34 @@ def load(props, env, size, clients, seconds, warmup, out, server_pids, trace=Fal
                 ctxt_per_q=round((ctxt1 - ctxt0) / queries, 2), **(dict(wakeups=traced) if traced is not None else {}))
 
 
-def ramsql_run(binary, extra, size, clients, seconds, warmup, work):
+def ramsql_run(binary, extra, size, clients, seconds, warmup, work, launcher=None):
     port = lg.free_port()
     args = lg.size_scaling_args(port, len(os.sched_getaffinity(0)))
     extra = shlex.split(extra)
+    if '--kernel' in extra:
+        # The in-kernel pk path: the launcher's BPF programs answer repeated pk reads from RAMSQL's table map.
+        from canonical_lookup import attachment
+        extra.remove('--kernel')
+        both = args + extra
+        capacity = [value for flag in ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows',
+                                       '--result-rows', '--experimental-table-map-row-bytes') if flag in both
+                    for value in both[both.index(flag):both.index(flag) + 2]]
+        planned = json.loads(subprocess.check_output([str(binary), '--capabilities', *capacity], text=True, timeout=30))
+        size_bytes = planned.get('experimental_table_map_bytes')
+        if launcher is None or type(size_bytes) is not int:
+            raise RuntimeError('--kernel needs --launcher and a RAMSQL that reports experimental_table_map_bytes')
+        with attachment(launcher, port, size_bytes, work / f'kernel-{port}.log', pinned=False) as (fds, observed):
+            arena, flows = fds
+            result = ramsql_serve(binary, args, extra + ['--experimental-table-map-fd', str(arena),
+                                                         '--experimental-flow-map-fd', str(flows)],
+                                  size, clients, seconds, warmup, work, fds=fds)
+        result.update(direct_replies=observed.get('direct_replies'), direct_sockets=observed.get('direct_sockets'))
+        return result
+    return ramsql_serve(binary, args, extra, size, clients, seconds, warmup, work)
+
+
+def ramsql_serve(binary, args, extra, size, clients, seconds, warmup, work, fds=()):
+    port = int(args[args.index('--port') + 1])
     if '--workers' in extra:
         index = args.index('--workers')
         del args[index:index + 2]
@@ -153,7 +177,8 @@ def ramsql_run(binary, extra, size, clients, seconds, warmup, work):
             args.remove('--reactor-cpu-locality')
     prefix = ['chrt', '--idle', '0'] if '--sched-idle' in extra else []
     extra = [flag for flag in extra if flag not in ('--no-locality', '--sched-idle')]
-    server = subprocess.Popen(prefix + [str(binary)] + args + extra, stdout=open(work / 'ramsql.log', 'a'), stderr=subprocess.STDOUT)
+    server = subprocess.Popen(prefix + [str(binary)] + args + extra, stdout=open(work / 'ramsql.log', 'a'),
+                              stderr=subprocess.STDOUT, pass_fds=fds)
     try:
         lg.wait_port(port, server)
         seed = work / f'seed-{size}.sql'
@@ -201,6 +226,7 @@ def main():
     ap.add_argument('--seconds', type=int, default=15)
     ap.add_argument('--warmup', type=int, default=3)
     ap.add_argument('--variant', action='append', help="extra RAMSQL flags; '' is the campaign's arguments")
+    ap.add_argument('--launcher', type=Path, help="pg-local-launcher for the '--kernel' variant (needs sudo)")
     ap.add_argument('--skip-postgres', action='store_true', help='RAMSQL variants only')
     ap.add_argument('--out', type=Path, default=ROOT / 'reports/pk-probe')
     args = ap.parse_args()
@@ -216,7 +242,7 @@ def main():
             if engine == 'postgres':
                 result = postgres_run(args.size, clients, args.seconds, args.warmup, work)
             else:
-                result = ramsql_run(args.binary, variant, args.size, clients, args.seconds, args.warmup, work)
+                result = ramsql_run(args.binary, variant, args.size, clients, args.seconds, args.warmup, work, args.launcher)
             row = dict(engine=engine if variant is None else f'ramsql {variant}'.strip(), clients=clients, **result)
             rows.append(row)
             print(json.dumps(row), flush=True)
@@ -232,6 +258,8 @@ def main():
     wakes = [f"- {r['engine']} ({r['clients']}): {json.dumps(r['wakeups'])}" for r in rows if r.get('wakeups')]
     lines = [f"Kernel {kernel}; sched features: {features}", ''] + wakes + ['', f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs on {len(cores)} cores), RLIMIT_NICE {nice}", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     lines += [f"| {r['engine']} | {r['clients']} | {r['qps']:,} | {r['server_us']} | {r['client_us']} | {r['idle_pct']} | {r['ctxt_per_q']} |" for r in rows]
+    lines += [f"- {r['engine']} ({r['clients']}): {r['direct_replies']} kernel replies on {r['direct_sockets']} sockets, {r['errors']} errors"
+              for r in rows if 'direct_replies' in r]
     (args.out / 'pk-probe.md').write_text('\n'.join(lines) + '\n')
     print('\n'.join(lines))
 

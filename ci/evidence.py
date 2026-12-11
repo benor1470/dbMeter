@@ -24,6 +24,18 @@ MAX_P99_RATIO = 1.10
 CAPABILITY_CHECKS = {'cap_a_text_200_bytes', 'cap_b_9_columns', 'cap_c_20_more_tables'}
 
 
+
+def canonical_lookup_attached(source, campaign):
+    """A size-scaling campaign whose pin asks for the kernel pk path ran with the launcher's map, and in the pk
+    campaign the kernel answered."""
+    if source.get('canonical_lookup') is not True or campaign.get('suite') != 'size-scaling':
+        return True
+    sessions = campaign.get('canonical_lookup_sessions') or []
+    startup = campaign.get('ramsql_server_arguments')
+    answered = any(session.get('direct_replies', 0) > 0 for session in sessions)
+    return bool(sessions) and isinstance(startup, list) and startup.count('--experimental-table-map-fd') == 1 and (
+        campaign.get('query_kind') != 'pk' or answered)
+
 def check_xml(path, expected):
     root = ET.parse(path).getroot()
     nodes = list(root.iter('testcase'))
@@ -190,6 +202,8 @@ def summarize(folder, lookup_clients=None):
     idle = source.get('reactor_idle_priority') is True
     if not isinstance(startup, list) or startup.count('--reactor-idle-priority') != int(idle):
         issues.append('RAMSQL reactor idle-priority arguments differ from the pin')
+    if not canonical_lookup_attached(source, campaign):
+        issues.append('RAMSQL canonical pk lookup was pinned but not attached or never answered')
     manifest = source.get('dependency_manifest_sha256')
     if manifest and campaign['ramsql'].get('dependency_manifest_sha256') != manifest:
         issues.append('RAMSQL dependency manifest differs from the source pin')
