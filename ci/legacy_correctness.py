@@ -7,6 +7,7 @@ This is a correctness gate, never a throughput measurement.
 import json
 from pathlib import Path
 import subprocess
+import sys
 import uuid
 
 from bootstrap import ROOT, RUNTIME, VERSIONS, digest, download
@@ -31,7 +32,7 @@ def main():
                   checks=sorted(CHECKS), engines={})
 
     def command(label, argv, *, check=True):
-        result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=1200 if label.startswith('pull-') else 120)
         (output / (label + '.stdout')).write_text(result.stdout, encoding='utf-8')
         (output / (label + '.stderr')).write_text(result.stderr, encoding='utf-8')
         if check and result.returncode:
@@ -48,7 +49,7 @@ def main():
         report['binary_sha256'] = digest(binary)
         download(VERSIONS['postgres_jdbc'], ROOT / 'drivers/postgresql-42.7.4.jar')
         command('build-original-java', ['sh', 'build.sh'])
-        command('pull-native-postgres', ['docker', 'pull', VERSIONS['postgres_image']])
+        command('pull-native-postgres', [sys.executable, str(ROOT / 'ci/docker_pull.py'), VERSIONS['postgres_image']])
         for engine in ('ramsql', 'postgres'):
             port = free_port()
             if engine == 'ramsql':

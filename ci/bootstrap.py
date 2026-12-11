@@ -298,8 +298,8 @@ def main():
             # The analytical references of the cache-proof comparison (DuckDB embedded, ClickHouse in Docker).
             for spec in (VERSIONS['duckdb']['jdbc'], VERSIONS['clickhouse_jdbc'], *VERSIONS['clickhouse_jdbc']['requires']):
                 download(spec, drivers / spec['url'].rsplit('/', 1)[1])
-            subprocess.run(['docker', 'pull', VERSIONS['clickhouse_image']], check=True)
-        subprocess.run(['docker', 'pull', VERSIONS['postgres_image']], check=True)
+            subprocess.run([sys.executable, str(ROOT / 'ci/docker_pull.py'), VERSIONS['clickhouse_image']], check=True)
+        subprocess.run([sys.executable, str(ROOT / 'ci/docker_pull.py'), VERSIONS['postgres_image']], check=True)
         image = json.loads(subprocess.check_output(['docker', 'image', 'inspect', VERSIONS['postgres_image']]))[0]
         (RUNTIME / 'dependencies.json').write_text(json.dumps(dict(
             versions=VERSIONS, postgres_image_id=image['Id'], postgres_image_digests=image['RepoDigests'],

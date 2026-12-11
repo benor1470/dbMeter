@@ -91,7 +91,7 @@ jobs:
           python ci/bootstrap.py postgres-dependency
           sh build.sh
           python -I examples/size-scaling/gen.py
-          docker pull "$(python -c 'import json; print(json.load(open("ci/versions.json"))["postgres_image"])')"
+          python ci/docker_pull.py "$(python -c 'import json; print(json.load(open("ci/versions.json"))["postgres_image"])')"
       - name: Probe
         run: |
           python ci/kernel_pk_check.py --binary .ci-runtime/ramsql/bin/ramsql \
