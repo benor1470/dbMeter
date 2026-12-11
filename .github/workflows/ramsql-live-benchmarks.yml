@@ -95,7 +95,8 @@ jobs:
       - name: Probe
         run: |
           python ci/pk_probe.py --binary .ci-runtime/ramsql/bin/ramsql --clients 1,8 --seconds 20 \
-            --variant='' --variant='--sched-idle' --variant='--reactor-spin-us 0' --variant='--sched-idle --reactor-spin-us 0'
+            --variant='' --variant='--reactor-idle-priority' --variant='--reactor-idle-priority --reactor-spin-us 0' \
+            --variant='--reactor-idle-priority --reactor-spin-us 20' --variant='--reactor-spin-us 0'
           cat reports/pk-probe/pk-probe.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

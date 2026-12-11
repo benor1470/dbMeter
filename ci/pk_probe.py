@@ -194,7 +194,9 @@ def main():
     (args.out / 'pk-probe.json').write_text(json.dumps(dict(cpus=len(os.sched_getaffinity(0)), cpu_model=model, rows=rows), indent=1))
     import resource
     nice = resource.getrlimit(resource.RLIMIT_NICE)
-    lines = [f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs), RLIMIT_NICE {nice}", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    topology = subprocess.run(['lscpu', '-p=CPU,CORE,SOCKET'], capture_output=True, text=True).stdout
+    cores = sorted({line.split(',')[1] for line in topology.splitlines() if line and not line.startswith('#')})
+    lines = [f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs on {len(cores)} cores), RLIMIT_NICE {nice}", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     lines += [f"| {r['engine']} | {r['clients']} | {r['qps']:,} | {r['server_us']} | {r['client_us']} | {r['idle_pct']} | {r['ctxt_per_q']} |" for r in rows]
     (args.out / 'pk-probe.md').write_text('\n'.join(lines) + '\n')
     print('\n'.join(lines))
