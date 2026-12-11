@@ -1,0 +1,268 @@
+{
+  "engine": "duckdb",
+  "runs": [
+    {
+      "trial": 1,
+      "clients": 8,
+      "slice": 0,
+      "result": {
+        "qps": 28.476964229344233,
+        "count": 1714,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 1714,
+        "p99_ms": 630.783,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 2.026948445729286,
+            "p50_ms": 290.815
+          },
+          "c02_store_pivot": {
+            "qps": 1.8275764674608317,
+            "p50_ms": 266.239
+          },
+          "c03_margin_top": {
+            "qps": 1.9937197826845436,
+            "p50_ms": 299.007
+          },
+          "c04_having_band": {
+            "qps": 2.2097060924753693,
+            "p50_ms": 235.519
+          },
+          "c05_nested_in": {
+            "qps": 2.010334114206915,
+            "p50_ms": 243.711
+          },
+          "c06_churn_not_in": {
+            "qps": 2.276163418564854,
+            "p50_ms": 389.119
+          },
+          "c07_before_after": {
+            "qps": 2.3924637392214523,
+            "p50_ms": 438.271
+          },
+          "c08_scalar_share": {
+            "qps": 2.176477429430627,
+            "p50_ms": 331.775
+          },
+          "c09_union_all": {
+            "qps": 1.5285185000581503,
+            "p50_ms": 372.735
+          },
+          "c10_day_region_grid": {
+            "qps": 2.093405771818771,
+            "p50_ms": 231.423
+          },
+          "c11_star_month": {
+            "qps": 2.026948445729286,
+            "p50_ms": 274.431
+          },
+          "c12_distinct": {
+            "qps": 2.093405771818771,
+            "p50_ms": 247.807
+          },
+          "c13_id_range": {
+            "qps": 1.678047483759491,
+            "p50_ms": 4.799
+          },
+          "c14_customer_history": {
+            "qps": 2.1432487663858844,
+            "p50_ms": 121.855
+          }
+        },
+        "missing": []
+      }
+    },
+    {
+      "trial": 2,
+      "clients": 8,
+      "slice": 1,
+      "result": {
+        "qps": 28.591851322373124,
+        "count": 1720,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 1720,
+        "p99_ms": 630.783,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 1.8119254617085294,
+            "p50_ms": 282.623
+          },
+          "c02_store_pivot": {
+            "qps": 2.0114034941902026,
+            "p50_ms": 307.199
+          },
+          "c03_margin_top": {
+            "qps": 1.9449108166963114,
+            "p50_ms": 307.199
+          },
+          "c04_having_band": {
+            "qps": 1.8950413085758933,
+            "p50_ms": 243.711
+          },
+          "c05_nested_in": {
+            "qps": 2.111142510431039,
+            "p50_ms": 260.095
+          },
+          "c06_churn_not_in": {
+            "qps": 2.377113220406603,
+            "p50_ms": 372.735
+          },
+          "c07_before_after": {
+            "qps": 2.3438668816596575,
+            "p50_ms": 438.271
+          },
+          "c08_scalar_share": {
+            "qps": 1.9615339860697842,
+            "p50_ms": 315.391
+          },
+          "c09_union_all": {
+            "qps": 1.7620559535881113,
+            "p50_ms": 356.351
+          },
+          "c10_day_region_grid": {
+            "qps": 1.8950413085758933,
+            "p50_ms": 243.711
+          },
+          "c11_star_month": {
+            "qps": 2.227504696045348,
+            "p50_ms": 299.007
+          },
+          "c12_distinct": {
+            "qps": 2.1277656798045115,
+            "p50_ms": 266.239
+          },
+          "c13_id_range": {
+            "qps": 2.161012018551457,
+            "p50_ms": 2.271
+          },
+          "c14_customer_history": {
+            "qps": 1.9615339860697842,
+            "p50_ms": 117.759
+          }
+        },
+        "missing": []
+      }
+    },
+    {
+      "trial": 3,
+      "clients": 8,
+      "slice": 2,
+      "result": {
+        "qps": 29.490883730198266,
+        "count": 1776,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 1776,
+        "p99_ms": 598.015,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 2.175284779648633,
+            "p50_ms": 266.239
+          },
+          "c02_store_pivot": {
+            "qps": 1.8265750058118295,
+            "p50_ms": 290.815
+          },
+          "c03_margin_top": {
+            "qps": 1.6605227325562086,
+            "p50_ms": 315.391
+          },
+          "c04_having_band": {
+            "qps": 2.4243631895320648,
+            "p50_ms": 219.135
+          },
+          "c05_nested_in": {
+            "qps": 2.0258377337185745,
+            "p50_ms": 255.999
+          },
+          "c06_churn_not_in": {
+            "qps": 2.0258377337185745,
+            "p50_ms": 364.543
+          },
+          "c07_before_after": {
+            "qps": 1.8763906877885157,
+            "p50_ms": 446.463
+          },
+          "c08_scalar_share": {
+            "qps": 2.108863870346385,
+            "p50_ms": 315.391
+          },
+          "c09_union_all": {
+            "qps": 2.108863870346385,
+            "p50_ms": 372.735
+          },
+          "c10_day_region_grid": {
+            "qps": 2.0258377337185745,
+            "p50_ms": 243.711
+          },
+          "c11_star_month": {
+            "qps": 2.075653415695261,
+            "p50_ms": 290.815
+          },
+          "c12_distinct": {
+            "qps": 2.70665205406662,
+            "p50_ms": 251.903
+          },
+          "c13_id_range": {
+            "qps": 2.341337052904254,
+            "p50_ms": 5.055
+          },
+          "c14_customer_history": {
+            "qps": 2.108863870346385,
+            "p50_ms": 107.519
+          }
+        },
+        "missing": []
+      }
+    }
+  ],
+  "checks_passed": true,
+  "memory": {
+    "idle_used_gb": 1.0705375671386719,
+    "loaded_used_gb": 1.6812515258789062,
+    "used_gb": 1.6825218200683594,
+    "server_rss_gb": 0.0,
+    "client_rss_gb": 0.4836273193359375,
+    "held_after_load_gb": 0.6107139587402344,
+    "peak_over_idle_gb": 0.6119842529296875,
+    "database_file_gb": 0.4133415222167969
+  },
+  "key": "215527ad0b0574745e1bb559bbfecb81fa4841e58ce07a24560bea5f1b56d09f",
+  "key_parts": {
+    "engine": "duckdb",
+    "specific": {
+      "duckdb": {
+        "python": "2.0.1",
+        "jdbc": {
+          "url": "https://repo1.maven.org/maven2/org/duckdb/duckdb_jdbc/2.0.1.0/duckdb_jdbc-2.0.1.0.jar",
+          "sha256": "3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce"
+        }
+      }
+    },
+    "harness": "9d0bc29ae8385ba01688b34147d27ade71d91d2b7b2e572ce066ff46493c34c0",
+    "settings": {
+      "suite": "capacity-16m",
+      "sales_rows": 16000000,
+      "profile": "qualification",
+      "clients": [
+        8
+      ],
+      "pool": 1500,
+      "skew": false,
+      "writers": 0,
+      "cold": false
+    },
+    "runner": {
+      "label": "ubuntu-24.04",
+      "cpus": 4,
+      "memory_gb": 16
+    }
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48867598653",
+  "recorded": "2026-12-11T21:01:23Z"
+}
