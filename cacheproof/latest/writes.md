@@ -6,33 +6,33 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG) |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1,027.9 | 76.5 | **13.44×** | 27.4 · 389.1 |
+| 8 | 629.2 | 93.5 | **6.73×** | 32.0 · 340.0 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL |
 | --- | ---: | ---: |
-| c01_cross_grid | 72.5 | 5.4 |
-| c02_store_pivot | 73.6 | 5.5 |
-| c03_margin_top | 72.6 | 6.1 |
-| c04_having_band | 72.7 | 5.7 |
-| c05_nested_in | 74.0 | 5.1 |
-| c06_churn_not_in | 75.0 | 5.8 |
-| c07_before_after | 73.9 | 5.3 |
-| c08_scalar_share | 74.5 | 5.4 |
-| c09_union_all | 72.7 | 5.4 |
-| c10_day_region_grid | 74.3 | 5.4 |
-| c11_star_month | 73.5 | 5.4 |
-| c12_distinct | 72.9 | 5.6 |
-| c13_id_range | 73.9 | 5.3 |
-| c14_customer_history | 74.4 | 5.7 |
+| c01_cross_grid | 44.3 | 6.5 |
+| c02_store_pivot | 45.2 | 6.7 |
+| c03_margin_top | 45.6 | 6.8 |
+| c04_having_band | 46.1 | 6.5 |
+| c05_nested_in | 44.6 | 6.7 |
+| c06_churn_not_in | 44.4 | 6.8 |
+| c07_before_after | 43.6 | 6.7 |
+| c08_scalar_share | 46.4 | 6.8 |
+| c09_union_all | 45.1 | 6.4 |
+| c10_day_region_grid | 46.0 | 6.6 |
+| c11_star_month | 44.8 | 6.8 |
+| c12_distinct | 43.6 | 6.8 |
+| c13_id_range | 44.8 | 6.4 |
+| c14_customer_history | 44.8 | 6.9 |
 
 ### Writes during the reads (2 writer clients)
 
 | Readers | Engine | Updates/s (2 statements each) | Update p99 ms |
 | ---: | --- | ---: | ---: |
-| 8 | RAMSQL | 46.8 | 72.7 |
-| 8 | PostgreSQL | 3,014.3 | 6.1 |
+| 8 | RAMSQL | 174.6 | 58.9 |
+| 8 | PostgreSQL | 2,991.2 | 6.1 |
 
 IRDB: not run. IRDB does not support changing data.
 
@@ -48,7 +48,7 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL | 0.3 | 0.8 | - | 0.5 | - |
+| PostgreSQL | 0.3 | 0.9 | - | 0.5 | - |
 | RAMSQL | 0.5 | 1.0 | 0.7 | 0.4 | - |
 
 Engine setups:

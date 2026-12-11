@@ -1,0 +1,408 @@
+{
+  "engine": "ramsql",
+  "runs": [
+    {
+      "trial": 1,
+      "clients": 8,
+      "slice": 0,
+      "result": {
+        "qps": 566.4961423738981,
+        "count": 33996,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 33996,
+        "p99_ms": 37.375,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 40.39259469097332,
+            "p50_ms": 11.391
+          },
+          "c02_store_pivot": {
+            "qps": 41.54238389628568,
+            "p50_ms": 11.647
+          },
+          "c03_margin_top": {
+            "qps": 40.309276632617355,
+            "p50_ms": 13.951
+          },
+          "c04_having_band": {
+            "qps": 40.192631350918994,
+            "p50_ms": 13.695
+          },
+          "c05_nested_in": {
+            "qps": 39.9260135641799,
+            "p50_ms": 13.183
+          },
+          "c06_churn_not_in": {
+            "qps": 41.875656129709554,
+            "p50_ms": 13.951
+          },
+          "c07_before_after": {
+            "qps": 40.20929496259019,
+            "p50_ms": 12.159
+          },
+          "c08_scalar_share": {
+            "qps": 39.159487427304995,
+            "p50_ms": 12.671
+          },
+          "c09_union_all": {
+            "qps": 41.27576610954658,
+            "p50_ms": 12.927
+          },
+          "c10_day_region_grid": {
+            "qps": 40.84251220609555,
+            "p50_ms": 11.647
+          },
+          "c11_star_month": {
+            "qps": 41.109129992834646,
+            "p50_ms": 12.927
+          },
+          "c12_distinct": {
+            "qps": 39.442768825715284,
+            "p50_ms": 11.647
+          },
+          "c13_id_range": {
+            "qps": 40.9591574877939,
+            "p50_ms": 10.623
+          },
+          "c14_customer_history": {
+            "qps": 39.25946909733215,
+            "p50_ms": 10.623
+          }
+        },
+        "missing": []
+      },
+      "writes": {
+        "tps": 189.8065612556024,
+        "count": 11392,
+        "errors": 0,
+        "p99_ms": 47.615
+      }
+    },
+    {
+      "trial": 2,
+      "clients": 8,
+      "slice": 1,
+      "result": {
+        "qps": 967.2871498325196,
+        "count": 58044,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 58044,
+        "p99_ms": 28.415,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 69.72519872681521,
+            "p50_ms": 6.463
+          },
+          "c02_store_pivot": {
+            "qps": 69.99183428599997,
+            "p50_ms": 6.847
+          },
+          "c03_margin_top": {
+            "qps": 69.54188677987568,
+            "p50_ms": 9.599
+          },
+          "c04_having_band": {
+            "qps": 68.50867398803473,
+            "p50_ms": 8.575
+          },
+          "c05_nested_in": {
+            "qps": 70.4917759594714,
+            "p50_ms": 8.319
+          },
+          "c06_churn_not_in": {
+            "qps": 67.47546119619378,
+            "p50_ms": 9.855
+          },
+          "c07_before_after": {
+            "qps": 69.8251870615095,
+            "p50_ms": 7.743
+          },
+          "c08_scalar_share": {
+            "qps": 68.19204426150283,
+            "p50_ms": 7.743
+          },
+          "c09_union_all": {
+            "qps": 67.37547286149949,
+            "p50_ms": 8.319
+          },
+          "c10_day_region_grid": {
+            "qps": 68.64199176762712,
+            "p50_ms": 6.463
+          },
+          "c11_star_month": {
+            "qps": 68.64199176762712,
+            "p50_ms": 8.575
+          },
+          "c12_distinct": {
+            "qps": 69.07527455130236,
+            "p50_ms": 6.335
+          },
+          "c13_id_range": {
+            "qps": 70.40845234722616,
+            "p50_ms": 4.671
+          },
+          "c14_customer_history": {
+            "qps": 69.39190427783426,
+            "p50_ms": 4.799
+          }
+        },
+        "missing": []
+      },
+      "writes": {
+        "tps": 90.73188611032437,
+        "count": 5446,
+        "errors": 0,
+        "p99_ms": 58.879
+      }
+    },
+    {
+      "trial": 3,
+      "clients": 8,
+      "slice": 2,
+      "result": {
+        "qps": 629.2074918349664,
+        "count": 37760,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 37760,
+        "p99_ms": 31.999,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 44.25781510364594,
+            "p50_ms": 11.391
+          },
+          "c02_store_pivot": {
+            "qps": 45.157635139638735,
+            "p50_ms": 11.903
+          },
+          "c03_margin_top": {
+            "qps": 45.574218489635406,
+            "p50_ms": 13.695
+          },
+          "c04_having_band": {
+            "qps": 46.05745517563154,
+            "p50_ms": 12.927
+          },
+          "c05_nested_in": {
+            "qps": 44.64107178564287,
+            "p50_ms": 13.183
+          },
+          "c06_churn_not_in": {
+            "qps": 44.407785109644735,
+            "p50_ms": 13.695
+          },
+          "c07_before_after": {
+            "qps": 43.624608411651,
+            "p50_ms": 12.159
+          },
+          "c08_scalar_share": {
+            "qps": 46.40738518962874,
+            "p50_ms": 12.159
+          },
+          "c09_union_all": {
+            "qps": 45.07431846963941,
+            "p50_ms": 13.183
+          },
+          "c10_day_region_grid": {
+            "qps": 46.04079184163167,
+            "p50_ms": 11.903
+          },
+          "c11_star_month": {
+            "qps": 44.75771512364194,
+            "p50_ms": 12.927
+          },
+          "c12_distinct": {
+            "qps": 43.60794507765114,
+            "p50_ms": 11.391
+          },
+          "c13_id_range": {
+            "qps": 44.80770512564154,
+            "p50_ms": 10.111
+          },
+          "c14_customer_history": {
+            "qps": 44.791041791641675,
+            "p50_ms": 10.367
+          }
+        },
+        "missing": []
+      },
+      "writes": {
+        "tps": 174.6296265435699,
+        "count": 10479,
+        "errors": 0,
+        "p99_ms": 70.655
+      }
+    }
+  ],
+  "checks_passed": true,
+  "memory": {
+    "idle_used_gb": 1.0739555358886719,
+    "loaded_used_gb": 1.6073379516601562,
+    "used_gb": 2.0430831909179688,
+    "server_rss_gb": 0.6693954467773438,
+    "client_rss_gb": 0.4011650085449219,
+    "server_peak_rss_gb": 0.6690216064453125,
+    "held_after_load_gb": 0.5333824157714844,
+    "peak_over_idle_gb": 0.9691276550292969
+  },
+  "storage": "typed",
+  "server_arguments": [
+    "--memory",
+    "--insecure-local",
+    "--port",
+    "5433",
+    "--max-clients",
+    "56",
+    "--workers",
+    "4",
+    "--work-rows",
+    "262144",
+    "--table-rows",
+    "16,512,64,4096,131072,1024,1000000,256,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64",
+    "--reactor-cpu-locality",
+    "--reactor-idle-priority",
+    "--result-rows",
+    "32768"
+  ],
+  "key": "469e1396655df281325f1de59b23d994edabaa1236339760c3085ab133ca796c",
+  "key_parts": {
+    "engine": "ramsql",
+    "specific": {
+      "binary": "0d3793adb3033462bba16ab76192a9b27c64596da388390a15e0299ea1f6076b",
+      "pin": {
+        "revision": "b4c5ccfac4fdb7c7b054150685ec8e6065bb61c7",
+        "capacity_profile": {
+          "tables": 32,
+          "columns": 9,
+          "text-bytes": 200,
+          "integral-version-banks": true
+        },
+        "integral_bank_words": {
+          "sales-full": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "size-scaling": [
+            28,
+            28,
+            28,
+            28,
+            28,
+            28,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "read_cache_bytes": 0,
+        "reactor_cpu_locality": true,
+        "reactor_idle_priority": true,
+        "canonical_lookup": true,
+        "url": "https://github.com/SB0LTD/ramsql/archive/b4c5ccfac4fdb7c7b054150685ec8e6065bb61c7.tar.gz",
+        "sha256": "f33b382ebd4c68eecd5f9805f6c8100cc6e9bdbe4a7f5f7a9461373550ad27da",
+        "dependency_manifest_sha256": "d87ef805fd759ff23ec8ba668ad838b0a2eafb810de77111ab48b68886b25daf",
+        "launcher_source": {
+          "revision": "5ac84227355262723056bdc2a3c04cd9f4b2df64",
+          "release": {
+            "tag": "ci-v0.4.4-run.47633307702.1",
+            "version": "0.4.4",
+            "manifest_sha256": "be7e8535f14236991292d3780be82327ffb605c51f856fc43deab2783bff887c",
+            "archive_sha256": "f6132f73cfe64e3a8067aa94799e431b3d4da6c946e265fed54dc044bbd810bc",
+            "image_sha256": "1f0fbd416d4e900445442d7e59d2cdf419a9eda0725ddfaf352ff9c9f6e45335",
+            "launcher_sha256": "b87d71c7f331c78eddacd8c86f8634cbe26167ef0b19024958a9481fa4e770e0"
+          },
+          "canonical_lookup": true,
+          "url": "https://github.com/SB0LTD/ramsql/archive/5ac84227355262723056bdc2a3c04cd9f4b2df64.tar.gz",
+          "sha256": "f2eee90af3363d2cc723bf5f24e01cda9eacebb4be80aae22365b128b7f29b49",
+          "dependency_manifest_sha256": "6c76a252696683f40094b484edf9e9fbaae4359306a7d8dfd3124034bcbc89a7"
+        }
+      },
+      "jdbc": {
+        "url": "https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
+        "mirrors": [
+          "https://maven-central.storage-download.googleapis.com/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
+          "https://jdbc.postgresql.org/download/postgresql-42.7.4.jar"
+        ],
+        "sha256": "188976721ead8e8627eb6d8389d500dccc0c9bebd885268a3047180274a6031e"
+      }
+    },
+    "harness": "4bf4deb9f338d016f5fda002e09becc13269c06327b306d6e3245a49a73fed44",
+    "settings": {
+      "suite": "writes",
+      "sales_rows": 1000000,
+      "profile": "qualification",
+      "clients": [
+        8
+      ],
+      "pool": 20000,
+      "skew": false,
+      "writers": 2,
+      "cold": false
+    },
+    "runner": {
+      "label": "ubuntu-24.04",
+      "cpus": 4,
+      "memory_gb": 16
+    }
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48831215455",
+  "recorded": "2026-12-11T17:26:05Z"
+}
