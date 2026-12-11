@@ -1,0 +1,285 @@
+{
+  "engine": "postgres",
+  "runs": [
+    {
+      "trial": 1,
+      "clients": 8,
+      "slice": 0,
+      "result": {
+        "qps": 2.786643552646501,
+        "count": 172,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 172,
+        "p99_ms": 11665.407,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 0.22681982405262222,
+            "p50_ms": 2850.815
+          },
+          "c02_store_pivot": {
+            "qps": 0.22681982405262222,
+            "p50_ms": 2850.815
+          },
+          "c03_margin_top": {
+            "qps": 0.17821557604134602,
+            "p50_ms": 4095.999
+          },
+          "c04_having_band": {
+            "qps": 0.21061840804886348,
+            "p50_ms": 1589.247
+          },
+          "c05_nested_in": {
+            "qps": 0.17821557604134602,
+            "p50_ms": 761.855
+          },
+          "c06_churn_not_in": {
+            "qps": 0.12961132803006983,
+            "p50_ms": 1654.783
+          },
+          "c07_before_after": {
+            "qps": 0.24302124005638093,
+            "p50_ms": 8060.927
+          },
+          "c08_scalar_share": {
+            "qps": 0.14581274403382855,
+            "p50_ms": 6356.991
+          },
+          "c09_union_all": {
+            "qps": 0.14581274403382855,
+            "p50_ms": 4030.463
+          },
+          "c10_day_region_grid": {
+            "qps": 0.25922265606013967,
+            "p50_ms": 1064.959
+          },
+          "c11_star_month": {
+            "qps": 0.25922265606013967,
+            "p50_ms": 1916.927
+          },
+          "c12_distinct": {
+            "qps": 0.14581274403382855,
+            "p50_ms": 2326.527
+          },
+          "c13_id_range": {
+            "qps": 0.2754240720638984,
+            "p50_ms": 1.743
+          },
+          "c14_customer_history": {
+            "qps": 0.16201416003758728,
+            "p50_ms": 2.143
+          }
+        },
+        "missing": []
+      }
+    },
+    {
+      "trial": 2,
+      "clients": 8,
+      "slice": 1,
+      "result": {
+        "qps": 2.408864621808254,
+        "count": 150,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 150,
+        "p99_ms": 12451.839,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 0.16059097478721696,
+            "p50_ms": 2981.887
+          },
+          "c02_store_pivot": {
+            "qps": 0.12847277982977356,
+            "p50_ms": 3178.495
+          },
+          "c03_margin_top": {
+            "qps": 0.19270916974466035,
+            "p50_ms": 4521.983
+          },
+          "c04_having_band": {
+            "qps": 0.17665007226593865,
+            "p50_ms": 1654.783
+          },
+          "c05_nested_in": {
+            "qps": 0.20876826722338204,
+            "p50_ms": 1007.615
+          },
+          "c06_churn_not_in": {
+            "qps": 0.12847277982977356,
+            "p50_ms": 1753.087
+          },
+          "c07_before_after": {
+            "qps": 0.24088646218082543,
+            "p50_ms": 7536.639
+          },
+          "c08_scalar_share": {
+            "qps": 0.24088646218082543,
+            "p50_ms": 5963.775
+          },
+          "c09_union_all": {
+            "qps": 0.19270916974466035,
+            "p50_ms": 4521.983
+          },
+          "c10_day_region_grid": {
+            "qps": 0.08029548739360848,
+            "p50_ms": 1196.031
+          },
+          "c11_star_month": {
+            "qps": 0.08029548739360848,
+            "p50_ms": 2129.919
+          },
+          "c12_distinct": {
+            "qps": 0.19270916974466035,
+            "p50_ms": 1949.695
+          },
+          "c13_id_range": {
+            "qps": 0.16059097478721696,
+            "p50_ms": 2.271
+          },
+          "c14_customer_history": {
+            "qps": 0.22482736470210374,
+            "p50_ms": 2.783
+          }
+        },
+        "missing": []
+      }
+    },
+    {
+      "trial": 3,
+      "clients": 8,
+      "slice": 2,
+      "result": {
+        "qps": 2.5647077334592088,
+        "count": 163,
+        "errors": 0,
+        "wrong": 0,
+        "verified": 163,
+        "p99_ms": 10092.543,
+        "exhausted": [],
+        "templates": {
+          "c01_cross_grid": {
+            "qps": 0.14160962945480293,
+            "p50_ms": 2981.887
+          },
+          "c02_store_pivot": {
+            "qps": 0.28321925890960586,
+            "p50_ms": 2916.351
+          },
+          "c03_margin_top": {
+            "qps": 0.26748485563685,
+            "p50_ms": 4915.199
+          },
+          "c04_having_band": {
+            "qps": 0.18881283927307058,
+            "p50_ms": 2719.743
+          },
+          "c05_nested_in": {
+            "qps": 0.1573440327275588,
+            "p50_ms": 614.399
+          },
+          "c06_churn_not_in": {
+            "qps": 0.18881283927307058,
+            "p50_ms": 1359.871
+          },
+          "c07_before_after": {
+            "qps": 0.23601604909133822,
+            "p50_ms": 8323.071
+          },
+          "c08_scalar_share": {
+            "qps": 0.1573440327275588,
+            "p50_ms": 6094.847
+          },
+          "c09_union_all": {
+            "qps": 0.09440641963653529,
+            "p50_ms": 3178.495
+          },
+          "c10_day_region_grid": {
+            "qps": 0.1573440327275588,
+            "p50_ms": 761.855
+          },
+          "c11_star_month": {
+            "qps": 0.09440641963653529,
+            "p50_ms": 892.927
+          },
+          "c12_distinct": {
+            "qps": 0.20454724254582646,
+            "p50_ms": 2129.919
+          },
+          "c13_id_range": {
+            "qps": 0.20454724254582646,
+            "p50_ms": 1.679
+          },
+          "c14_customer_history": {
+            "qps": 0.18881283927307058,
+            "p50_ms": 2.783
+          }
+        },
+        "missing": []
+      }
+    }
+  ],
+  "checks_passed": true,
+  "memory": {
+    "idle_used_gb": 1.0609207153320312,
+    "loaded_used_gb": 4.477565765380859,
+    "used_gb": 5.854907989501953,
+    "server_rss_gb": 0.0,
+    "client_rss_gb": 0.12508392333984375,
+    "held_after_load_gb": 3.416645050048828,
+    "peak_over_idle_gb": 4.793987274169922
+  },
+  "key": "410dcf19e5d9f7f9bc3e2c7fa252c8665f1fcb1b46873e61e5f604c39dd5355d",
+  "key_parts": {
+    "engine": "postgres",
+    "specific": {
+      "image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
+      "jdbc": {
+        "url": "https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
+        "mirrors": [
+          "https://maven-central.storage-download.googleapis.com/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
+          "https://jdbc.postgresql.org/download/postgresql-42.7.4.jar"
+        ],
+        "sha256": "188976721ead8e8627eb6d8389d500dccc0c9bebd885268a3047180274a6031e"
+      },
+      "settings": {
+        "plan_cache_mode": "force_custom_plan",
+        "jit": "off",
+        "shared_buffers": "3995MB",
+        "effective_cache_size": "11987MB",
+        "work_mem": "64MB",
+        "maintenance_work_mem": "1GB",
+        "random_page_cost": "1.1",
+        "max_worker_processes": "8",
+        "max_parallel_workers": "4",
+        "max_parallel_workers_per_gather": "2"
+      },
+      "indexes": [
+        "CREATE INDEX sales_date_key ON bi.sales (date_key)",
+        "CREATE INDEX sales_customer_date ON bi.sales (customer_id, date_key)"
+      ]
+    },
+    "harness": "d711ae41ece0b2beebaf56aa19f9e1c527b96172ce92b1e4c3bb52067fc01cbd",
+    "settings": {
+      "suite": "capacity-32m",
+      "sales_rows": 32000000,
+      "profile": "qualification",
+      "clients": [
+        8
+      ],
+      "pool": 750,
+      "skew": false,
+      "writers": 0,
+      "cold": false
+    },
+    "runner": {
+      "label": "ubuntu-24.04",
+      "cpus": 4,
+      "memory_gb": 16
+    }
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48883753510",
+  "recorded": "2026-12-11T22:29:31Z"
+}
