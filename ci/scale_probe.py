@@ -64,12 +64,12 @@ def psql(*args, **kw):
     return result
 
 
-def start(binary, rows, log):
+def start(binary, rows, log, extra=()):
     bi.ramsql_binary = lambda: Path(binary)
     args, _ = bi.ramsql_args(rows, 'auto', read_only=True)
     args[args.index('--port') + 1] = str(PORT)
     args[args.index('--workers') + 1] = str(len(range(*map(int, CPUS.split('-')))) + 1)
-    args += ['--reactor-cpu-locality', '--result-rows', '32768']
+    args += ['--reactor-cpu-locality', '--result-rows', '32768'] + list(extra)
     child = subprocess.Popen(['taskset', '-c', CPUS, binary] + args, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(300):
         if child.poll() is not None:
@@ -123,12 +123,56 @@ def run(texts):
     return times
 
 
+def throughput(texts, clients, seconds):
+    """`clients` psql sessions (pinned with the server) each loop over every template's statements for `seconds`;
+    returns queries/s. Answers are checked as in run()."""
+    statements = [t for group in texts.values() for t in group]
+    rng = random.Random(7)
+    procs = []
+    for c in range(clients):
+        order = statements[:]
+        rng.shuffle(order)
+        script = ''.join(t.rstrip().rstrip(';') + ';\n' for t in order * 200)
+        procs.append(subprocess.Popen(['taskset', '-c', CPUS, 'psql', '-h', '127.0.0.1', '-p', str(PORT), '-U', 'postgres',
+                                       '-d', 'ramsql', '-X', '-At', '-v', 'ON_ERROR_STOP=1'],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+        procs[-1].script = script
+    import threading
+    counts = [0] * clients
+    bad = []
+    def feed(i, proc):
+        proc.stdin.write(proc.script)
+        proc.stdin.close()
+    def drain(i, proc):
+        for line in proc.stdout:
+            if line.strip() == '1':
+                counts[i] += 1
+            elif line.strip():
+                bad.append(line.strip())
+    threads = [threading.Thread(target=f, args=(i, p), daemon=True) for i, p in enumerate(procs) for f in (feed, drain)]
+    for t in threads:
+        t.start()
+    time.sleep(3)
+    start, before = time.monotonic(), sum(counts)
+    time.sleep(seconds)
+    done = sum(counts) - before
+    elapsed = time.monotonic() - start
+    for proc in procs:
+        proc.kill()
+    if bad:
+        raise RuntimeError(f'wrong answers under load: {bad[:5]}')
+    return done / elapsed
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', action='append', required=True)
     ap.add_argument('--rows', default='4000000,8000000,16000000')
     ap.add_argument('--runs', type=int, default=5)
     ap.add_argument('--templates', default='all', help='comma-separated template names')
+    ap.add_argument('--clients', type=int, default=0, help='also measure throughput with this many clients')
+    ap.add_argument('--seconds', type=int, default=20)
+    ap.add_argument('--server-arg', action='append', default=[], help='extra RAMSQL argument (repeat)')
     ap.add_argument('--out', type=Path, default=ROOT / 'build/scale-probe.json')
     a = ap.parse_args()
     report = {}
@@ -141,11 +185,15 @@ def main():
             texts = {k: v for k, v in texts.items() if k in a.templates.split(',')}
         for binary in a.binary:
             log = open(folder / f'{Path(binary).name}-server.log', 'w')
-            child = start(binary, rows, log)
+            child = start(binary, rows, log, a.server_arg)
             try:
                 started = time.monotonic()
                 load(folder)
                 print(f'{Path(binary).name} {rows:,} rows: loaded in {time.monotonic() - started:.0f} s', flush=True)
+                if a.clients:
+                    qps = throughput(texts, a.clients, a.seconds)
+                    report.setdefault(f'throughput/{a.clients}', {}).setdefault(Path(binary).name, {})[rows] = qps
+                    print(f'  {a.clients} clients: {qps:,.1f} q/s, template mix', flush=True)
                 for name, group in texts.items():
                     times = run(group)[1:]   # the first run of each template warms it
                     median = statistics.median(times)
