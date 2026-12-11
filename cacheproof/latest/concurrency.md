@@ -6,27 +6,27 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 24 | 825.9 | 64.8 | 237.1 | 78.5 | 248.9 | 254.4 | **3.32×** | 66.6 · 1359.9 · 198.7 · 548.9 · 307.2 · 170.0 |
-| 48 | 822.1 | 62.9 | 236.3 | 76.2 | 255.9 | 258.7 | **3.21×** | 111.6 · 2785.3 · 430.1 · 1130.5 · 430.1 · 331.8 |
+| 24 | 1,274.8 | 110.2 | 351.6 | 109.4 | 314.8 | 319.8 | **3.63×** | 44.5 · 811.0 · 145.4 · 397.3 · 210.9 · 137.2 |
+| 48 | 1,270.4 | 113.6 | 351.0 | 103.4 | 324.2 | 330.6 | **3.62×** | 64.0 · 1556.5 · 331.8 · 843.8 · 323.6 · 260.1 |
 
 ### Per template, 48 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | DuckDB | ClickHouse | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 58.8 | 4.7 | 17.4 | 5.2 | 18.3 | 19.3 |
-| c02_store_pivot | 57.1 | 4.6 | 16.9 | 5.5 | 18.4 | 18.9 |
-| c03_margin_top | 58.3 | 4.5 | 16.6 | 5.5 | 19.1 | 18.1 |
-| c04_having_band | 58.3 | 4.3 | 16.9 | 5.4 | 18.1 | 18.8 |
-| c05_nested_in | 58.6 | 4.7 | 16.3 | 5.5 | 18.5 | 18.6 |
-| c06_churn_not_in | 59.2 | 4.3 | 16.6 | 5.4 | 18.7 | 18.6 |
-| c07_before_after | 59.7 | 4.4 | 17.0 | 5.4 | 18.3 | 18.8 |
-| c08_scalar_share | 58.8 | 4.4 | 17.2 | 5.9 | 18.1 | 18.6 |
-| c09_union_all | 58.0 | 4.8 | 16.2 | 5.4 | 17.5 | 18.0 |
-| c10_day_region_grid | 58.7 | 4.4 | 17.1 | 5.3 | 18.8 | 18.2 |
-| c11_star_month | 58.7 | 4.5 | 16.7 | 5.4 | 18.8 | 18.2 |
-| c12_distinct | 58.9 | 4.6 | 16.6 | 5.6 | 18.6 | 18.6 |
-| c13_id_range | 59.4 | 4.5 | 16.9 | 5.4 | 18.4 | 18.5 |
-| c14_customer_history | 57.8 | 4.2 | 17.3 | 5.5 | 18.7 | 18.7 |
+| c01_cross_grid | 90.6 | 7.8 | 25.2 | 7.6 | 23.5 | 23.3 |
+| c02_store_pivot | 91.2 | 7.9 | 25.2 | 7.7 | 22.9 | 23.2 |
+| c03_margin_top | 90.6 | 8.0 | 24.7 | 7.5 | 23.1 | 23.9 |
+| c04_having_band | 91.9 | 8.0 | 25.3 | 7.3 | 24.0 | 23.5 |
+| c05_nested_in | 92.2 | 8.3 | 24.4 | 7.4 | 23.1 | 23.7 |
+| c06_churn_not_in | 90.1 | 8.5 | 25.7 | 7.4 | 23.6 | 24.2 |
+| c07_before_after | 90.9 | 8.4 | 24.4 | 7.4 | 23.8 | 23.4 |
+| c08_scalar_share | 91.4 | 7.7 | 24.8 | 7.8 | 22.7 | 23.2 |
+| c09_union_all | 90.1 | 8.1 | 25.2 | 7.5 | 22.8 | 23.5 |
+| c10_day_region_grid | 90.4 | 8.2 | 25.6 | 7.4 | 23.1 | 23.4 |
+| c11_star_month | 90.5 | 8.0 | 24.6 | 7.8 | 23.5 | 24.3 |
+| c12_distinct | 90.0 | 8.1 | 24.7 | 7.1 | 22.5 | 23.6 |
+| c13_id_range | 92.0 | 8.0 | 25.3 | 7.4 | 23.1 | 23.5 |
+| c14_customer_history | 90.0 | 8.0 | 24.5 | 7.4 | 22.8 | 23.2 |
 
 ### Memory (GB)
 
@@ -34,12 +34,12 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL | 0.3 | 0.9 | - | 0.3 | - |
-| IRDB | 0.4 | 11.1 | - | 0.4 | - |
-| IRDB, no subquery cache | 0.1 | 0.5 | - | 0.4 | - |
-| DuckDB | 0.0 | 0.5 | - | 0.7 | 0.0 |
-| ClickHouse | 0.3 | 2.4 | - | 1.0 | - |
-| RAMSQL | 0.5 | 0.9 | 0.7 | 0.4 | - |
+| PostgreSQL | 0.4 | 0.9 | - | 0.3 | - |
+| IRDB | 0.4 | 13.0 | - | 0.4 | - |
+| IRDB, no subquery cache | -0.3 | 0.3 | - | 0.4 | - |
+| DuckDB | 0.1 | 0.5 | - | 0.7 | 0.0 |
+| ClickHouse | 0.5 | 2.6 | - | 1.2 | - |
+| RAMSQL | 0.6 | 1.0 | 0.7 | 0.4 | - |
 
 Engine setups:
 
