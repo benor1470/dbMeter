@@ -28,42 +28,42 @@
   "cold": {},
   "memory": {
     "postgres": {
-      "idle_used_gb": 1.0287895202636719,
-      "loaded_used_gb": 2.2688140869140625,
-      "used_gb": 2.6164321899414062,
+      "idle_used_gb": 1.0275726318359375,
+      "loaded_used_gb": 2.386341094970703,
+      "used_gb": 2.5927276611328125,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.13353729248046875,
-      "held_after_load_gb": 1.2400245666503906,
-      "peak_over_idle_gb": 1.5876426696777344
+      "client_rss_gb": 0.13560867309570312,
+      "held_after_load_gb": 1.3587684631347656,
+      "peak_over_idle_gb": 1.565155029296875
     },
     "irdb": {
-      "idle_used_gb": 1.1654319763183594,
-      "loaded_used_gb": 2.261016845703125,
-      "used_gb": 2.9010276794433594,
+      "idle_used_gb": 1.1596717834472656,
+      "loaded_used_gb": 2.0688819885253906,
+      "used_gb": 2.480194091796875,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.15099716186523438,
-      "held_after_load_gb": 1.0955848693847656,
-      "peak_over_idle_gb": 1.735595703125
+      "client_rss_gb": 0.14777755737304688,
+      "held_after_load_gb": 0.909210205078125,
+      "peak_over_idle_gb": 1.3205223083496094
     },
     "duckdb": {
-      "idle_used_gb": 1.0252761840820312,
-      "loaded_used_gb": 1.6081657409667969,
-      "used_gb": 1.6081657409667969,
+      "idle_used_gb": 1.006195068359375,
+      "loaded_used_gb": 1.6566047668457031,
+      "used_gb": 1.6566047668457031,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.3992042541503906,
-      "held_after_load_gb": 0.5828895568847656,
-      "peak_over_idle_gb": 0.5828895568847656,
-      "database_file_gb": 0.19532394409179688
+      "client_rss_gb": 0.3644218444824219,
+      "held_after_load_gb": 0.6504096984863281,
+      "peak_over_idle_gb": 0.6504096984863281,
+      "database_file_gb": 0.19507980346679688
     },
     "ramsql": {
-      "idle_used_gb": 1.0014190673828125,
-      "loaded_used_gb": 4.223793029785156,
-      "used_gb": 4.384941101074219,
-      "server_rss_gb": 3.1388511657714844,
-      "client_rss_gb": 0.13422012329101562,
-      "server_peak_rss_gb": 3.1384963989257812,
-      "held_after_load_gb": 3.2223739624023438,
-      "peak_over_idle_gb": 3.3835220336914062
+      "idle_used_gb": 1.0172576904296875,
+      "loaded_used_gb": 4.038051605224609,
+      "used_gb": 4.282829284667969,
+      "server_rss_gb": 3.139720916748047,
+      "client_rss_gb": 0.134979248046875,
+      "server_peak_rss_gb": 3.1398086547851562,
+      "held_after_load_gb": 3.020793914794922,
+      "peak_over_idle_gb": 3.2655715942382812
     }
   },
   "capacity": {
@@ -89,107 +89,107 @@
       "clients": 8,
       "engines": {
         "postgres": {
-          "median_qps": 12.566968714862094,
-          "min_qps": 11.9978788280525,
-          "max_qps": 13.408424878440103,
-          "median_p99_ms": 2326.527,
+          "median_qps": 8.660903604632196,
+          "min_qps": 7.941056078591894,
+          "max_qps": 8.77713984029565,
+          "median_p99_ms": 3637.247,
           "wrong": 0,
           "errors": 0,
-          "verified": 2303,
+          "verified": 1548,
           "templates": {
-            "c01_cross_grid": 0.961156038711388,
-            "c02_store_pivot": 0.7606323169521794,
-            "c03_margin_top": 0.8617261036722789,
-            "c04_having_band": 0.793703287254448,
-            "c05_nested_in": 1.0274426620707942,
-            "c06_churn_not_in": 0.9590581387657914,
-            "c07_before_after": 0.9777276945512395,
-            "c08_scalar_share": 0.8617261036722789,
-            "c09_union_all": 0.8451544478324274,
-            "c10_day_region_grid": 0.8677002668587612,
-            "c11_star_month": 0.8285827919925759,
-            "c12_distinct": 0.8677002668587612,
-            "c13_id_range": 0.8763807130101198,
-            "c14_customer_history": 1.015045595193268
+            "c01_cross_grid": 0.65242211710977,
+            "c02_store_pivot": 0.717664328820747,
+            "c03_margin_top": 0.587179905398793,
+            "c04_having_band": 0.560945027387316,
+            "c05_nested_in": 0.560945027387316,
+            "c06_churn_not_in": 0.587179905398793,
+            "c07_before_after": 0.40776382319360627,
+            "c08_scalar_share": 0.7094304758133703,
+            "c09_union_all": 0.6385591485878018,
+            "c10_day_region_grid": 0.587179905398793,
+            "c11_star_month": 0.7204257060990585,
+            "c12_distinct": 0.5730659025787965,
+            "c13_id_range": 0.6434369431795683,
+            "c14_customer_history": 0.5730659025787965
           }
         },
         "duckdb": {
-          "median_qps": 56.59247429883222,
-          "min_qps": 55.15324044016048,
-          "max_qps": 57.029663415121355,
-          "median_p99_ms": 323.583,
+          "median_qps": 38.04646058167185,
+          "min_qps": 38.00707958719027,
+          "max_qps": 38.570882308932816,
+          "median_p99_ms": 462.847,
           "wrong": 0,
           "errors": 0,
-          "verified": 10141,
+          "verified": 6895,
           "templates": {
-            "c01_cross_grid": 3.911842061457536,
-            "c02_store_pivot": 4.142129953089131,
-            "c03_margin_top": 3.959144292510896,
-            "c04_having_band": 3.828930063760009,
-            "c05_nested_in": 4.078303425774878,
-            "c06_churn_not_in": 3.975779352563463,
-            "c07_before_after": 3.6791023656128785,
-            "c08_scalar_share": 4.511102972999967,
-            "c09_union_all": 4.208670193299398,
-            "c10_day_region_grid": 3.778672970003662,
-            "c11_star_month": 3.7456924536782696,
-            "c12_distinct": 4.145232982070619,
-            "c13_id_range": 3.961780470752738,
-            "c14_customer_history": 4.1254948930365645
+            "c01_cross_grid": 2.77643851103094,
+            "c02_store_pivot": 2.7936212315213593,
+            "c03_margin_top": 2.7271064402946603,
+            "c04_having_band": 2.94151862130856,
+            "c05_nested_in": 2.4761936416665282,
+            "c06_churn_not_in": 2.492812390939458,
+            "c07_before_after": 2.44393090491945,
+            "c08_scalar_share": 2.693311609503067,
+            "c09_union_all": 2.8916623734897713,
+            "c10_day_region_grid": 2.841806125670982,
+            "c11_star_month": 2.6766862291974927,
+            "c12_distinct": 2.843507324941384,
+            "c13_id_range": 2.8933934183614083,
+            "c14_customer_history": 2.7936212315213593
           }
         },
         "irdb": {
-          "median_qps": 70.9335643366429,
-          "min_qps": 70.0196581481358,
-          "max_qps": 71.01222396162942,
-          "median_p99_ms": 223.231,
+          "median_qps": 55.42413540347838,
+          "min_qps": 52.36238837798214,
+          "max_qps": 56.51514899145527,
+          "median_p99_ms": 290.815,
           "wrong": 0,
           "errors": 0,
-          "verified": 12725,
+          "verified": 9863,
           "templates": {
-            "c01_cross_grid": 5.096092995370216,
-            "c02_store_pivot": 4.847737722396215,
-            "c03_margin_top": 5.047812614533702,
-            "c04_having_band": 5.164428747542731,
-            "c05_nested_in": 4.83107882987939,
-            "c06_churn_not_in": 5.19757446524955,
-            "c07_before_after": 4.897877586379235,
-            "c08_scalar_share": 5.264210035316852,
-            "c09_union_all": 5.312593678180062,
-            "c10_day_region_grid": 4.914537033951954,
-            "c11_star_month": 5.112746894047897,
-            "c12_distinct": 4.914373292463517,
-            "c13_id_range": 5.146054691403258,
-            "c14_customer_history": 5.0311531669609835
+            "c01_cross_grid": 3.8815219564203374,
+            "c02_store_pivot": 4.098087559139069,
+            "c03_margin_top": 3.79822749383621,
+            "c04_having_band": 3.8151406104224974,
+            "c05_nested_in": 4.031720645075303,
+            "c06_churn_not_in": 4.1647231292063704,
+            "c07_before_after": 3.9481575264876394,
+            "c08_scalar_share": 3.9475656678381665,
+            "c09_union_all": 3.515026321050177,
+            "c10_day_region_grid": 3.8476272965004914,
+            "c11_star_month": 3.98147531152129,
+            "c12_distinct": 3.764345320385762,
+            "c13_id_range": 4.0808168296217335,
+            "c14_customer_history": 3.9984006397441023
           }
         },
         "ramsql": {
-          "median_qps": 155.25593008739077,
-          "min_qps": 119.52270798315831,
-          "max_qps": 167.09400286370752,
-          "median_p99_ms": 157.695,
+          "median_qps": 104.72562750544753,
+          "min_qps": 101.90658562983931,
+          "max_qps": 106.18438347503452,
+          "median_p99_ms": 239.615,
           "wrong": 0,
           "errors": 0,
-          "verified": 26545,
+          "verified": 18798,
           "templates": {
-            "c01_cross_grid": 10.470245526425302,
-            "c02_store_pivot": 11.152725759467332,
-            "c03_margin_top": 11.652101539741988,
-            "c04_having_band": 11.269246774864753,
-            "c05_nested_in": 11.652101539741988,
-            "c06_churn_not_in": 10.919683728672492,
-            "c07_before_after": 10.853100291302537,
-            "c08_scalar_share": 10.753225135247607,
-            "c09_union_all": 10.952975447357469,
-            "c10_day_region_grid": 11.488128933435451,
-            "c11_star_month": 11.086142322097377,
-            "c12_distinct": 10.536828963795255,
-            "c13_id_range": 11.202663337494798,
-            "c14_customer_history": 11.169371618809821
+            "c01_cross_grid": 7.285550325188376,
+            "c02_store_pivot": 7.293314461743402,
+            "c03_margin_top": 7.4205946458579435,
+            "c04_having_band": 7.468520767145162,
+            "c05_nested_in": 7.520423273380696,
+            "c06_churn_not_in": 7.553699482554947,
+            "c07_before_after": 7.526434102073099,
+            "c08_scalar_share": 7.5350554733112665,
+            "c09_union_all": 7.409874281908251,
+            "c10_day_region_grid": 7.304127913748066,
+            "c11_star_month": 7.176754641578553,
+            "c12_distinct": 7.16010323869786,
+            "c13_id_range": 7.668124885643474,
+            "c14_customer_history": 7.4372327504450695
           }
         }
       },
-      "ratio_to_fastest": 2.1887512849426707,
+      "ratio_to_fastest": 1.8895310994580716,
       "advantage": false
     }
   ],
@@ -222,16 +222,16 @@
   "host": {
     "cpus": 4,
     "affinity": 4,
-    "mem_total_gb": 15.3,
-    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
-    "runner": "GitHub Actions 1000001675",
+    "mem_total_gb": 15.6,
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "runner": "GitHub Actions 1000001710",
     "image": "ubuntu24 20261129.29.1"
   },
   "postgres_settings": {
     "plan_cache_mode": "force_custom_plan",
     "jit": "off",
-    "shared_buffers": "3925MB",
-    "effective_cache_size": "11776MB",
+    "shared_buffers": "3995MB",
+    "effective_cache_size": "11987MB",
     "work_mem": "64MB",
     "maintenance_work_mem": "1GB",
     "random_page_cost": "1.1",
@@ -252,13 +252,13 @@
   },
   "capacity_suite": true,
   "machine": {
-    "memory_gb": 15.3,
+    "memory_gb": 15.6,
     "cpus": 4
   },
-  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48831215455",
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
   "ramsql_attempts": [
     {
-      "storage": "typed",
+      "storage": "dense",
       "args": [
         "--memory",
         "--insecure-local",
@@ -275,7 +275,6 @@
         "--table-versions",
         "32,1024,128,8192,262144,2048,8065536,512,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128",
         "--reactor-cpu-locality",
-        "--reactor-idle-priority",
         "--result-rows",
         "32768"
       ],
@@ -286,10 +285,10 @@
         "cpu_quota_milli": null,
         "physical_cores": null,
         "numa_localities": null,
-        "physical_total": 16464277504,
-        "available_physical": 15389011968,
+        "physical_total": 16760320000,
+        "available_physical": 15668047872,
         "available_kind": "os_estimate",
-        "process_resident": 1138688,
+        "process_resident": 905216,
         "process_committed": 0,
         "available_commit": null,
         "available_address_space": null,
@@ -298,16 +297,16 @@
         "visible_scope_levels": 3,
         "immediate_job": false,
         "commit_source": "not_enforced",
-        "headroom_bytes": 1029017344,
-        "process_budget_bytes": 14361133312,
-        "shared_pool_bytes": 14361133312,
-        "preferred_storage_bytes": 10770849984,
-        "preferred_execution_bytes": 3590283328,
+        "headroom_bytes": 1047520000,
+        "process_budget_bytes": 14621433088,
+        "shared_pool_bytes": 14621433088,
+        "preferred_storage_bytes": 10966074816,
+        "preferred_execution_bytes": 3655358272,
         "suggested_cpu_workers": 4,
         "admitted_tasks": 4,
-        "new_region_bytes": 14359994624,
-        "legacy_startup_bytes": 6249304032,
-        "startup_region_bytes": 6249308160,
+        "new_region_bytes": 14620527872,
+        "legacy_startup_bytes": 6233698320,
+        "startup_region_bytes": 6233702400,
         "startup_fits": true,
         "pressure": false,
         "server_region_budgeting": true,
@@ -315,9 +314,9 @@
         "parallel_sql": true,
         "read_workers": 4,
         "parallel_sql_scope": "postgres_simple_and_extended_autocommit_reads",
-        "backing_bytes": 5076957280,
+        "backing_bytes": 5070710736,
         "query_workspace_bytes": 1019215872,
-        "client_metadata_bytes": 85694336,
+        "client_metadata_bytes": 77711424,
         "postgres_compat_major": 18,
         "large_object_pages": 0,
         "large_object_version_slots": 0,
@@ -327,7 +326,7 @@
         "typed_bank_memory_profile": false,
         "query_refs": 32000000,
         "query_reference_bytes": 128000000,
-        "read_context_payload_bytes_per_worker": 1183441576,
+        "read_context_payload_bytes_per_worker": 1186214584,
         "max_prepared_transactions": 0,
         "prepared_transactions_ceiling": 61,
         "database_cluster": false,
@@ -335,23 +334,232 @@
         "compact_version_stamps": false,
         "storage_version_bytes": 48,
         "packed_hash_load_percent": 50,
-        "table_storage": [],
-        "table_banks": true,
-        "database_bytes": 63842560,
-        "table_memory_bytes": 3090975824,
-        "table_region_bytes": 3218975840,
-        "initial_rows": 16,
-        "initial_versions": 17,
-        "max_rows_per_table": 8000000,
-        "new_table_bank_bytes": 1696,
-        "full_table_bank_bytes": 2992633704,
-        "schema_memory_bytes": 1856352,
-        "schema_tables": 32,
-        "schema_columns": 512,
-        "schema_view_bytes": 4096,
-        "replay_column_pool_bytes": 192512,
-        "key_columns": 9,
-        "view_dependencies": 32,
+        "table_storage": [
+          {
+            "rows": 16,
+            "versions": 32,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 512,
+            "versions": 1024,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 4096,
+            "versions": 8192,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 131072,
+            "versions": 262144,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 1024,
+            "versions": 2048,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 8000000,
+            "versions": 8065536,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 256,
+            "versions": 512,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          },
+          {
+            "rows": 64,
+            "versions": 128,
+            "integral_row_words": 0,
+            "committed_scan_projection": true,
+            "secondary_hashes": 8
+          }
+        ],
         "read_cache_bytes": 0,
         "read_cache_region_bytes": 0,
         "read_cache_entries": 0,
@@ -378,9 +586,8 @@
     "--table-versions",
     "32,1024,128,8192,262144,2048,8065536,512,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128",
     "--reactor-cpu-locality",
-    "--reactor-idle-priority",
     "--result-rows",
     "32768"
   ],
-  "ramsql_storage": "typed"
+  "ramsql_storage": "dense"
 }
