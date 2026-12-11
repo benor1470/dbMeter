@@ -171,4 +171,54 @@ Reused reference trials (their pins, settings, the frozen inputs, this harness a
 | s5_high_value_customers | 409.29 · 5.31 | 0.52 · 1251.66 | 43.75 · 32.51 |
 | s6_store_category_mix | 1643.64 · 5.31 | 1.93 · 290.81 | 172.69 · 34.30 |
 
-- sales-full: one full artifact or the complete disjoint size partitions are required
+
+## Live sales-full — qualification
+
+Evidence: https://github.com/benor1470/dbMeter/actions/runs/48684475512/attempts/2
+
+**QUALIFIED significant advantage**
+
+Original correctness and capacity evidence: **passed**.
+
+All rates are queries/transactions per second at the original JDBC boundary. Bold ratios highlight at least 2× measured leads, including limited leads that do not pass the full gate.
+
+| Workload / clients | RAMSQL | PostgreSQL | IRDB | RAMSQL / fastest reference |
+| --- | ---: | ---: | ---: | ---: |
+| mixed/1 | 523.37 | 0.98 | 39.55 | **13.23×** |
+| mixed/8 | 678.55 | 1.55 | 50.00 | **13.57×** |
+
+Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.
+
+Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type are unchanged; their correctness checks ran again in this run). They come from another VM of the same runner type:
+
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48628450978/attempts/1 (recorded 2026-12-10T20:02:52Z, key 01377585eaea)
+
+### Query timings within mixed/1
+
+| Original scenario | RAMSQL q/s · p99 ms | PostgreSQL q/s · p99 ms | IRDB q/s · p99 ms |
+| --- | ---: | ---: | ---: |
+| q1_region_month | 87.85 · 7.87 | 0.15 · 991.23 | 6.38 · 29.95 |
+| q2_category_rank | 43.06 · 0.65 | 0.08 · 6488.06 | 3.08 · 91.14 |
+| q3_top_products | 87.81 · 1.97 | 0.17 · 238.77 | 6.78 · 22.27 |
+| q4_segment_discount_rollup | 87.89 · 0.87 | 0.13 · 1284.48 | 6.48 · 74.75 |
+| q5_high_value_customers | 43.85 · 1.71 | 0.08 · 389.12 | 3.20 · 8.32 |
+| q6_store_category_mix | 175.05 · 1.97 | 0.25 · 116.77 | 13.40 · 12.67 |
+
+### Query timings within mixed/8
+
+| Original scenario | RAMSQL q/s · p99 ms | PostgreSQL q/s · p99 ms | IRDB q/s · p99 ms |
+| --- | ---: | ---: | ---: |
+| q1_region_month | 114.01 · 55.81 | 0.26 · 4030.46 | 8.37 · 219.13 |
+| q2_category_rank | 56.81 · 30.98 | 0.13 · 30670.85 | 4.31 · 323.58 |
+| q3_top_products | 112.83 · 33.28 | 0.25 · 1482.13 | 8.14 · 194.56 |
+| q4_segment_discount_rollup | 114.34 · 33.28 | 0.19 · 8192.00 | 8.54 · 532.48 |
+| q5_high_value_customers | 55.51 · 32.00 | 0.12 · 1687.55 | 3.89 · 157.69 |
+| q6_store_category_mix | 228.39 · 36.35 | 0.61 · 663.55 | 16.90 · 153.60 |
+
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
