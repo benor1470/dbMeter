@@ -790,6 +790,8 @@ def main():
                 # larger machines it lifts bi.ramsql_args' cap of 8 workers.
                 args[args.index('--workers') + 1] = str(len(os.sched_getaffinity(0)))
                 args.append('--reactor-cpu-locality')
+            if source.get('reactor_idle_priority') is True:
+                args.append('--reactor-idle-priority')
             # The full-result checks of a few templates exceed RAMSQL's default 8,192-row result limit at 4M rows
             # (the timed statements return one row). The server's own option raises it; it is in server_arguments.
             args += ['--result-rows', str(RAMSQL_RESULT_ROWS)]

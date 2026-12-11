@@ -186,6 +186,8 @@ class ProductionCampaign(Campaign):
                 '--idle-ms', '300000', '--table-rows', ','.join(map(str, budgets)),
                 '--table-versions', ','.join(map(str, versions)),
                 '--work-rows', '262144' if self.workload == 'analytics' else '65536', '--result-rows', '4096']
+        if VERSIONS['ramsql'].get('reactor_idle_priority') is True and min(4, len(os.sched_getaffinity(0))) >= 2:
+            argv.append('--reactor-idle-priority')
         if 'sales' in self.rows:
             # Table banks (RAMSQL 0.5.0's default) size sales rows by schema and refuse --table-integral-words.
             if caps.get('table_banks') is not True:

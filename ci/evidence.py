@@ -187,6 +187,9 @@ def summarize(folder, lookup_clients=None):
     locality = source.get('reactor_cpu_locality') is True
     if not isinstance(startup, list) or startup.count('--reactor-cpu-locality') != int(locality):
         issues.append('RAMSQL receive-CPU locality arguments differ from the pin')
+    idle = source.get('reactor_idle_priority') is True
+    if not isinstance(startup, list) or startup.count('--reactor-idle-priority') != int(idle):
+        issues.append('RAMSQL reactor idle-priority arguments differ from the pin')
     manifest = source.get('dependency_manifest_sha256')
     if manifest and campaign['ramsql'].get('dependency_manifest_sha256') != manifest:
         issues.append('RAMSQL dependency manifest differs from the source pin')

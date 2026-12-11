@@ -139,8 +139,10 @@ class GateContracts(unittest.TestCase):
         cache_request = source_read_cache_bytes(source)
         if cache_request:
             self.pin_cache(cache_request)
-        elif source.get('reactor_cpu_locality') is True:
-            self.campaign['ramsql_server_arguments'] = ['--reactor-cpu-locality']
+        else:
+            self.campaign['ramsql_server_arguments'] = (
+                ['--reactor-cpu-locality'] * (source.get('reactor_cpu_locality') is True) +
+                ['--reactor-idle-priority'] * (source.get('reactor_idle_priority') is True))
         for engine in ENGINES:
             xml = ET.Element('testsuite')
             for name in {'a_totals'} | evidence.MIXED['sales-subset']:
@@ -184,6 +186,8 @@ class GateContracts(unittest.TestCase):
         startup = ['--read-cache-bytes', str(request)]
         if self.campaign['ramsql']['source'].get('reactor_cpu_locality') is True:
             startup.append('--reactor-cpu-locality')
+        if self.campaign['ramsql']['source'].get('reactor_idle_priority') is True:
+            startup.append('--reactor-idle-priority')
         self.campaign.update(ramsql_server_arguments=startup,
                              ramsql_machine_capacity=capacity, ramsql_read_cache=read_cache_admission(request, capacity))
 
@@ -258,7 +262,7 @@ class GateContracts(unittest.TestCase):
             self.assertIn('RAMSQL binary differs from pinned published release', self.result()['issues'])
 
     def test_locality_campaign_requires_the_startup_flag(self):
-        source = dict(VERSIONS['ramsql'], reactor_cpu_locality=True)
+        source = dict(VERSIONS['ramsql'], reactor_cpu_locality=True, reactor_idle_priority=False)
         self.campaign['ramsql']['source'] = source
         with patch.dict(VERSIONS, ramsql=source):
             self.campaign['ramsql_server_arguments'] = ['--reactor-cpu-locality']
@@ -268,6 +272,18 @@ class GateContracts(unittest.TestCase):
                 result = self.result()
                 self.assertFalse(result['qualified'])
                 self.assertIn('RAMSQL receive-CPU locality arguments differ from the pin', result['issues'])
+
+    def test_idle_priority_campaign_requires_the_startup_flag(self):
+        source = dict(VERSIONS['ramsql'], reactor_cpu_locality=True, reactor_idle_priority=True)
+        self.campaign['ramsql']['source'] = source
+        with patch.dict(VERSIONS, ramsql=source):
+            self.campaign['ramsql_server_arguments'] = ['--reactor-cpu-locality', '--reactor-idle-priority']
+            self.assertTrue(self.result()['qualified'])
+            for startup in (['--reactor-cpu-locality'], ['--reactor-cpu-locality'] + ['--reactor-idle-priority'] * 2):
+                self.campaign['ramsql_server_arguments'] = startup
+                result = self.result()
+                self.assertFalse(result['qualified'])
+                self.assertIn('RAMSQL reactor idle-priority arguments differ from the pin', result['issues'])
 
     def test_smoke_can_never_qualify(self):
         self.campaign.update(profile='smoke', policy=PROFILES['smoke'])

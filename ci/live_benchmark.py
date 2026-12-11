@@ -371,6 +371,10 @@ class Campaign:
                     if workers < 2 or workers != available_cpus:
                         raise RuntimeError('RAMSQL receive-CPU locality requires one worker per available CPU (2–8 CPUs)')
                     argv.append('--reactor-cpu-locality')
+                if self.ramsql_source.get('reactor_idle_priority') is True:
+                    # RAMSQL's opt-in for dedicated hosts: SCHED_IDLE reactors, so a local client is woken on the
+                    # CPU that answered it. dbMeter's runner is a dedicated host; nothing else competes for it.
+                    argv.append('--reactor-idle-priority')
                 capacity_flags = ('--workers', '--max-clients', '--table-rows', '--table-versions', '--work-rows', '--result-rows')
                 probe = [str(self.binary), '--machine-capacity']
                 for flag in capacity_flags:
