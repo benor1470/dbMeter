@@ -1,0 +1,23 @@
+{
+  "source": "ramsql-live-benchmarks run 48684475512 (RAMSQL eb0209e, Sig 0.6.12, qualification profile, median of 3 x 60 s trials per case)",
+  "gate": "RAMSQL q/s >= 2 x fastest reference q/s on the same runner, per case",
+  "cases": {
+    "s100000_pk/1":       {"ramsql_qps": 26366.73,  "fastest_reference_qps": 13224.92, "reference": "postgres"},
+    "s100000_pk/8":       {"ramsql_qps": 109907.72, "fastest_reference_qps": 59388.68, "reference": "postgres"},
+    "s1000000_pk/1":      {"ramsql_qps": 84599.52,  "fastest_reference_qps": 33279.70, "reference": "postgres"},
+    "s1000000_pk/8":      {"ramsql_qps": 316443.33, "fastest_reference_qps": 186318.92, "reference": "postgres"},
+    "s100000_filter/1":   {"ramsql_qps": 106.20,    "fastest_reference_qps": 2263.40,  "reference": "irdb"},
+    "s100000_filter/8":   {"ramsql_qps": 106.54,    "fastest_reference_qps": 4295.15,  "reference": "irdb"},
+    "s1000000_filter/1":  {"ramsql_qps": 10.85,     "fastest_reference_qps": 723.60,   "reference": "irdb"},
+    "s1000000_filter/8":  {"ramsql_qps": 10.89,     "fastest_reference_qps": 1023.95,  "reference": "irdb"},
+    "s100000_topn/1":     {"ramsql_qps": 13630.40,  "fastest_reference_qps": 159.98,   "reference": "irdb"},
+    "s100000_topn/8":     {"ramsql_qps": 38034.67,  "fastest_reference_qps": 428.70,   "reference": "irdb"},
+    "s1000000_topn/1":    {"ramsql_qps": 1518.06,   "fastest_reference_qps": 23.59,    "reference": "postgres"},
+    "s1000000_topn/8":    {"ramsql_qps": 3503.87,   "fastest_reference_qps": 38.49,    "reference": "irdb"},
+    "sales-subset mixed/1": {"ramsql_qps": 2091.20, "fastest_reference_qps": 362.75,   "reference": "irdb"},
+    "sales-subset mixed/8": {"ramsql_qps": 4922.25, "fastest_reference_qps": 518.20,   "reference": "irdb"},
+    "sales-full mixed/1": {"ramsql_qps": 523.37,    "fastest_reference_qps": 39.55,    "reference": "irdb"},
+    "sales-full mixed/8": {"ramsql_qps": 678.55,    "fastest_reference_qps": 50.00,    "reference": "irdb"},
+    "cacheproof capacity-16m/8": {"ramsql_qps": 26.7, "fastest_reference_qps": 32.4,   "reference": "irdb"}
+  }
+}
