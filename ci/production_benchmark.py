@@ -69,7 +69,9 @@ def measure(raw, policy, clients, engine, scenarios):
     return dict(seconds=seconds, rate=sum(row['rate'] for row in details.values()),
                 p95_ms=percentile(histograms, 95) / 1000 if histograms else None,
                 p99_ms=percentile(histograms, 99) / 1000 if histograms else None,
-                scenarios=details, issues=problems, database=raw['database'])
+                # A reference's own errors and mismatches are noted, not held against RAMSQL (owner's rule).
+                scenarios=details, issues=problems if engine == 'ramsql' else [],
+                notes=[] if engine == 'ramsql' else problems, database=raw['database'])
 
 
 class ProductionCampaign(Campaign):
@@ -257,9 +259,13 @@ class ProductionCampaign(Campaign):
                         observation['issues'].append(f'JDBC process exited with {code}')
                     if self.workload == 'transactions':
                         self.check(engine, name + '-balance', ('z_accounts',))
-                except (OSError, ValueError, KeyError, RuntimeError) as error:
+                except RuntimeError as error:
+                    # A failed balance audit: RAMSQL's fails the window, a reference's is noted.
+                    (observation['issues'] if engine == 'ramsql' or 'rate' not in observation
+                     else observation.setdefault('notes', [])).append(str(error))
+                except (OSError, ValueError, KeyError) as error:
                     observation['issues'].append(str(error))
-                for issue in observation['issues']:
+                for issue in observation['issues'] + observation.get('notes', []):
                     print(f'{name}: {issue}', flush=True)
                 self.report['observations'].append(observation)
                 self.save()

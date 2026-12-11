@@ -249,8 +249,14 @@ class GateContracts(unittest.TestCase):
         self.campaign['checks']['ramsql'] = False
         result = self.result()
         self.assertFalse(result['correctness_evidence_passed'])
-        self.assertIn('Original correctness checks did not pass for all three engines',
-                      result['correctness_issues'])
+        self.assertIn('Original RAMSQL correctness checks did not pass', result['correctness_issues'])
+
+    def test_reference_check_failure_is_noted_not_failed(self):
+        self.assertTrue(self.result()['qualified'])
+        self.campaign['checks']['irdb'] = False
+        result = self.result()
+        self.assertTrue(result['qualified'])
+        self.assertIn('irdb: original correctness checks did not pass', result['reference_notes'])
 
     def test_release_campaign_requires_pinned_binary(self):
         release_source = dict(VERSIONS['ramsql'], release={'image_sha256': 'c' * 64})

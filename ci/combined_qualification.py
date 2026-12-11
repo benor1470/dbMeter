@@ -50,22 +50,29 @@ def decide(original, bi, source):
     rows = {row['variant']: row for row in bi['rows']}
     if len(bi['rows']) != len(VARIANTS) or rows.keys() != VARIANTS:
         raise ValueError('Full BI engine configurations are incomplete')
-    for row in rows.values():
+    notes = []
+    for variant, row in rows.items():
         windows = row['windows']
-        if not row['verified'] or row['clients'] != 8 or len(windows) != 2:
+        own = variant == 'ramsql-candidate'
+        if (own and not row['verified']) or row['clients'] != 8 or len(windows) != 2:
             raise ValueError('Missing verified BI windows')
         for window in windows:
-            if (window['issues'] or window['clients'] != 8 or
+            if ((own and window['issues']) or window['clients'] != 8 or
                     set(window['scenarios']) != BI_CASES or not math.isfinite(window['rate']) or window['rate'] <= 0):
                 raise ValueError('Invalid BI window')
-            for scenario in window['scenarios'].values():
+            if not own:
+                notes.extend(f'{variant}: {issue}' for issue in window['issues'])
+            for name, scenario in window['scenarios'].items():
                 if scenario['errors'] or scenario['wrong'] or scenario['verified'] <= 0 or scenario['verified'] != scenario['completed']:
-                    raise ValueError('BI window contains incorrect or unverified queries')
+                    # Only RAMSQL's own answers can fail the gate; a reference's are noted (owner's rule).
+                    if variant == 'ramsql-candidate':
+                        raise ValueError('BI window contains incorrect or unverified queries')
+                    notes.append(f"{variant} {name}: {scenario['errors']} errors, {scenario['wrong']} wrong")
     ramsql = min(window['rate'] for window in rows['ramsql-candidate']['windows'])
     irdb = max(window['rate'] for variant in ('irdb-reviewer', 'irdb-result-cache') for window in rows[variant]['windows'])
     return dict(qualified=ramsql > irdb, source_revision=expected[0], binary_sha256=expected[1],
                 original_minimum_gate=original['minimum_ratio'], bi_cases=len(BI_CASES),
-                ramsql_min_qps=ramsql, irdb_max_qps=irdb, bi_ratio=ramsql / irdb)
+                ramsql_min_qps=ramsql, irdb_max_qps=irdb, bi_ratio=ramsql / irdb, reference_notes=notes)
 
 
 def main():

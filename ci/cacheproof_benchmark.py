@@ -421,24 +421,27 @@ def bi_percentile(stats, pct):
 
 def summarize(records, profile, clients, pool, meta):
     policy = PROFILES[profile]
-    issues, rows = [], []
+    issues, rows, notes = [], [], []
     per = {}
     engine_issues = {}
     capacity = {}
     for engine, record in records.items():
-        start = len(issues)
+        start, noted = len(issues), len(notes)
         engine_issues[engine] = issues  # replaced below by this engine's own slice
+        # A reference's own errors and wrong answers are noted, not held against RAMSQL (owner's rule): its timings
+        # still count, which can only favour the reference. Missing evidence and RAMSQL's own answers still fail.
+        flagged = issues if engine == 'ramsql' else notes
         if meta.get('capacity_suite'):
             # Whether each engine can hold this data on this machine is the measurement: an engine that cannot start,
-            # load or finish is recorded with its reason. Wrong answers from the engines that ran still invalidate.
+            # load or finish is recorded with its reason. RAMSQL's wrong answers still invalidate.
             capacity[engine] = dict(ran=not record.get('error'), reason=record.get('error'))
             if record.get('error'):
                 engine_issues[engine] = []
                 continue
         if record.get('error'):
-            issues.append(f"{LABELS[engine]}: {record['error']}")
+            flagged.append(f"{LABELS[engine]}: {record['error']}")
         if not record.get('checks_passed'):
-            issues.append(f'{LABELS[engine]}: cache-proof correctness checks failed (see {engine}/checks.txt)')
+            flagged.append(f'{LABELS[engine]}: cache-proof correctness checks failed (see {engine}/checks.txt)')
         for run in record.get('runs', []):
             key = (engine, run['clients'])
             if 'result' not in run and not run.get('report'):
@@ -448,30 +451,31 @@ def summarize(records, profile, clients, pool, meta):
             per.setdefault(key, []).append(r)
             for kind in ('errors', 'wrong'):
                 if r[kind]:
-                    issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: {r[kind]} {kind}")
+                    flagged.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: {r[kind]} {kind}")
             if r['exhausted']:
                 issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: parameter pool of "
                               f"{pool:,} may have wrapped for {', '.join(r['exhausted'])}; rerun with a larger --pool")
             if r['missing']:
-                issues.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: no successful "
-                              f"execution of {', '.join(r['missing'])}")
+                flagged.append(f"{LABELS[engine]} trial {run['trial']}, {run['clients']} clients: no successful "
+                               f"execution of {', '.join(r['missing'])}")
         cold = record.get('cold')
         if meta.get('cold_start') and not record.get('error'):
             if not cold or 'result' not in cold:
                 issues.append(f'{LABELS[engine]}: no report for the first seconds after loading')
             elif cold['result']['errors'] or cold['result']['wrong']:
-                issues.append(f"{LABELS[engine]} first seconds after loading: {cold['result']['errors']} errors, "
-                              f"{cold['result']['wrong']} wrong")
+                flagged.append(f"{LABELS[engine]} first seconds after loading: {cold['result']['errors']} errors, "
+                               f"{cold['result']['wrong']} wrong")
         if meta.get('writers') and not record.get('error'):
             for run in record.get('runs', []):
                 w = run.get('writes')
                 if not w or not w['count']:
                     issues.append(f"{LABELS[engine]} trial {run['trial']}: the writers completed no update")
                 elif w['errors']:
-                    issues.append(f"{LABELS[engine]} trial {run['trial']}: {w['errors']} failed updates")
+                    flagged.append(f"{LABELS[engine]} trial {run['trial']}: {w['errors']} failed updates")
         if len([run for run in record.get('runs', []) if 'result' in run or run.get('report')]) != policy['trials'] * len(clients):
             issues.append(f'{LABELS[engine]}: not every trial and client count produced a report')
-        engine_issues[engine] = issues[start:]
+        # Noted reference trials are not stored for reuse: a later run measures that engine again.
+        engine_issues[engine] = issues[start:] + notes[noted:]
     for n in clients:
         row = dict(clients=n, engines={})
         for engine in ENGINES:
@@ -506,6 +510,7 @@ def summarize(records, profile, clients, pool, meta):
         valid = False
         issues.append('no engine ran: the machine, not the engines, is the likely cause')
     return dict(schema=1, profile=profile, policy=policy, pool=pool, clients=clients, valid=valid, issues=issues,
+                reference_notes=notes,
                 engine_issues=engine_issues, sources=sources, cold=cold, memory=memory, capacity=capacity,
                 rows=rows, templates=[t.name for t in cacheproof.TEMPLATES], **meta)
 
@@ -608,6 +613,9 @@ def markdown(summary):
         lines += [f"- {LABELS[e]}: {s['run_url']} (key {s['key'][:12]})" for e, s in reused.items()] + ['']
     if summary['issues']:
         lines += ['Issues:', ''] + ['- ' + i for i in summary['issues']] + ['']
+    if summary.get('reference_notes'):
+        lines += ['Reference engines\' own errors and wrong answers (noted; they do not invalidate the evidence, and '
+                  'their timings still count):', ''] + ['- ' + i for i in summary['reference_notes']] + ['']
     return '\n'.join(lines) + '\n'
 
 

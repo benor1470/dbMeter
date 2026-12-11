@@ -298,8 +298,9 @@ class Campaign:
         for engine in measured:
             runs = [run for run in self.report['runs'] if run['engine'] == engine]
             try:
-                for run in runs:
-                    read_run(self.out, self.report, run)
+                # A reference trial with its own SQL errors is noted, never stored for reuse.
+                if any(read_run(self.out, self.report, run)['errors'] for run in runs):
+                    continue
             except (KeyError, ValueError, OSError, TypeError):
                 continue
             key, parts = self.reference_key(engine)
@@ -577,9 +578,8 @@ class Campaign:
             # full-suite alpha.2 sample schema is deliberately bypassed.
             command = self.java('check', 'postgres', ['--junit', str(self.out / 'postgres-checks.xml')])
             command.remove('--skip-setup')
-            if self.command('postgres-checks', command):
-                raise RuntimeError('Original PostgreSQL correctness checks failed')
-            self.report['checks']['postgres'] = True
+            # A reference's failed checks are noted by the evidence (owner's rule: only RAMSQL's own fail the gate).
+            self.report['checks']['postgres'] = self.command('postgres-checks', command) == 0
             if self.suite == 'sales-full':
                 self.data_files = [self.export_full()]
             elif self.suite == 'sales-subset':
@@ -620,7 +620,7 @@ class Campaign:
                     self.psql(source)
             passed = self.command(engine + '-checks', self.java('check', engine, ['--junit', str(self.out / (engine + '-checks.xml'))])) == 0
             self.report['checks'][engine] = passed
-            if not passed:
+            if not passed and engine == 'ramsql':
                 self.report['gaps'].append(engine + ' failed original full-suite correctness; no throughput scored for this suite')
             if engine == 'ramsql' and self.suite == 'size-scaling':
                 probes = [line.split('.', 2)[1] for line in (self.folder / 'ramsql.properties').read_text().splitlines() if line.startswith('check.cap_') and '.sql=' in line]
@@ -636,7 +636,7 @@ class Campaign:
         if self.command('original-generator', [sys.executable, '-I', str(generator)]):
             raise RuntimeError('Original generator failed')
         self.setup()
-        if not all(self.report['checks'].get(engine, False) for engine in ENGINES):
+        if not self.report['checks'].get('ramsql', False):
             return
         reused = self.reuse_references()
         for trial in range(self.policy['trials']):

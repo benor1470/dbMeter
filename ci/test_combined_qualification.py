@@ -47,10 +47,19 @@ class CombinedQualificationTests(unittest.TestCase):
             decide(self.original, self.bi, self.source)
 
     def test_rejects_unverified_bi_scenario(self):
-        window = self.bi['rows'][0]['windows'][0]
-        window['scenarios']['q09_store_month_stats']['verified'] -= 1
+        row = next(row for row in self.bi['rows'] if row['variant'] == 'ramsql-candidate')
+        row['windows'][0]['scenarios']['q09_store_month_stats']['verified'] -= 1
         with self.assertRaisesRegex(ValueError, 'unverified queries'):
             decide(self.original, self.bi, self.source)
+
+    def test_reference_wrong_answers_are_noted_not_failed(self):
+        row = next(row for row in self.bi['rows'] if row['variant'] == 'irdb-reviewer')
+        scenario = row['windows'][0]['scenarios']['q09_store_month_stats']
+        scenario['wrong'] += 1
+        row['windows'][1]['issues'] = ['q09_store_month_stats: 1 mismatches']
+        row['verified'] = False
+        result = decide(self.original, self.bi, self.source)
+        self.assertTrue(any('irdb-reviewer' in note for note in result['reference_notes']))
 
     def test_rejects_missing_irdb_cache_configuration(self):
         self.bi['rows'] = [row for row in self.bi['rows'] if row['variant'] != 'irdb-result-cache']

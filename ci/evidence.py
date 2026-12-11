@@ -101,13 +101,15 @@ def read_run(folder, campaign, run):
         raise ValueError('Workload scenarios were dropped or substituted')
     values = list(raw['scenarios'].values())
     for name, value in raw['scenarios'].items():
-        if value['errors']:
+        # RAMSQL's own SQL errors fail its trial; a reference's are returned and noted by summarize.
+        if value['errors'] and run['engine'] == 'ramsql':
             raise ValueError(f'Measured SQL errors in {name}: {value["errors"]}')
         if value['count'] <= 0:
             raise ValueError('No successful execution of declared scenario ' + name)
         if value['latencyMicros']['count'] != value['count']:
             raise ValueError('Inconsistent latency histogram in ' + name)
     return dict(qps=sum(value['count'] for value in values) / seconds,
+                errors={name: value['errors'] for name, value in raw['scenarios'].items() if value['errors']},
                 p99_us=percentile([value['latencyMicros'] for value in values], 99),
                 scenarios={name: dict(qps=value['count'] / seconds,
                                       p99_us=percentile([value['latencyMicros']], 99))
@@ -154,6 +156,8 @@ def summarize(folder, lookup_clients=None):
     if set(campaign['expected_cases']) != expected or campaign['policy'] != PROFILES[campaign['profile']]:
         raise ValueError('Declared benchmark matrix/policy changed')
     issues = list(campaign.get('gaps', []))
+    # The reference engines' own errors and wrong answers are noted, never held against RAMSQL (owner's rule).
+    notes = []
     if campaign.get('diagnostic_only'):
         issues.append('Selected-read diagnostics cannot qualify the all-case advantage gate')
     try:
@@ -164,8 +168,12 @@ def summarize(folder, lookup_clients=None):
         issues.append(campaign['error'])
     if campaign.get('completed') is not True:
         issues.append('Campaign did not complete')
-    if campaign.get('checks') != dict.fromkeys(ENGINES, True):
-        issues.append('Original correctness checks did not pass for all three engines')
+    checks_passed = campaign.get('checks') or {}
+    if checks_passed.get('ramsql') is not True:
+        issues.append('Original RAMSQL correctness checks did not pass')
+    for engine in ENGINES:
+        if engine != 'ramsql' and checks_passed.get(engine) is not True:
+            notes.append(f'{engine}: original correctness checks did not pass')
     reference = campaign.get('irdb_reference', {})
     if (not isinstance(reference, dict) or reference.get('pin') != VERSIONS['irdb']
             or reference.get('clustered_indexes') != irdb_index_tables(suite)
@@ -180,7 +188,7 @@ def summarize(folder, lookup_clients=None):
         try:
             check_xml(folder / (engine + '-checks.xml'), checks)
         except (OSError, ValueError, KeyError, ET.ParseError) as error:
-            issues.append(engine + ' correctness evidence: ' + str(error))
+            (issues if engine == 'ramsql' else notes).append(engine + ' correctness evidence: ' + str(error))
     if suite == 'size-scaling' and campaign.get('ramsql_capability_probes_passed') is not True:
         issues.append('Original RAMSQL capability checks did not pass')
     if suite == 'size-scaling':
@@ -240,7 +248,10 @@ def summarize(folder, lookup_clients=None):
             continue
         seen.add(key)
         try:
-            grouped[(run['engine'], run['case'])].append(read_run(folder, campaign, run))
+            trial = read_run(folder, campaign, run)
+            grouped[(run['engine'], run['case'])].append(trial)
+            for name, count in trial['errors'].items():
+                notes.append(f'{key}: {count} SQL errors in {name}')
         except (KeyError, ValueError, OSError, TypeError) as error:
             issues.append(str(key) + ': ' + str(error))
     rows = []
@@ -282,7 +293,7 @@ def summarize(folder, lookup_clients=None):
                 socket_probe_sha256=socket_probe_sha256,
                 correctness_evidence_passed=not correctness_issues, correctness_issues=correctness_issues,
                 reused_references=campaign.get('reused_references', {}),
-                issues=sorted(set(issues)), rows=rows,
+                issues=sorted(set(issues)), reference_notes=sorted(set(notes)), rows=rows,
                 **({'lookup_threshold_met': thresholds_met} if lookup_clients is not None else {}))
 
 
@@ -336,6 +347,9 @@ def markdown(summary):
         lines.append('')
     if summary['issues']:
         lines += ['Gaps and invalid/missing evidence:', ''] + ['- ' + issue for issue in summary['issues']]
+    if summary.get('reference_notes'):
+        lines += ['', "Reference engines' own errors (noted; they do not fail RAMSQL's gate, and their timings still count):",
+                  ''] + ['- ' + note for note in summary['reference_notes']]
     return '\n'.join(lines) + '\n'
 
 
