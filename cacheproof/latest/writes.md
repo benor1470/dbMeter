@@ -6,33 +6,33 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG) |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 629.2 | 93.5 | **6.73×** | 32.0 · 340.0 |
+| 8 | 664.7 | 59.1 | **11.24×** | 30.0 · 532.5 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL |
 | --- | ---: | ---: |
-| c01_cross_grid | 44.3 | 6.5 |
-| c02_store_pivot | 45.2 | 6.7 |
-| c03_margin_top | 45.6 | 6.8 |
-| c04_having_band | 46.1 | 6.5 |
-| c05_nested_in | 44.6 | 6.7 |
-| c06_churn_not_in | 44.4 | 6.8 |
-| c07_before_after | 43.6 | 6.7 |
-| c08_scalar_share | 46.4 | 6.8 |
-| c09_union_all | 45.1 | 6.4 |
-| c10_day_region_grid | 46.0 | 6.6 |
-| c11_star_month | 44.8 | 6.8 |
-| c12_distinct | 43.6 | 6.8 |
-| c13_id_range | 44.8 | 6.4 |
-| c14_customer_history | 44.8 | 6.9 |
+| c01_cross_grid | 46.6 | 4.1 |
+| c02_store_pivot | 47.2 | 4.5 |
+| c03_margin_top | 47.0 | 4.3 |
+| c04_having_band | 46.1 | 4.1 |
+| c05_nested_in | 47.2 | 4.4 |
+| c06_churn_not_in | 47.5 | 4.3 |
+| c07_before_after | 46.6 | 4.1 |
+| c08_scalar_share | 47.4 | 4.2 |
+| c09_union_all | 47.3 | 4.1 |
+| c10_day_region_grid | 48.8 | 4.1 |
+| c11_star_month | 47.6 | 4.1 |
+| c12_distinct | 48.4 | 4.1 |
+| c13_id_range | 48.5 | 4.2 |
+| c14_customer_history | 46.4 | 4.3 |
 
 ### Writes during the reads (2 writer clients)
 
 | Readers | Engine | Updates/s (2 statements each) | Update p99 ms |
 | ---: | --- | ---: | ---: |
-| 8 | RAMSQL | 174.6 | 58.9 |
-| 8 | PostgreSQL | 2,991.2 | 6.1 |
+| 8 | RAMSQL | 61.1 | 76.8 |
+| 8 | PostgreSQL | 1,058.3 | 12.2 |
 
 IRDB: not run. IRDB does not support changing data.
 
@@ -48,8 +48,8 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL | 0.3 | 0.9 | - | 0.5 | - |
-| RAMSQL | 0.5 | 1.0 | 0.7 | 0.4 | - |
+| PostgreSQL | 0.3 | 0.7 | - | 0.4 | - |
+| RAMSQL | 0.6 | 1.0 | 0.7 | 0.4 | - |
 
 Engine setups:
 
