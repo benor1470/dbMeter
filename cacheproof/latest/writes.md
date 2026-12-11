@@ -6,33 +6,33 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG) |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 852.7 | 57.9 | **14.74×** | 32.5 · 548.9 |
+| 8 | 1,077.6 | 74.4 | **14.48×** | 25.3 · 405.5 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL |
 | --- | ---: | ---: |
-| c01_cross_grid | 61.0 | 4.1 |
-| c02_store_pivot | 59.9 | 4.1 |
-| c03_margin_top | 60.3 | 4.2 |
-| c04_having_band | 58.3 | 4.2 |
-| c05_nested_in | 59.9 | 3.9 |
-| c06_churn_not_in | 60.0 | 4.4 |
-| c07_before_after | 60.3 | 4.4 |
-| c08_scalar_share | 61.1 | 4.3 |
-| c09_union_all | 60.5 | 4.3 |
-| c10_day_region_grid | 59.6 | 4.6 |
-| c11_star_month | 61.5 | 4.5 |
-| c12_distinct | 62.0 | 3.8 |
-| c13_id_range | 61.8 | 4.0 |
-| c14_customer_history | 59.8 | 4.3 |
+| c01_cross_grid | 78.1 | 5.7 |
+| c02_store_pivot | 76.7 | 5.1 |
+| c03_margin_top | 77.3 | 5.5 |
+| c04_having_band | 75.8 | 5.2 |
+| c05_nested_in | 74.9 | 5.3 |
+| c06_churn_not_in | 75.9 | 4.9 |
+| c07_before_after | 76.6 | 5.4 |
+| c08_scalar_share | 76.6 | 5.1 |
+| c09_union_all | 78.9 | 5.2 |
+| c10_day_region_grid | 76.0 | 5.5 |
+| c11_star_month | 77.3 | 5.3 |
+| c12_distinct | 77.8 | 5.1 |
+| c13_id_range | 77.0 | 5.7 |
+| c14_customer_history | 77.2 | 5.2 |
 
 ### Writes during the reads (2 writer clients)
 
 | Readers | Engine | Updates/s (2 statements each) | Update p99 ms |
 | ---: | --- | ---: | ---: |
-| 8 | RAMSQL | 43.9 | 91.1 |
-| 8 | PostgreSQL | 1,289.1 | 11.1 |
+| 8 | RAMSQL | 42.1 | 70.7 |
+| 8 | PostgreSQL | 2,939.2 | 6.2 |
 
 IRDB: not run. IRDB does not support changing data.
 
@@ -48,7 +48,7 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL | 0.3 | 0.7 | - | 0.4 | - |
+| PostgreSQL | 0.3 | 0.8 | - | 0.5 | - |
 | RAMSQL | 0.5 | 1.0 | 0.7 | 0.4 | - |
 
 Engine setups:
