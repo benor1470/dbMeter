@@ -120,8 +120,9 @@ def ramsql_run(binary, extra, size, clients, seconds, warmup, work):
         del args[index:index + 2]
         if '--no-locality' in extra:
             args.remove('--reactor-cpu-locality')
-    extra = [flag for flag in extra if flag != '--no-locality']
-    server = subprocess.Popen([str(binary)] + args + extra, stdout=open(work / 'ramsql.log', 'a'), stderr=subprocess.STDOUT)
+    prefix = ['chrt', '--idle', '0'] if '--sched-idle' in extra else []
+    extra = [flag for flag in extra if flag not in ('--no-locality', '--sched-idle')]
+    server = subprocess.Popen(prefix + [str(binary)] + args + extra, stdout=open(work / 'ramsql.log', 'a'), stderr=subprocess.STDOUT)
     try:
         lg.wait_port(port, server)
         seed = work / f'seed-{size}.sql'
@@ -191,7 +192,9 @@ def main():
     import re
     model = sorted(set(re.findall(r'model name\s*:\s*(.*)', Path('/proc/cpuinfo').read_text())))
     (args.out / 'pk-probe.json').write_text(json.dumps(dict(cpus=len(os.sched_getaffinity(0)), cpu_model=model, rows=rows), indent=1))
-    lines = [f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs)", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    import resource
+    nice = resource.getrlimit(resource.RLIMIT_NICE)
+    lines = [f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs), RLIMIT_NICE {nice}", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     lines += [f"| {r['engine']} | {r['clients']} | {r['qps']:,} | {r['server_us']} | {r['client_us']} | {r['idle_pct']} | {r['ctxt_per_q']} |" for r in rows]
     (args.out / 'pk-probe.md').write_text('\n'.join(lines) + '\n')
     print('\n'.join(lines))
