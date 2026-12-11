@@ -188,8 +188,10 @@ def main():
             row = dict(engine=engine if variant is None else f'ramsql {variant}'.strip(), clients=clients, **result)
             rows.append(row)
             print(json.dumps(row), flush=True)
-    (args.out / 'pk-probe.json').write_text(json.dumps(dict(cpus=len(os.sched_getaffinity(0)), rows=rows), indent=1))
-    lines = ['| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    import re
+    model = sorted(set(re.findall(r'model name\s*:\s*(.*)', Path('/proc/cpuinfo').read_text())))
+    (args.out / 'pk-probe.json').write_text(json.dumps(dict(cpus=len(os.sched_getaffinity(0)), cpu_model=model, rows=rows), indent=1))
+    lines = [f"CPU: {', '.join(model)} ({len(os.sched_getaffinity(0))} CPUs)", '','| engine | clients | q/s | server µs/q | client µs/q | idle % | ctx/q |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     lines += [f"| {r['engine']} | {r['clients']} | {r['qps']:,} | {r['server_us']} | {r['client_us']} | {r['idle_pct']} | {r['ctxt_per_q']} |" for r in rows]
     (args.out / 'pk-probe.md').write_text('\n'.join(lines) + '\n')
     print('\n'.join(lines))
