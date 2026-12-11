@@ -27,6 +27,10 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+MAVEN_CENTRAL = 'https://repo1.maven.org/maven2/'
+MAVEN_MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+
 def download(spec, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
@@ -35,6 +39,8 @@ def download(spec, target):
         # Mirrors serving the same bytes (checked by sha256 below) are tried in turn, so one host's rate limit
         # does not fail the run.
         urls = [spec['url']] + spec.get('mirrors', [])
+        if spec['url'].startswith(MAVEN_CENTRAL) and not spec.get('mirrors'):
+            urls.append(MAVEN_MIRROR + spec['url'][len(MAVEN_CENTRAL):])
         for attempt, delay in enumerate((5, 15, 30, 60, 120, 240, None)):
             url = urls[attempt % len(urls)]
             try:
