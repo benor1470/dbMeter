@@ -808,6 +808,9 @@ def main():
                 attempts[-1]['error'] = str(error)[-500:]
                 if used == 'compact' or 'BudgetExceeded' not in str(error):
                     raise
+        # Every storage was refused for its memory budget (with table banks 'auto' and 'compact' are the same
+        # typed storage): RAMSQL cannot hold this data on this machine.
+        raise RuntimeError(attempts[-1].get('error', 'RAMSQL did not start'))
 
     if to_run:
         start_generators()

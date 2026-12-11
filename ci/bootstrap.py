@@ -32,14 +32,18 @@ def download(spec, target):
     if not target.exists():
         # Many jobs of one run start together and fetch the same GitHub archives; GitHub answers
         # 429 for a while, so back off for up to about eight minutes, with jitter to spread retries.
-        for delay in (5, 15, 30, 60, 120, 240, None):
+        # Mirrors serving the same bytes (checked by sha256 below) are tried in turn, so one host's rate limit
+        # does not fail the run.
+        urls = [spec['url']] + spec.get('mirrors', [])
+        for attempt, delay in enumerate((5, 15, 30, 60, 120, 240, None)):
+            url = urls[attempt % len(urls)]
             try:
-                with urllib.request.urlopen(spec['url'], timeout=120) as response:
+                with urllib.request.urlopen(url, timeout=120) as response:
                     target.write_bytes(response.read())
                 break
             except urllib.error.HTTPError as error:
                 if delay is None or error.code not in (429, 500, 502, 503, 504):
-                    raise RuntimeError(f"Download of {spec['url']} failed: HTTP {error.code}") from error
+                    raise RuntimeError(f"Download of {url} failed: HTTP {error.code}") from error
                 retry_after = error.headers.get('Retry-After', '')
                 if retry_after.isdecimal():
                     delay = max(delay, min(120, int(retry_after)))
