@@ -2,37 +2,37 @@
 
 **Valid evidence.**
 
-1,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL typed storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
+1,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL dense storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG) |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 501.1 | 85.2 | **5.88×** | 38.4 · 380.9 |
+| 8 | 699.8 | 52.6 | **13.31×** | 43.5 · 614.4 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL |
 | --- | ---: | ---: |
-| c01_cross_grid | 35.1 | 5.8 |
-| c02_store_pivot | 36.1 | 5.7 |
-| c03_margin_top | 36.7 | 5.9 |
-| c04_having_band | 36.8 | 6.0 |
-| c05_nested_in | 35.1 | 6.1 |
-| c06_churn_not_in | 36.1 | 6.0 |
-| c07_before_after | 35.9 | 6.2 |
-| c08_scalar_share | 34.2 | 6.2 |
-| c09_union_all | 35.8 | 6.0 |
-| c10_day_region_grid | 36.5 | 6.1 |
-| c11_star_month | 36.3 | 6.1 |
-| c12_distinct | 36.1 | 6.6 |
-| c13_id_range | 35.6 | 6.2 |
-| c14_customer_history | 36.1 | 5.6 |
+| c01_cross_grid | 49.9 | 3.7 |
+| c02_store_pivot | 49.7 | 3.7 |
+| c03_margin_top | 49.6 | 4.1 |
+| c04_having_band | 49.9 | 4.0 |
+| c05_nested_in | 50.3 | 3.9 |
+| c06_churn_not_in | 50.5 | 3.9 |
+| c07_before_after | 49.0 | 4.1 |
+| c08_scalar_share | 51.0 | 3.5 |
+| c09_union_all | 49.3 | 3.5 |
+| c10_day_region_grid | 49.4 | 3.8 |
+| c11_star_month | 50.1 | 3.9 |
+| c12_distinct | 50.8 | 3.7 |
+| c13_id_range | 50.7 | 3.7 |
+| c14_customer_history | 49.8 | 3.9 |
 
 ### Writes during the reads (2 writer clients)
 
 | Readers | Engine | Updates/s (2 statements each) | Update p99 ms |
 | ---: | --- | ---: | ---: |
-| 8 | RAMSQL | 188.2 | 80.9 |
-| 8 | PostgreSQL | 2,915.9 | 6.2 |
+| 8 | RAMSQL | 32.1 | 119.8 |
+| 8 | PostgreSQL | 1,123.9 | 9.1 |
 
 IRDB: not run. IRDB does not support changing data.
 
@@ -48,8 +48,8 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL | 0.4 | 0.8 | - | 0.5 | - |
-| RAMSQL | 0.5 | 1.0 | 0.7 | 0.4 | - |
+| PostgreSQL | 0.3 | 0.7 | - | 0.4 | - |
+| RAMSQL | 0.6 | 1.0 | 0.7 | 0.4 | - |
 
 Engine setups:
 
