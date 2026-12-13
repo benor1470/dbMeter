@@ -33,10 +33,10 @@
 | Engine | q/s | p99 ms |
 | --- | ---: | ---: |
 | PostgreSQL | 32.1 | 99.3 |
-| IRDB | 32.1 | 282.6 |
-| IRDB, no subquery cache | 35.5 | 219.1 |
 | DuckDB | 149.2 | 10.1 |
 | ClickHouse | 42.5 | 50.7 |
+| IRDB | 32.1 | 282.6 |
+| IRDB, no subquery cache | 35.5 | 219.1 |
 | RAMSQL | 400.6 | 10.6 |
 
 ### Memory (GB)
@@ -46,10 +46,10 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | PostgreSQL | 0.3 | 0.6 | - | 0.3 | - |
-| IRDB | 0.5 | 6.4 | - | 0.3 | - |
-| IRDB, no subquery cache | 0.5 | 0.5 | - | 0.3 | - |
 | DuckDB | 0.1 | 0.4 | - | 0.5 | 0.0 |
 | ClickHouse | 0.3 | 1.5 | - | 1.0 | - |
+| IRDB | 0.5 | 6.4 | - | 0.3 | - |
+| IRDB, no subquery cache | 0.5 | 0.5 | - | 0.3 | - |
 | RAMSQL | 0.5 | 0.9 | 0.7 | 0.3 | - |
 
 Engine setups:
@@ -59,4 +59,13 @@ Engine setups:
 - ClickHouse: Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP.
 
 Ratios are against the fastest of PostgreSQL, DuckDB, ClickHouse and IRDB, IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
+
+Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
+
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 7dfb817374be)
+- DuckDB: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 1dcc3fee3a01)
+- ClickHouse: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key bfc1f2fca00f)
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key a995613b0ce5)
+- IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 9e426633d519)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 0e5530958294)
 
