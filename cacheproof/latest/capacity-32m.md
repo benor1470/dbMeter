@@ -56,6 +56,7 @@ Ratios are against the fastest of PostgreSQL, DuckDB, ClickHouse and IRDB, IRDB 
 
 Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
 
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key a3735f30c120)
 - DuckDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 5102c751601b)
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key ede090e93841)
 - RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 8b1949460ad2)
