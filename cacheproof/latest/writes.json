@@ -27,14 +27,14 @@
   "cold": {},
   "memory": {
     "ramsql": {
-      "idle_used_gb": 1.0121383666992188,
-      "loaded_used_gb": 1.5186271667480469,
-      "used_gb": 1.939361572265625,
-      "server_rss_gb": 0.66021728515625,
-      "client_rss_gb": 0.3899078369140625,
-      "server_peak_rss_gb": 0.6598892211914062,
-      "held_after_load_gb": 0.5064888000488281,
-      "peak_over_idle_gb": 0.9272232055664062
+      "idle_used_gb": 0.9932479858398438,
+      "loaded_used_gb": 1.5152664184570312,
+      "used_gb": 1.9635734558105469,
+      "server_rss_gb": 0.6616935729980469,
+      "client_rss_gb": 0.3999176025390625,
+      "server_peak_rss_gb": 0.6613578796386719,
+      "held_after_load_gb": 0.5220184326171875,
+      "peak_over_idle_gb": 0.9703254699707031
     },
     "postgres": {
       "idle_used_gb": 1.0022468566894531,
@@ -79,34 +79,34 @@
           "writes_p99_ms": 9.087
         },
         "ramsql": {
-          "median_qps": 731.7613731044826,
-          "min_qps": 712.5860258952525,
-          "max_qps": 747.4712126514356,
-          "median_p99_ms": 36.351,
+          "median_qps": 896.468980686874,
+          "min_qps": 855.1241459756708,
+          "max_qps": 944.8591901349776,
+          "median_p99_ms": 29.951,
           "wrong": 0,
           "errors": 0,
-          "verified": 131531,
+          "verified": 161815,
           "templates": {
-            "c01_cross_grid": 51.75804032661223,
-            "c02_store_pivot": 52.1746375604066,
-            "c03_margin_top": 52.70876035261377,
-            "c04_having_band": 53.10870036161243,
-            "c05_nested_in": 52.291284785869024,
-            "c06_churn_not_in": 52.87452091318114,
-            "c07_before_after": 52.374604232627895,
-            "c08_scalar_share": 52.55790701549742,
-            "c09_union_all": 52.19130144975838,
-            "c10_day_region_grid": 51.75804032661223,
-            "c11_star_month": 51.67472087985336,
-            "c12_distinct": 53.207798700216635,
-            "c13_id_range": 51.14147642059657,
-            "c14_customer_history": 51.757177850727366
+            "c01_cross_grid": 63.555014913932446,
+            "c02_store_pivot": 66.58779223808968,
+            "c03_margin_top": 64.42152272083452,
+            "c04_having_band": 64.7381313425872,
+            "c05_nested_in": 63.9382779823699,
+            "c06_churn_not_in": 64.58815883754644,
+            "c07_before_after": 63.37171518554931,
+            "c08_scalar_share": 64.85477662428555,
+            "c09_union_all": 63.82163270067154,
+            "c10_day_region_grid": 62.75516155371515,
+            "c11_star_month": 61.821999300128304,
+            "c12_distinct": 65.43800303277732,
+            "c13_id_range": 62.85514322374231,
+            "c14_customer_history": 63.72165103064438
           },
-          "writes_tps": 47.77133719768139,
-          "writes_p99_ms": 91.135
+          "writes_tps": 53.250495527757884,
+          "writes_p99_ms": 78.847
         }
       },
-      "ratio_to_fastest": 13.916194386113805,
+      "ratio_to_fastest": 17.04850386326496,
       "advantage": true
     }
   ],
@@ -145,8 +145,8 @@
     "cpus": 4,
     "affinity": 4,
     "mem_total_gb": 15.6,
-    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
-    "runner": "GitHub Actions 1000002037",
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+    "runner": "GitHub Actions 1000002112",
     "image": "ubuntu24 20261129.29.1"
   },
   "postgres_settings": {
@@ -177,7 +177,7 @@
     "memory_gb": 15.6,
     "cpus": 4
   },
-  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49808352290",
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/50256256504",
   "ramsql_attempts": [
     {
       "storage": "dense",
@@ -206,7 +206,7 @@
         "physical_cores": null,
         "numa_localities": null,
         "physical_total": 16760320000,
-        "available_physical": 15643144192,
+        "available_physical": 15560658944,
         "available_kind": "os_estimate",
         "process_resident": 901120,
         "process_committed": 0,
@@ -218,13 +218,13 @@
         "immediate_job": false,
         "commit_source": "not_enforced",
         "headroom_bytes": 1047520000,
-        "process_budget_bytes": 14596525312,
-        "shared_pool_bytes": 14596525312,
-        "preferred_storage_bytes": 10947393984,
-        "preferred_execution_bytes": 3649131328,
+        "process_budget_bytes": 14514040064,
+        "shared_pool_bytes": 14514040064,
+        "preferred_storage_bytes": 10885530048,
+        "preferred_execution_bytes": 3628510016,
         "suggested_cpu_workers": 4,
         "admitted_tasks": 4,
-        "new_region_bytes": 14595624192,
+        "new_region_bytes": 14513138944,
         "legacy_startup_bytes": 2497045968,
         "startup_region_bytes": 2497048576,
         "startup_fits": true,
