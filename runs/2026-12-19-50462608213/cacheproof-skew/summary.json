@@ -1,0 +1,333 @@
+{
+  "schema": 1,
+  "profile": "qualification",
+  "policy": {
+    "trials": 3,
+    "ramp": 5,
+    "warmup": 15,
+    "duration": 60
+  },
+  "pool": 20000,
+  "clients": [
+    8
+  ],
+  "valid": true,
+  "issues": [],
+  "engine_issues": {
+    "postgres": [],
+    "duckdb": [],
+    "clickhouse": [],
+    "irdb": [],
+    "irdb-nocache": [],
+    "ramsql": []
+  },
+  "sources": {
+    "postgres": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "74525baa892c82ebac90868c92af2bcbb7a6060343aa62943dfbf269e2a6f526"
+    },
+    "duckdb": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "52bb044987017de6a2b1d97fa99e9e3c1b1b78ab58dcef6a7f638ea8ec3bcf99"
+    },
+    "clickhouse": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "cbfe592eef4ca05466a2e974c13733ca227687d4bf2600c566ec48cb62a1e489"
+    },
+    "irdb": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49349126920",
+      "key": "3cdae157b454bf20592765b65de57e668fcaad5b5e5ba832c0d9827c7dbee498"
+    },
+    "irdb-nocache": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "5cf7075d29395e337fb9c23d83ca9ea5877bd41e02cc7b3082e594ca62158180"
+    },
+    "ramsql": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "dad1c4164303f77a37dc553dc2bc45879d744b837318854a0a55ccd5a9f3ab98"
+    }
+  },
+  "cold": {},
+  "memory": {
+    "postgres": {
+      "idle_used_gb": 0.9743995666503906,
+      "loaded_used_gb": 1.3090972900390625,
+      "used_gb": 1.5982513427734375,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.2761802673339844,
+      "held_after_load_gb": 0.3346977233886719,
+      "peak_over_idle_gb": 0.6238517761230469
+    },
+    "duckdb": {
+      "idle_used_gb": 1.1952667236328125,
+      "loaded_used_gb": 1.2223243713378906,
+      "used_gb": 1.4204978942871094,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.4832725524902344,
+      "held_after_load_gb": 0.027057647705078125,
+      "peak_over_idle_gb": 0.22523117065429688,
+      "database_file_gb": 0.033946990966796875
+    },
+    "clickhouse": {
+      "idle_used_gb": 0.9744110107421875,
+      "loaded_used_gb": 1.4165458679199219,
+      "used_gb": 2.697612762451172,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 1.0346794128417969,
+      "held_after_load_gb": 0.4421348571777344,
+      "peak_over_idle_gb": 1.7232017517089844
+    },
+    "irdb": {
+      "idle_used_gb": 1.1653366088867188,
+      "loaded_used_gb": 1.4427032470703125,
+      "used_gb": 4.777133941650391,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.28730010986328125,
+      "held_after_load_gb": 0.27736663818359375,
+      "peak_over_idle_gb": 3.611797332763672
+    },
+    "irdb-nocache": {
+      "idle_used_gb": 1.2043113708496094,
+      "loaded_used_gb": 1.4558563232421875,
+      "used_gb": 1.6444625854492188,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.3471794128417969,
+      "held_after_load_gb": 0.2515449523925781,
+      "peak_over_idle_gb": 0.4401512145996094
+    },
+    "ramsql": {
+      "idle_used_gb": 1.0123214721679688,
+      "loaded_used_gb": 1.5954971313476562,
+      "used_gb": 1.92431640625,
+      "server_rss_gb": 0.6163902282714844,
+      "client_rss_gb": 0.3493804931640625,
+      "server_peak_rss_gb": 0.6160202026367188,
+      "held_after_load_gb": 0.5831756591796875,
+      "peak_over_idle_gb": 0.9119949340820312
+    }
+  },
+  "capacity": {},
+  "rows": [
+    {
+      "clients": 8,
+      "engines": {
+        "postgres": {
+          "median_qps": 84.34797072521624,
+          "min_qps": 84.19913419913419,
+          "max_qps": 89.60466084061589,
+          "median_p99_ms": 348.159,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 15511,
+          "templates": {
+            "c01_cross_grid": 6.691635455680399,
+            "c02_store_pivot": 6.05455755156354,
+            "c03_margin_top": 6.243756243756244,
+            "c04_having_band": 5.9880239520958085,
+            "c05_nested_in": 6.26040626040626,
+            "c06_churn_not_in": 6.193806193806194,
+            "c07_before_after": 6.187624750499002,
+            "c08_scalar_share": 5.559717020391178,
+            "c09_union_all": 6.071190951430473,
+            "c10_day_region_grid": 5.888223552894212,
+            "c11_star_month": 6.293706293706293,
+            "c12_distinct": 6.05455755156354,
+            "c13_id_range": 6.304058549567532,
+            "c14_customer_history": 6.01065601065601
+          }
+        },
+        "duckdb": {
+          "median_qps": 415.0905667294329,
+          "min_qps": 411.0579727050041,
+          "max_qps": 417.62196747533994,
+          "median_p99_ms": 39.423,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 74642,
+          "templates": {
+            "c01_cross_grid": 30.094482678175666,
+            "c02_store_pivot": 30.161137124860442,
+            "c03_margin_top": 29.45881098373767,
+            "c04_having_band": 29.32551319648094,
+            "c05_nested_in": 28.978020696205693,
+            "c06_churn_not_in": 30.07781906650447,
+            "c07_before_after": 29.89451933812134,
+            "c08_scalar_share": 29.292188749666757,
+            "c09_union_all": 29.475473207144763,
+            "c10_day_region_grid": 30.144473513189247,
+            "c11_star_month": 29.677892386395825,
+            "c12_distinct": 28.778057356151372,
+            "c13_id_range": 29.942015462543324,
+            "c14_customer_history": 30.044491843162085
+          }
+        },
+        "clickhouse": {
+          "median_qps": 117.11321665861823,
+          "min_qps": 116.89458167463398,
+          "max_qps": 119.41640851404017,
+          "median_p99_ms": 137.215,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 21221,
+          "templates": {
+            "c01_cross_grid": 8.561387144594168,
+            "c02_store_pivot": 8.144298990706504,
+            "c03_margin_top": 8.4281359828106,
+            "c04_having_band": 8.144298990706504,
+            "c05_nested_in": 8.675669824987928,
+            "c06_churn_not_in": 8.244229039672229,
+            "c07_before_after": 8.74387928450085,
+            "c08_scalar_share": 8.992057016302267,
+            "c09_union_all": 8.578043539817113,
+            "c10_day_region_grid": 8.57732920289131,
+            "c11_star_month": 8.375934591111186,
+            "c12_distinct": 8.327504080476999,
+            "c13_id_range": 8.11166447357463,
+            "c14_customer_history": 8.294884821027033
+          }
+        },
+        "irdb": {
+          "median_qps": 230.79101692656272,
+          "min_qps": 192.52753845384706,
+          "max_qps": 239.47929151684644,
+          "median_p99_ms": 115.711,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 39792,
+          "templates": {
+            "c01_cross_grid": 16.576702652272424,
+            "c02_store_pivot": 16.909902705584432,
+            "c03_margin_top": 16.593362654938023,
+            "c04_having_band": 15.827002532320405,
+            "c05_nested_in": 16.59675056598748,
+            "c06_churn_not_in": 16.09356257497001,
+            "c07_before_after": 16.160202585632412,
+            "c08_scalar_share": 16.746570781728593,
+            "c09_union_all": 16.293482606957216,
+            "c10_day_region_grid": 17.109822737571637,
+            "c11_star_month": 15.6270825003332,
+            "c12_distinct": 15.976942556310808,
+            "c13_id_range": 17.12648274023724,
+            "c14_customer_history": 16.660002665600427
+          }
+        },
+        "irdb-nocache": {
+          "median_qps": 373.0525052905204,
+          "min_qps": 362.0275944811038,
+          "max_qps": 380.62785350084977,
+          "median_p99_ms": 51.711,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 66957,
+          "templates": {
+            "c01_cross_grid": 26.027693999633414,
+            "c02_store_pivot": 26.460492551737925,
+            "c03_margin_top": 26.894172929198675,
+            "c04_having_band": 26.844631073785244,
+            "c05_nested_in": 27.06080349257661,
+            "c06_churn_not_in": 26.59423791511839,
+            "c07_before_after": 26.86129440778511,
+            "c08_scalar_share": 26.260976788362523,
+            "c09_union_all": 26.177225314093377,
+            "c10_day_region_grid": 26.444711057788442,
+            "c11_star_month": 27.294086281305717,
+            "c12_distinct": 26.527585689767218,
+            "c13_id_range": 27.210770999616752,
+            "c14_customer_history": 26.927050354917185
+          }
+        },
+        "ramsql": {
+          "median_qps": 1391.7108289171083,
+          "min_qps": 1379.0034994167638,
+          "max_qps": 1431.7352397140428,
+          "median_p99_ms": 16.255,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 252182,
+          "templates": {
+            "c01_cross_grid": 100.42329100423291,
+            "c02_store_pivot": 98.92344098923441,
+            "c03_margin_top": 99.57337599573376,
+            "c04_having_band": 99.46675554074321,
+            "c05_nested_in": 97.98366938843526,
+            "c06_churn_not_in": 100.57327600573277,
+            "c07_before_after": 99.51674720879853,
+            "c08_scalar_share": 99.85668099856682,
+            "c09_union_all": 98.67346598673466,
+            "c10_day_region_grid": 99.81669721713048,
+            "c11_star_month": 101.15655101156551,
+            "c12_distinct": 99.0234309902343,
+            "c13_id_range": 100.0666555574071,
+            "c14_customer_history": 99.14008599140087
+          }
+        }
+      },
+      "ratio_to_fastest": 3.3527883803349896,
+      "advantage": true
+    }
+  ],
+  "templates": [
+    "c01_cross_grid",
+    "c02_store_pivot",
+    "c03_margin_top",
+    "c04_having_band",
+    "c05_nested_in",
+    "c06_churn_not_in",
+    "c07_before_after",
+    "c08_scalar_share",
+    "c09_union_all",
+    "c10_day_region_grid",
+    "c11_star_month",
+    "c12_distinct",
+    "c13_id_range",
+    "c14_customer_history"
+  ],
+  "suite": "skew",
+  "suite_title": "Skewed data: 80% of sales on 1% of customers, half in 3 stores",
+  "skew": true,
+  "writers": 0,
+  "cold_start": false,
+  "not_applicable": {},
+  "sales_rows": 1000000,
+  "ramsql_version": "0.5.0",
+  "irdb_subquery_cache": true,
+  "postgres_image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
+  "host": {
+    "cpus": 4,
+    "affinity": 4,
+    "mem_total_gb": 15.6,
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "runner": "GitHub Actions 1000002136",
+    "image": "ubuntu24 20261129.29.1"
+  },
+  "postgres_settings": {
+    "plan_cache_mode": "force_custom_plan",
+    "jit": "off",
+    "shared_buffers": "3995MB",
+    "effective_cache_size": "11987MB",
+    "work_mem": "64MB",
+    "maintenance_work_mem": "1GB",
+    "random_page_cost": "1.1",
+    "max_worker_processes": "8",
+    "max_parallel_workers": "4",
+    "max_parallel_workers_per_gather": "2"
+  },
+  "postgres_indexes": [
+    "CREATE INDEX sales_date_key ON bi.sales (date_key)",
+    "CREATE INDEX sales_customer_date ON bi.sales (customer_id, date_key)"
+  ],
+  "clickhouse_image": "clickhouse/clickhouse-server:26.8.60.11@sha256:aaa47f90455292d14ce649d8ede85b449270098fbfbdb718c1d431a488cbcb00",
+  "duckdb_version": "2.0.1",
+  "setups": {
+    "postgres": "tuned for this machine (plan_cache_mode=force_custom_plan, JIT off, memory and parallel workers sized to it), indexes on sales(date_key) and sales(customer_id, date_key)",
+    "duckdb": "embedded in the dbMeter JVM through its JDBC driver: no network or wire protocol, which favours it",
+    "clickhouse": "Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP"
+  },
+  "capacity_suite": false,
+  "machine": {
+    "memory_gb": 15.6,
+    "cpus": 4
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/50462608213",
+  "ramsql_storage": "dense"
+}
