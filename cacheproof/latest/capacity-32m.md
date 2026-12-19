@@ -2,7 +2,7 @@
 
 **Valid evidence.**
 
-32,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL compact storage; 750 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
+32,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL None storage; 750 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -31,10 +31,10 @@
 
 | Engine | Held the data and answered | Peak memory over idle (GB) | Why not |
 | --- | --- | ---: | --- |
-| RAMSQL | **no** | - | startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.27 GiB: 14.52 GiB available, 0.25 GiB kept for the OS. |
 | PostgreSQL | yes | 4.8 |  |
 | DuckDB | yes | 1.3 |  |
 | IRDB | yes | 2.2 |  |
+| RAMSQL | **no** | - | startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.3 GiB: 14.28 GiB available, 0.25 GiB kept for the OS. |
 
 ### Memory (GB)
 
@@ -59,4 +59,5 @@ Reused results (nothing that affects them changed since; key = hash of the engin
 - PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key a3735f30c120)
 - DuckDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 5102c751601b)
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key ede090e93841)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 8b1949460ad2)
 
