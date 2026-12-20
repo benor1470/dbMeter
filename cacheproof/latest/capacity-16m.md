@@ -6,26 +6,26 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 29.4 | 6.1 | 30.0 | not scored | 41.6 | not scored | 0.71× | 2588.7 · 4784.1 · 598.0 · - · 364.5 · - |
+| 8 | 25.3 | 6.1 | 30.0 | not scored | 41.6 | not scored | 0.61× | 2916.4 · 4784.1 · 598.0 · - · 364.5 · - |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | DuckDB | ClickHouse | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 2.1 | 0.4 | 2.3 | - | 2.8 | - |
-| c02_store_pivot | 2.1 | 0.5 | 2.0 | - | 3.1 | - |
-| c03_margin_top | 2.0 | 0.4 | 2.2 | - | 3.0 | - |
-| c04_having_band | 2.1 | 0.5 | 2.3 | - | 2.8 | - |
-| c05_nested_in | 1.9 | 0.4 | 2.0 | - | 3.1 | - |
-| c06_churn_not_in | 2.2 | 0.5 | 2.5 | - | 2.8 | - |
-| c07_before_after | 2.0 | 0.4 | 2.1 | - | 3.0 | - |
-| c08_scalar_share | 2.2 | 0.5 | 2.1 | - | 2.8 | - |
-| c09_union_all | 2.1 | 0.4 | 2.3 | - | 3.1 | - |
-| c10_day_region_grid | 2.0 | 0.4 | 1.9 | - | 2.9 | - |
-| c11_star_month | 2.3 | 0.4 | 2.1 | - | 2.8 | - |
-| c12_distinct | 2.2 | 0.5 | 2.1 | - | 3.1 | - |
-| c13_id_range | 2.1 | 0.4 | 2.2 | - | 2.8 | - |
-| c14_customer_history | 2.1 | 0.3 | 2.3 | - | 3.0 | - |
+| c01_cross_grid | 1.4 | 0.4 | 2.3 | - | 2.8 | - |
+| c02_store_pivot | 1.8 | 0.5 | 2.0 | - | 3.1 | - |
+| c03_margin_top | 1.8 | 0.4 | 2.2 | - | 3.0 | - |
+| c04_having_band | 1.8 | 0.5 | 2.3 | - | 2.8 | - |
+| c05_nested_in | 1.8 | 0.4 | 2.0 | - | 3.1 | - |
+| c06_churn_not_in | 1.7 | 0.5 | 2.5 | - | 2.8 | - |
+| c07_before_after | 1.8 | 0.4 | 2.1 | - | 3.0 | - |
+| c08_scalar_share | 2.0 | 0.5 | 2.1 | - | 2.8 | - |
+| c09_union_all | 1.8 | 0.4 | 2.3 | - | 3.1 | - |
+| c10_day_region_grid | 1.9 | 0.4 | 1.9 | - | 2.9 | - |
+| c11_star_month | 1.8 | 0.4 | 2.1 | - | 2.8 | - |
+| c12_distinct | 1.7 | 0.5 | 2.1 | - | 3.1 | - |
+| c13_id_range | 1.8 | 0.4 | 2.2 | - | 2.8 | - |
+| c14_customer_history | 1.8 | 0.3 | 2.3 | - | 3.0 | - |
 
 ### Capacity: 16,000,000 sales rows on this machine (15.6 GB, 4 CPUs)
 
@@ -34,7 +34,7 @@
 | PostgreSQL | yes | 2.7 |  |
 | DuckDB | yes | 0.7 |  |
 | IRDB | yes | 1.6 |  |
-| RAMSQL | yes | 4.7 |  |
+| RAMSQL | yes | 4.5 |  |
 
 ### Memory (GB)
 
@@ -45,7 +45,7 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 | PostgreSQL | 2.1 | 2.7 | - | 0.1 | - |
 | DuckDB | 0.7 | 0.7 | - | 0.5 | 0.4 |
 | IRDB | 1.1 | 1.6 | - | 0.1 | - |
-| RAMSQL | 4.4 | 4.7 | 4.4 | 0.1 | - |
+| RAMSQL | 4.3 | 4.5 | 4.4 | 0.1 | - |
 
 Engine setups:
 
@@ -60,5 +60,5 @@ Reused results (nothing that affects them changed since; key = hash of the engin
 - PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 52d62a12b42d)
 - DuckDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key a21b23ee48a8)
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key e2b269c23b0f)
-- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 0f284c0c1072)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/50256256504 (key 92a2f7015cb4)
 
