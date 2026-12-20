@@ -34,7 +34,7 @@
 | PostgreSQL | yes | 4.8 |  |
 | DuckDB | yes | 1.3 |  |
 | IRDB | yes | 2.2 |  |
-| RAMSQL | **no** | - | startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.3 GiB: 14.28 GiB available, 0.25 GiB kept for the OS. |
+| RAMSQL | **no** | - | startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.27 GiB: 14.52 GiB available, 0.25 GiB kept for the OS. |
 
 ### Memory (GB)
 
@@ -59,5 +59,5 @@ Reused results (nothing that affects them changed since; key = hash of the engin
 - PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key a3735f30c120)
 - DuckDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 5102c751601b)
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key ede090e93841)
-- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535 (key 8b1949460ad2)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/50256256504 (key 2ec223e3d8c9)
 
