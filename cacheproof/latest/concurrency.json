@@ -24,8 +24,8 @@
   },
   "sources": {
     "postgres": {
-      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
-      "key": "436ccb2db9a5e90a2805adf44daba026803e7df3c94f0cefaa2afa5f2c28d539"
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "b4d047c36af58d8f49d4d10af56178df1d4ab3b0b203d0c1fa21a8b75576405b"
     },
     "duckdb": {
       "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
@@ -51,13 +51,13 @@
   "cold": {},
   "memory": {
     "postgres": {
-      "idle_used_gb": 1.0484733581542969,
-      "loaded_used_gb": 1.3653602600097656,
-      "used_gb": 1.9918594360351562,
+      "idle_used_gb": 1.0239219665527344,
+      "loaded_used_gb": 1.3596382141113281,
+      "used_gb": 1.9760093688964844,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.3037376403808594,
-      "held_after_load_gb": 0.31688690185546875,
-      "peak_over_idle_gb": 0.9433860778808594
+      "client_rss_gb": 0.3045692443847656,
+      "held_after_load_gb": 0.33571624755859375,
+      "peak_over_idle_gb": 0.95208740234375
     },
     "duckdb": {
       "idle_used_gb": 1.2218437194824219,
@@ -113,28 +113,28 @@
       "clients": 24,
       "engines": {
         "postgres": {
-          "median_qps": 106.29110476317013,
-          "min_qps": 98.68486599581549,
-          "max_qps": 112.78295384717586,
-          "median_p99_ms": 843.775,
+          "median_qps": 64.92689308009471,
+          "min_qps": 64.16358480240137,
+          "max_qps": 65.33713830634457,
+          "median_p99_ms": 1425.407,
           "wrong": 0,
           "errors": 0,
-          "verified": 19134,
+          "verified": 11728,
           "templates": {
-            "c01_cross_grid": 7.571983660456311,
-            "c02_store_pivot": 7.4902012887796445,
-            "c03_margin_top": 7.091609645917757,
-            "c04_having_band": 7.6396731548528525,
-            "c05_nested_in": 7.706105095329834,
-            "c06_churn_not_in": 7.50680927389889,
-            "c07_before_after": 7.855446498264494,
-            "c08_scalar_share": 7.407161363183418,
-            "c09_union_all": 7.789015661069868,
-            "c10_day_region_grid": 7.091609645917757,
-            "c11_star_month": 7.78914502092606,
-            "c12_distinct": 8.320462358626875,
-            "c13_id_range": 7.656281139972098,
-            "c14_customer_history": 7.523417259018135
+            "c01_cross_grid": 4.67878948765596,
+            "c02_store_pivot": 4.510854243022273,
+            "c03_margin_top": 4.49628351473321,
+            "c04_having_band": 4.413326254313778,
+            "c05_nested_in": 4.875702747972603,
+            "c06_churn_not_in": 4.726446541402013,
+            "c07_before_after": 4.695380939739846,
+            "c08_scalar_share": 4.636452451524234,
+            "c09_union_all": 4.461102174165409,
+            "c10_day_region_grid": 4.6456065834881874,
+            "c11_star_month": 4.4299177063976645,
+            "c12_distinct": 4.297186089726573,
+            "c13_id_range": 4.695380939739846,
+            "c14_customer_history": 4.828112556410937
           }
         },
         "duckdb": {
@@ -270,28 +270,28 @@
       "clients": 48,
       "engines": {
         "postgres": {
-          "median_qps": 105.10803874492922,
-          "min_qps": 96.86604969951824,
-          "max_qps": 107.22151385186044,
-          "median_p99_ms": 1753.087,
+          "median_qps": 65.5426068270105,
+          "min_qps": 64.75307011752278,
+          "max_qps": 65.71494434564974,
+          "median_p99_ms": 2719.743,
           "wrong": 0,
           "errors": 0,
-          "verified": 18674,
+          "verified": 11879,
           "templates": {
-            "c01_cross_grid": 7.400294687349966,
-            "c02_store_pivot": 7.136352347048597,
-            "c03_margin_top": 7.517178574385296,
-            "c04_having_band": 7.2688136435135355,
-            "c05_nested_in": 7.302654456937521,
-            "c06_churn_not_in": 7.368891685571875,
-            "c07_before_after": 7.7994336716951755,
-            "c08_scalar_share": 7.136352347048597,
-            "c09_union_all": 7.267850934556231,
-            "c10_day_region_grid": 7.86567090032953,
-            "c11_star_month": 7.450947926152827,
-            "c12_distinct": 7.616524546734,
-            "c13_id_range": 7.65039990726788,
-            "c14_customer_history": 7.582404847441352
+            "c01_cross_grid": 5.001320480654958,
+            "c02_store_pivot": 4.593953764078245,
+            "c03_margin_top": 4.692748468682079,
+            "c04_having_band": 4.578890817422928,
+            "c05_nested_in": 4.951802456094018,
+            "c06_churn_not_in": 4.5610221958769674,
+            "c07_before_after": 4.495159059474412,
+            "c08_scalar_share": 4.753730357850257,
+            "c09_union_all": 4.643351116380162,
+            "c10_day_region_grid": 4.595421109182578,
+            "c11_star_month": 4.473128218671596,
+            "c12_distinct": 4.489634226858576,
+            "c13_id_range": 4.412830138971218,
+            "c14_customer_history": 4.810314902058021
           }
         },
         "duckdb": {
@@ -453,16 +453,16 @@
   "host": {
     "cpus": 4,
     "affinity": 4,
-    "mem_total_gb": 15.3,
-    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
-    "runner": "GitHub Actions 1000002162",
+    "mem_total_gb": 15.6,
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "runner": "GitHub Actions 1000002202",
     "image": "ubuntu24 20261129.29.1"
   },
   "postgres_settings": {
     "plan_cache_mode": "force_custom_plan",
     "jit": "off",
-    "shared_buffers": "3925MB",
-    "effective_cache_size": "11776MB",
+    "shared_buffers": "3995MB",
+    "effective_cache_size": "11987MB",
     "work_mem": "64MB",
     "maintenance_work_mem": "1GB",
     "random_page_cost": "1.1",
@@ -483,9 +483,9 @@
   },
   "capacity_suite": false,
   "machine": {
-    "memory_gb": 15.3,
+    "memory_gb": 15.6,
     "cpus": 4
   },
-  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/50600834266",
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/50765448747",
   "ramsql_storage": "dense"
 }
