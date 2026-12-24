@@ -1,0 +1,235 @@
+{
+  "schema": 1,
+  "profile": "qualification",
+  "policy": {
+    "trials": 3,
+    "ramp": 5,
+    "warmup": 15,
+    "duration": 60
+  },
+  "pool": 750,
+  "clients": [
+    8
+  ],
+  "valid": true,
+  "issues": [],
+  "engine_issues": {
+    "postgres": [],
+    "duckdb": [],
+    "irdb": [],
+    "ramsql": []
+  },
+  "sources": {
+    "postgres": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "a3735f30c12043f2e599aa83cb2b1dd196b372372d3634c90aef80ead6b7381a"
+    },
+    "duckdb": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
+      "key": "5102c751601b64e80bb55f6d89f2be638558e49cd5672f660ed408bd2b88a331"
+    },
+    "irdb": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
+      "key": "ede090e93841f017c81da387ba908e93eb4e15461a0650479721c681c179aa71"
+    },
+    "ramsql": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535",
+      "key": "8b1949460ad26b2ab4d401205ab3c93e5445560afea40371bd385681fafc9a25"
+    }
+  },
+  "cold": {},
+  "memory": {
+    "postgres": {
+      "idle_used_gb": 1.0794639587402344,
+      "loaded_used_gb": 4.152553558349609,
+      "used_gb": 5.859256744384766,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.12467193603515625,
+      "held_after_load_gb": 3.073089599609375,
+      "peak_over_idle_gb": 4.779792785644531
+    },
+    "duckdb": {
+      "idle_used_gb": 1.0850906372070312,
+      "loaded_used_gb": 2.3428306579589844,
+      "used_gb": 2.3428306579589844,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.7209091186523438,
+      "held_after_load_gb": 1.2577400207519531,
+      "peak_over_idle_gb": 1.2577400207519531,
+      "database_file_gb": 0.7412223815917969
+    },
+    "irdb": {
+      "idle_used_gb": 1.2023849487304688,
+      "loaded_used_gb": 2.971485137939453,
+      "used_gb": 3.3725738525390625,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.12348175048828125,
+      "held_after_load_gb": 1.7691001892089844,
+      "peak_over_idle_gb": 2.1701889038085938
+    }
+  },
+  "capacity": {
+    "postgres": {
+      "ran": true,
+      "reason": null
+    },
+    "duckdb": {
+      "ran": true,
+      "reason": null
+    },
+    "irdb": {
+      "ran": true,
+      "reason": null
+    },
+    "ramsql": {
+      "ran": false,
+      "reason": "RuntimeError: server on port 5433 exited before accepting connections (exit code 1); server output:\nramsql: startup needs 19.44 GiB (20880912384 bytes) of memory, but this machine grants 14.3 GiB: 14.28 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\nerror: BudgetExceeded"
+    }
+  },
+  "rows": [
+    {
+      "clients": 8,
+      "engines": {
+        "postgres": {
+          "median_qps": 2.541174975779426,
+          "min_qps": 2.434859600303567,
+          "max_qps": 2.6733687648075812,
+          "median_p99_ms": 11403.263,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 481,
+          "templates": {
+            "c01_cross_grid": 0.17391854287882622,
+            "c02_store_pivot": 0.1581077662534784,
+            "c03_margin_top": 0.20647046678207837,
+            "c04_having_band": 0.19058812318345694,
+            "c05_nested_in": 0.19058812318345694,
+            "c06_churn_not_in": 0.22411474675033616,
+            "c07_before_after": 0.192098354357431,
+            "c08_scalar_share": 0.23716164938021755,
+            "c09_union_all": 0.14229698962813053,
+            "c10_day_region_grid": 0.11117640519034988,
+            "c11_star_month": 0.14407376576807324,
+            "c12_distinct": 0.192098354357431,
+            "c13_id_range": 0.23716164938021755,
+            "c14_customer_history": 0.1429410923875927
+          }
+        },
+        "duckdb": {
+          "median_qps": 14.405643038100441,
+          "min_qps": 14.38157567724298,
+          "max_qps": 14.688835160467658,
+          "median_p99_ms": 1228.799,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 2625,
+          "templates": {
+            "c01_cross_grid": 0.9273672705594012,
+            "c02_store_pivot": 0.9273672705594012,
+            "c03_margin_top": 1.1598044901002402,
+            "c04_having_band": 1.0432881793793263,
+            "c05_nested_in": 1.0432881793793263,
+            "c06_churn_not_in": 0.9770476600536547,
+            "c07_before_after": 1.076283675260378,
+            "c08_scalar_share": 1.1094000960376202,
+            "c09_union_all": 1.0266090440945141,
+            "c10_day_region_grid": 1.0598483092107442,
+            "c11_star_month": 0.9769344129286507,
+            "c12_distinct": 1.1094000960376202,
+            "c13_id_range": 1.010050833705893,
+            "c14_customer_history": 0.9272597817627871
+          }
+        },
+        "irdb": {
+          "median_qps": 21.472597034815927,
+          "min_qps": 21.36830368287041,
+          "max_qps": 21.51397075964965,
+          "median_p99_ms": 663.551,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 3865,
+          "templates": {
+            "c01_cross_grid": 1.4977782955282997,
+            "c02_store_pivot": 1.3826420123271697,
+            "c03_margin_top": 1.4320444932893728,
+            "c04_having_band": 1.6152129749891764,
+            "c05_nested_in": 1.548606254371066,
+            "c06_churn_not_in": 1.715123055916342,
+            "c07_before_after": 1.482592037314676,
+            "c08_scalar_share": 1.482592037314676,
+            "c09_union_all": 1.7324670997834415,
+            "c10_day_region_grid": 1.4977782955282997,
+            "c11_star_month": 1.4653478535984281,
+            "c12_distinct": 1.5477042387125763,
+            "c13_id_range": 1.3493253373313343,
+            "c14_customer_history": 1.6325170747959354
+          }
+        }
+      }
+    }
+  ],
+  "templates": [
+    "c01_cross_grid",
+    "c02_store_pivot",
+    "c03_margin_top",
+    "c04_having_band",
+    "c05_nested_in",
+    "c06_churn_not_in",
+    "c07_before_after",
+    "c08_scalar_share",
+    "c09_union_all",
+    "c10_day_region_grid",
+    "c11_star_month",
+    "c12_distinct",
+    "c13_id_range",
+    "c14_customer_history"
+  ],
+  "suite": "capacity-32m",
+  "suite_title": "Capacity: 32M sales rows on the given machine, 8 clients",
+  "skew": false,
+  "writers": 0,
+  "cold_start": false,
+  "not_applicable": {},
+  "sales_rows": 32000000,
+  "ramsql_version": "0.5.0",
+  "irdb_subquery_cache": true,
+  "postgres_image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
+  "host": {
+    "cpus": 4,
+    "affinity": 4,
+    "mem_total_gb": 15.6,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "runner": "GitHub Actions 1000002284",
+    "image": "ubuntu24 20261129.29.1"
+  },
+  "postgres_settings": {
+    "plan_cache_mode": "force_custom_plan",
+    "jit": "off",
+    "shared_buffers": "3995MB",
+    "effective_cache_size": "11987MB",
+    "work_mem": "64MB",
+    "maintenance_work_mem": "1GB",
+    "random_page_cost": "1.1",
+    "max_worker_processes": "8",
+    "max_parallel_workers": "4",
+    "max_parallel_workers_per_gather": "2"
+  },
+  "postgres_indexes": [
+    "CREATE INDEX sales_date_key ON bi.sales (date_key)",
+    "CREATE INDEX sales_customer_date ON bi.sales (customer_id, date_key)"
+  ],
+  "clickhouse_image": "clickhouse/clickhouse-server:26.8.60.11@sha256:aaa47f90455292d14ce649d8ede85b449270098fbfbdb718c1d431a488cbcb00",
+  "duckdb_version": "2.0.1",
+  "setups": {
+    "postgres": "tuned for this machine (plan_cache_mode=force_custom_plan, JIT off, memory and parallel workers sized to it), indexes on sales(date_key) and sales(customer_id, date_key)",
+    "duckdb": "embedded in the dbMeter JVM through its JDBC driver: no network or wire protocol, which favours it",
+    "clickhouse": "Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP"
+  },
+  "capacity_suite": true,
+  "machine": {
+    "memory_gb": 15.6,
+    "cpus": 4
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/51550164710",
+  "ramsql_storage": null
+}
