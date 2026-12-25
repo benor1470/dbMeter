@@ -12,6 +12,7 @@
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>dbMeter</span></a>
     <div class="nav-label">WORKSPACE</div>
     <button class="nav active" type="button" data-view="compare">▥ <span>Compare engines</span></button>
+    <button class="nav" type="button" data-view="cacheproof">◈ <span>Cache-proof</span></button>
     <button class="nav" type="button" data-view="history">◷ <span>Run history</span></button>
     <div class="rail-footer"><span class="dot"></span> GitHub Actions <a href="https://github.com/benor1470/dbMeter/actions">↗</a></div>
   </aside>
@@ -53,6 +54,17 @@
           <div class="panel-head"><div><h2 id="table-title">Workload results</h2><p id="table-detail">Throughput in operations per second. p99 is shown in milliseconds.</p></div><button id="export" class="quiet-button" type="button">Download JSON</button></div>
           <div class="scroll"><table><thead id="result-head"></thead><tbody id="result-rows"></tbody></table></div>
         </section>
+      </section>
+      <section id="cacheproof" hidden>
+        <section class="panel detail-panel">
+          <div class="panel-head">
+            <div><div class="eyebrow">CACHE-PROOF QUALIFICATION</div><h2>A new, verified answer for every execution</h2>
+              <p>The latest stored comparison of each suite. Every execution draws fresh parameters and is checked against an independently computed fingerprint, so no engine can answer from a cache. Ratios are against the faster of PostgreSQL and IRDB.</p></div>
+            <button class="quiet-button" id="cacheproof-refresh" type="button">Refresh</button>
+          </div>
+          <div id="cacheproof-summary" class="numbers cp-numbers"></div>
+        </section>
+        <div id="cacheproof-suites"></div>
       </section>
       <section id="history" hidden>
         <section class="panel detail-panel">
