@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "profile": "qualification",
+  "policy": {
+    "trials": 3,
+    "ramp": 5,
+    "warmup": 15,
+    "duration": 60
+  },
+  "pool": 20000,
+  "clients": [
+    8
+  ],
+  "valid": true,
+  "issues": [],
+  "engine_issues": {
+    "postgres": [],
+    "ramsql": []
+  },
+  "sources": {
+    "postgres": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/49000744520",
+      "key": "a9b03def31a07a1ac60ade8e662bf19ddff18f40fbf097a46966479c858ebd7f"
+    },
+    "ramsql": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/50256256504",
+      "key": "750d3f46e1d19056d547f6e69ec7c6e80485274c4b56e007c5ed8776ff4abb08"
+    }
+  },
+  "cold": {},
+  "memory": {
+    "postgres": {
+      "idle_used_gb": 1.0022468566894531,
+      "loaded_used_gb": 1.326171875,
+      "used_gb": 1.7330665588378906,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.4204902648925781,
+      "held_after_load_gb": 0.3239250183105469,
+      "peak_over_idle_gb": 0.7308197021484375
+    },
+    "ramsql": {
+      "idle_used_gb": 0.9932479858398438,
+      "loaded_used_gb": 1.5152664184570312,
+      "used_gb": 1.9635734558105469,
+      "server_rss_gb": 0.6616935729980469,
+      "client_rss_gb": 0.3999176025390625,
+      "server_peak_rss_gb": 0.6613578796386719,
+      "held_after_load_gb": 0.5220184326171875,
+      "peak_over_idle_gb": 0.9703254699707031
+    }
+  },
+  "capacity": {},
+  "rows": [
+    {
+      "clients": 8,
+      "engines": {
+        "postgres": {
+          "median_qps": 52.583440041241914,
+          "min_qps": 50.45033068563263,
+          "max_qps": 54.94560335362811,
+          "median_p99_ms": 614.399,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 9501,
+          "templates": {
+            "c01_cross_grid": 3.741705885287612,
+            "c02_store_pivot": 3.7222905380703915,
+            "c03_margin_top": 4.074301963979845,
+            "c04_having_band": 4.041042356110621,
+            "c05_nested_in": 3.9080039246337286,
+            "c06_churn_not_in": 3.8718468543321483,
+            "c07_before_after": 4.054637907540962,
+            "c08_scalar_share": 3.4564126424939348,
+            "c09_union_all": 3.4896473794409917,
+            "c10_day_region_grid": 3.8426988721429285,
+            "c11_star_month": 3.92463372856834,
+            "c12_distinct": 3.689055801123334,
+            "c13_id_range": 3.6597132115646938,
+            "c14_customer_history": 3.8593339321954954
+          },
+          "writes_tps": 1123.8938053097345,
+          "writes_p99_ms": 9.087
+        },
+        "ramsql": {
+          "median_qps": 896.468980686874,
+          "min_qps": 855.1241459756708,
+          "max_qps": 944.8591901349776,
+          "median_p99_ms": 29.951,
+          "wrong": 0,
+          "errors": 0,
+          "verified": 161815,
+          "templates": {
+            "c01_cross_grid": 63.555014913932446,
+            "c02_store_pivot": 66.58779223808968,
+            "c03_margin_top": 64.42152272083452,
+            "c04_having_band": 64.7381313425872,
+            "c05_nested_in": 63.9382779823699,
+            "c06_churn_not_in": 64.58815883754644,
+            "c07_before_after": 63.37171518554931,
+            "c08_scalar_share": 64.85477662428555,
+            "c09_union_all": 63.82163270067154,
+            "c10_day_region_grid": 62.75516155371515,
+            "c11_star_month": 61.821999300128304,
+            "c12_distinct": 65.43800303277732,
+            "c13_id_range": 62.85514322374231,
+            "c14_customer_history": 63.72165103064438
+          },
+          "writes_tps": 53.250495527757884,
+          "writes_p99_ms": 78.847
+        }
+      },
+      "ratio_to_fastest": 17.04850386326496,
+      "advantage": true
+    }
+  ],
+  "templates": [
+    "c01_cross_grid",
+    "c02_store_pivot",
+    "c03_margin_top",
+    "c04_having_band",
+    "c05_nested_in",
+    "c06_churn_not_in",
+    "c07_before_after",
+    "c08_scalar_share",
+    "c09_union_all",
+    "c10_day_region_grid",
+    "c11_star_month",
+    "c12_distinct",
+    "c13_id_range",
+    "c14_customer_history"
+  ],
+  "suite": "writes",
+  "suite_title": "8 readers while 2 clients keep updating sales and customers",
+  "skew": false,
+  "writers": 2,
+  "cold_start": false,
+  "not_applicable": {
+    "irdb": "IRDB does not support changing data",
+    "irdb-nocache": "IRDB does not support changing data",
+    "duckdb": "DuckDB is embedded: one process owns the database file, and the writers run in a second dbMeter process",
+    "clickhouse": "ClickHouse has no transactional row UPDATE (updates are asynchronous mutations)"
+  },
+  "sales_rows": 1000000,
+  "ramsql_version": "0.5.0",
+  "irdb_subquery_cache": true,
+  "postgres_image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
+  "host": {
+    "cpus": 4,
+    "affinity": 4,
+    "mem_total_gb": 15.6,
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "runner": "GitHub Actions 1000002313",
+    "image": "ubuntu24 20261129.29.1"
+  },
+  "postgres_settings": {
+    "plan_cache_mode": "force_custom_plan",
+    "jit": "off",
+    "shared_buffers": "3995MB",
+    "effective_cache_size": "11987MB",
+    "work_mem": "64MB",
+    "maintenance_work_mem": "1GB",
+    "random_page_cost": "1.1",
+    "max_worker_processes": "8",
+    "max_parallel_workers": "4",
+    "max_parallel_workers_per_gather": "2"
+  },
+  "postgres_indexes": [
+    "CREATE INDEX sales_date_key ON bi.sales (date_key)",
+    "CREATE INDEX sales_customer_date ON bi.sales (customer_id, date_key)"
+  ],
+  "clickhouse_image": "clickhouse/clickhouse-server:26.8.60.11@sha256:aaa47f90455292d14ce649d8ede85b449270098fbfbdb718c1d431a488cbcb00",
+  "duckdb_version": "2.0.1",
+  "setups": {
+    "postgres": "tuned for this machine (plan_cache_mode=force_custom_plan, JIT off, memory and parallel workers sized to it), indexes on sales(date_key) and sales(customer_id, date_key)",
+    "duckdb": "embedded in the dbMeter JVM through its JDBC driver: no network or wire protocol, which favours it",
+    "clickhouse": "Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP"
+  },
+  "capacity_suite": false,
+  "machine": {
+    "memory_gb": 15.6,
+    "cpus": 4
+  },
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/51760144535",
+  "ramsql_storage": "dense"
+}
