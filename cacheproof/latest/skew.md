@@ -6,26 +6,26 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1,391.7 | 84.3 | 415.1 | 117.1 | 230.8 | 373.1 | **3.35×** | 16.3 · 348.2 · 39.4 · 137.2 · 115.7 · 51.7 |
+| 8 | 1,340.6 | 84.3 | 415.1 | 117.1 | 230.8 | 373.1 | **3.23×** | 16.0 · 348.2 · 39.4 · 137.2 · 115.7 · 51.7 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | DuckDB | ClickHouse | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 100.4 | 6.7 | 30.1 | 8.6 | 16.6 | 26.0 |
-| c02_store_pivot | 98.9 | 6.1 | 30.2 | 8.1 | 16.9 | 26.5 |
-| c03_margin_top | 99.6 | 6.2 | 29.5 | 8.4 | 16.6 | 26.9 |
-| c04_having_band | 99.5 | 6.0 | 29.3 | 8.1 | 15.8 | 26.8 |
-| c05_nested_in | 98.0 | 6.3 | 29.0 | 8.7 | 16.6 | 27.1 |
-| c06_churn_not_in | 100.6 | 6.2 | 30.1 | 8.2 | 16.1 | 26.6 |
-| c07_before_after | 99.5 | 6.2 | 29.9 | 8.7 | 16.2 | 26.9 |
-| c08_scalar_share | 99.9 | 5.6 | 29.3 | 9.0 | 16.7 | 26.3 |
-| c09_union_all | 98.7 | 6.1 | 29.5 | 8.6 | 16.3 | 26.2 |
-| c10_day_region_grid | 99.8 | 5.9 | 30.1 | 8.6 | 17.1 | 26.4 |
-| c11_star_month | 101.2 | 6.3 | 29.7 | 8.4 | 15.6 | 27.3 |
-| c12_distinct | 99.0 | 6.1 | 28.8 | 8.3 | 16.0 | 26.5 |
-| c13_id_range | 100.1 | 6.3 | 29.9 | 8.1 | 17.1 | 27.2 |
-| c14_customer_history | 99.1 | 6.0 | 30.0 | 8.3 | 16.7 | 26.9 |
+| c01_cross_grid | 94.9 | 6.7 | 30.1 | 8.6 | 16.6 | 26.0 |
+| c02_store_pivot | 94.7 | 6.1 | 30.2 | 8.1 | 16.9 | 26.5 |
+| c03_margin_top | 96.3 | 6.2 | 29.5 | 8.4 | 16.6 | 26.9 |
+| c04_having_band | 96.2 | 6.0 | 29.3 | 8.1 | 15.8 | 26.8 |
+| c05_nested_in | 94.3 | 6.3 | 29.0 | 8.7 | 16.6 | 27.1 |
+| c06_churn_not_in | 95.8 | 6.2 | 30.1 | 8.2 | 16.1 | 26.6 |
+| c07_before_after | 94.9 | 6.2 | 29.9 | 8.7 | 16.2 | 26.9 |
+| c08_scalar_share | 97.2 | 5.6 | 29.3 | 9.0 | 16.7 | 26.3 |
+| c09_union_all | 95.6 | 6.1 | 29.5 | 8.6 | 16.3 | 26.2 |
+| c10_day_region_grid | 95.8 | 5.9 | 30.1 | 8.6 | 17.1 | 26.4 |
+| c11_star_month | 93.0 | 6.3 | 29.7 | 8.4 | 15.6 | 27.3 |
+| c12_distinct | 96.2 | 6.1 | 28.8 | 8.3 | 16.0 | 26.5 |
+| c13_id_range | 94.5 | 6.3 | 29.9 | 8.1 | 17.1 | 27.2 |
+| c14_customer_history | 95.5 | 6.0 | 30.0 | 8.3 | 16.7 | 26.9 |
 
 ### Memory (GB)
 
@@ -38,7 +38,7 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 | ClickHouse | 0.4 | 1.7 | - | 1.0 | - |
 | IRDB | 0.3 | 3.6 | - | 0.3 | - |
 | IRDB, no subquery cache | 0.3 | 0.4 | - | 0.3 | - |
-| RAMSQL | 0.6 | 0.9 | 0.6 | 0.3 | - |
+| RAMSQL | 0.5 | 0.9 | 0.6 | 0.3 | - |
 
 Engine setups:
 
@@ -55,5 +55,5 @@ Reused results (nothing that affects them changed since; key = hash of the engin
 - ClickHouse: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key cbfe592eef4c)
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/49349126920 (key 3cdae157b454)
 - IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 5cf7075d2939)
-- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key dad1c4164303)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/50256256504 (key 7df82bc6ca42)
 
