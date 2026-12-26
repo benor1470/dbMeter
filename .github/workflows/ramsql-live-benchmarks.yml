@@ -171,7 +171,7 @@ jobs:
           BUILD_VARIANT: ${{ matrix.variant }}
         run: python ci/bootstrap.py "$BUILD_VARIANT"
       - name: Build the pinned ZPM loopback helper
-        if: matrix.variant == 'ramsql' && needs.plan.outputs.canonical != 'true'
+        if: matrix.variant == 'ramsql' && needs.plan.outputs.canonical != 'true' && !inputs.paired_only
         run: python ci/build_loopback_probe.py
       - uses: actions/setup-java@v4
         if: matrix.variant == 'ramsql'
@@ -198,7 +198,7 @@ jobs:
           include-hidden-files: true
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: matrix.variant == 'ramsql' && needs.plan.outputs.canonical != 'true'
+        if: matrix.variant == 'ramsql' && needs.plan.outputs.canonical != 'true' && !inputs.paired_only
         with:
           name: ramsql-loopback-probe
           path: .ci-runtime/loopback/
@@ -556,7 +556,7 @@ jobs:
     name: Record the decisions on the benchmark-results branch
     needs: [plan, advantage, cacheproof, combined]
     if: >-
-      always() && !cancelled() && needs.plan.result == 'success' &&
+      always() && !cancelled() && needs.plan.result == 'success' && !inputs.paired_only &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
