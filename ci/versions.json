@@ -1,6 +1,6 @@
 {
   "ramsql": {
-    "revision": "3dee99d3225aec01aea1fa4c7d8256d2fbe62235",
+    "revision": "9a12fd69d08570af4f4946582a1088f6946e7f15",
     "capacity_profile": {
       "tables": 32,
       "columns": 9,
@@ -80,25 +80,9 @@
     "read_cache_bytes": 0,
     "reactor_cpu_locality": true,
     "reactor_idle_priority": true,
-    "canonical_lookup": true,
-    "url": "https://github.com/SB0LTD/ramsql/archive/3dee99d3225aec01aea1fa4c7d8256d2fbe62235.tar.gz",
-    "sha256": "15ab838f08b81067832195f510abb6a1f46bc16e4efbc61deaa713599699f967",
-    "dependency_manifest_sha256": "d68e13567e41381ad25f10e3389c11aeebd00064946b1b88c1ef116c48574e01",
-    "launcher_source": {
-      "revision": "5ac84227355262723056bdc2a3c04cd9f4b2df64",
-      "release": {
-        "tag": "ci-v0.4.4-run.47633307702.1",
-        "version": "0.4.4",
-        "manifest_sha256": "be7e8535f14236991292d3780be82327ffb605c51f856fc43deab2783bff887c",
-        "archive_sha256": "f6132f73cfe64e3a8067aa94799e431b3d4da6c946e265fed54dc044bbd810bc",
-        "image_sha256": "1f0fbd416d4e900445442d7e59d2cdf419a9eda0725ddfaf352ff9c9f6e45335",
-        "launcher_sha256": "b87d71c7f331c78eddacd8c86f8634cbe26167ef0b19024958a9481fa4e770e0"
-      },
-      "canonical_lookup": true,
-      "url": "https://github.com/SB0LTD/ramsql/archive/5ac84227355262723056bdc2a3c04cd9f4b2df64.tar.gz",
-      "sha256": "f2eee90af3363d2cc723bf5f24e01cda9eacebb4be80aae22365b128b7f29b49",
-      "dependency_manifest_sha256": "6c76a252696683f40094b484edf9e9fbaae4359306a7d8dfd3124034bcbc89a7"
-    }
+    "url": "https://github.com/SB0LTD/ramsql/archive/9a12fd69d08570af4f4946582a1088f6946e7f15.tar.gz",
+    "sha256": "a4054f68717bbee78570c2853c3c9c1180dd8985ce16eabdb8ce849a371ae7d1",
+    "dependency_manifest_sha256": "f6ffcbd27657b3b5d3eee918237e226b4092da2123366314ac9738e518aed18e"
   },
   "sig": {
     "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.6.12-zig0.17.0.0d06e29/sig-0.6.12-zig0.17.0.0d06e29-x86_64-linux.tar.xz",
@@ -146,10 +130,7 @@
     ]
   },
   "ramsql_baseline": {
-    "revision": "c929d974e2ed12bdbbd3415c10b64e127904cc29",
-    "url": "https://github.com/SB0LTD/ramsql/archive/c929d974e2ed12bdbbd3415c10b64e127904cc29.tar.gz",
-    "sha256": "70b5af097759e578ff08ed1018a8c4628e08d2e496edaf99cca5a7757c8733df",
-    "dependency_manifest_sha256": "39f11737d2743400da483012f986c4227a3ab9478f3afd81b5edbc1692602ed2",
+    "revision": "e37c181dbb35b2592c4e35deedc0161e9ef1034a",
     "capacity_profile": {
       "tables": 32,
       "columns": 9,
@@ -190,8 +171,52 @@
         0,
         0,
         0
+      ],
+      "size-scaling": [
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
-    "read_cache_bytes": 0
+    "read_cache_bytes": 0,
+    "reactor_cpu_locality": true,
+    "reactor_idle_priority": true,
+    "url": "https://github.com/SB0LTD/ramsql/archive/e37c181dbb35b2592c4e35deedc0161e9ef1034a.tar.gz",
+    "sha256": "76b8024faac95311b78df7e2732a197fbe3e6760ad5cecbdce5024cd92761dc8",
+    "dependency_manifest_sha256": "e1c63dfdb46f69dce95f3b711fe50cea0605871f2f63107da89d2ab75aa443b9"
+  },
+  "paired_suite": "sales-full",
+  "paired_dependency_manifests": {
+    "baseline": "e1c63dfdb46f69dce95f3b711fe50cea0605871f2f63107da89d2ab75aa443b9",
+    "candidate": "f6ffcbd27657b3b5d3eee918237e226b4092da2123366314ac9738e518aed18e"
   }
 }
