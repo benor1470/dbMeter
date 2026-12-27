@@ -29,32 +29,32 @@
   "cold": {},
   "memory": {
     "postgres": {
-      "idle_used_gb": 1.0910072326660156,
-      "loaded_used_gb": 4.341339111328125,
-      "used_gb": 5.807056427001953,
+      "idle_used_gb": 1.0503921508789062,
+      "loaded_used_gb": 4.112895965576172,
+      "used_gb": 5.841850280761719,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.12803268432617188,
-      "held_after_load_gb": 3.2503318786621094,
-      "peak_over_idle_gb": 4.7160491943359375
+      "client_rss_gb": 0.12286758422851562,
+      "held_after_load_gb": 3.0625038146972656,
+      "peak_over_idle_gb": 4.7914581298828125
     },
     "irdb": {
-      "idle_used_gb": 1.1201324462890625,
-      "loaded_used_gb": 2.658447265625,
-      "used_gb": 3.0240707397460938,
+      "idle_used_gb": 1.046142578125,
+      "loaded_used_gb": 2.3729400634765625,
+      "used_gb": 3.239185333251953,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.12385177612304688,
-      "held_after_load_gb": 1.5383148193359375,
-      "peak_over_idle_gb": 1.9039382934570312
+      "client_rss_gb": 0.12590408325195312,
+      "held_after_load_gb": 1.3267974853515625,
+      "peak_over_idle_gb": 2.193042755126953
     },
     "duckdb": {
-      "idle_used_gb": 1.0501632690429688,
-      "loaded_used_gb": 1.7812385559082031,
-      "used_gb": 1.8415679931640625,
+      "idle_used_gb": 1.0279426574707031,
+      "loaded_used_gb": 1.7054634094238281,
+      "used_gb": 1.8258094787597656,
       "server_rss_gb": 0.0,
-      "client_rss_gb": 0.7244720458984375,
-      "held_after_load_gb": 0.7310752868652344,
-      "peak_over_idle_gb": 0.7914047241210938,
-      "database_file_gb": 0.7404899597167969
+      "client_rss_gb": 0.7439231872558594,
+      "held_after_load_gb": 0.677520751953125,
+      "peak_over_idle_gb": 0.7978668212890625,
+      "database_file_gb": 0.7412223815917969
     }
   },
   "capacity": {
@@ -72,7 +72,7 @@
     },
     "ramsql": {
       "ran": false,
-      "reason": "RuntimeError: 14:46:41.127Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\nramsql: startup needs 14.48 GiB (15548219392 bytes) of memory, but this machine grants 14.32 GiB: 14.57 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\n2026-12-27T14:46:41.329Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded"
+      "reason": "RuntimeError: 18:43:14.860Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\nramsql: startup needs 14.48 GiB (15548219392 bytes) of memory, but this machine grants 14.31 GiB: 14.56 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\n2026-12-27T18:43:15.063Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded"
     }
   },
   "rows": [
@@ -80,78 +80,78 @@
       "clients": 8,
       "engines": {
         "postgres": {
-          "median_qps": 2.0464593129520563,
-          "min_qps": 1.9012591946141377,
-          "max_qps": 2.1617698109634866,
+          "median_qps": 1.9059911153799975,
+          "min_qps": 1.776225899499013,
+          "max_qps": 1.9589552238805972,
           "median_p99_ms": 13238.271,
           "wrong": 0,
           "errors": 0,
-          "verified": 390,
+          "verified": 370,
           "templates": {
-            "c01_cross_grid": 0.10908864231392594,
-            "c02_store_pivot": 0.15779341685864864,
-            "c03_margin_top": 0.10935278771499539,
-            "c04_having_band": 0.20513144191624325,
-            "c05_nested_in": 0.15584091759132276,
-            "c06_churn_not_in": 0.14201407517278378,
-            "c07_before_after": 0.1246727340730582,
-            "c08_scalar_share": 0.14201407517278378,
-            "c09_union_all": 0.1262347334869189,
-            "c10_day_region_grid": 0.15584091759132276,
-            "c11_star_month": 0.12497461453142329,
-            "c12_distinct": 0.11045539180105406,
-            "c13_id_range": 0.15779341685864864,
-            "c14_customer_history": 0.1562182681642791
+            "c01_cross_grid": 0.1518141794443601,
+            "c02_store_pivot": 0.13992537313432837,
+            "c03_margin_top": 0.12145134355548808,
+            "c04_having_band": 0.1366327614999241,
+            "c05_nested_in": 0.1554726368159204,
+            "c06_churn_not_in": 0.13992537313432837,
+            "c07_before_after": 0.0777363184079602,
+            "c08_scalar_share": 0.17101990049751245,
+            "c09_union_all": 0.10626992561105207,
+            "c10_day_region_grid": 0.1088308457711443,
+            "c11_star_month": 0.1518141794443601,
+            "c12_distinct": 0.1088308457711443,
+            "c13_id_range": 0.10626992561105207,
+            "c14_customer_history": 0.10505462840677152
           }
         },
         "duckdb": {
-          "median_qps": 10.677156504636134,
-          "min_qps": 10.494183648213845,
-          "max_qps": 10.936827823554717,
-          "median_p99_ms": 1720.319,
+          "median_qps": 12.854023292747485,
+          "min_qps": 12.74485494668981,
+          "max_qps": 13.038802018697774,
+          "median_p99_ms": 1425.407,
           "wrong": 0,
           "errors": 0,
-          "verified": 1943,
+          "verified": 2336,
           "templates": {
-            "c01_cross_grid": 0.8925177263937325,
-            "c02_store_pivot": 0.7260127052223414,
-            "c03_margin_top": 0.6611242417731352,
-            "c04_having_band": 0.6618352692014957,
-            "c05_nested_in": 0.6783811509315331,
-            "c06_churn_not_in": 0.8603858499619444,
-            "c07_before_after": 0.6776523478174636,
-            "c08_scalar_share": 0.7602928780391055,
-            "c09_union_all": 0.6765118389571818,
-            "c10_day_region_grid": 0.8603858499619444,
-            "c11_star_month": 0.6287435057414209,
-            "c12_distinct": 0.8910155927728736,
-            "c13_id_range": 0.8250144377526607,
-            "c14_customer_history": 0.8934776134220193
+            "c01_cross_grid": 0.8769752626789112,
+            "c02_store_pivot": 0.9264160931709899,
+            "c03_margin_top": 0.9091660467807258,
+            "c04_having_band": 1.0422181048173638,
+            "c05_nested_in": 0.9422266303000248,
+            "c06_churn_not_in": 0.9925886712546321,
+            "c07_before_after": 0.9266153718871515,
+            "c08_scalar_share": 0.9597087780259783,
+            "c09_union_all": 0.9597087780259783,
+            "c10_day_region_grid": 0.9264160931709899,
+            "c11_star_month": 1.025895590303632,
+            "c12_distinct": 0.9422266303000248,
+            "c13_id_range": 0.9256963385403753,
+            "c14_customer_history": 0.9429592376919005
           }
         },
         "irdb": {
-          "median_qps": 15.258040388930441,
-          "min_qps": 14.751669136378016,
-          "max_qps": 15.523459703824354,
-          "median_p99_ms": 909.311,
+          "median_qps": 19.205209994683678,
+          "min_qps": 18.513277282943477,
+          "max_qps": 19.53508494600396,
+          "median_p99_ms": 729.087,
           "wrong": 0,
           "errors": 0,
-          "verified": 2738,
+          "verified": 3442,
           "templates": {
-            "c01_cross_grid": 1.0304652051789187,
-            "c02_store_pivot": 0.9307427659680556,
-            "c03_margin_top": 1.148832020778875,
-            "c04_having_band": 1.0655833236209853,
-            "c05_nested_in": 1.0471204188481675,
-            "c06_churn_not_in": 0.980603985573487,
-            "c07_before_after": 1.213289677065501,
-            "c08_scalar_share": 1.0304994598188315,
-            "c09_union_all": 1.1966692705303572,
-            "c10_day_region_grid": 1.0822330630525632,
-            "c11_star_month": 1.1302252139948474,
-            "c12_distinct": 1.0803623369068396,
-            "c13_id_range": 1.1468080509249257,
-            "c14_customer_history": 0.9989843658946738
+            "c01_cross_grid": 1.4151336052609673,
+            "c02_store_pivot": 1.3311812569679018,
+            "c03_margin_top": 1.362307283359915,
+            "c04_having_band": 1.397740319816297,
+            "c05_nested_in": 1.4317822359110963,
+            "c06_churn_not_in": 1.3124667729930888,
+            "c07_before_after": 1.5316740198118706,
+            "c08_scalar_share": 1.1131047315257843,
+            "c09_union_all": 1.4143800855283957,
+            "c10_day_region_grid": 1.3478210226800007,
+            "c11_star_month": 1.0798777246145668,
+            "c12_distinct": 1.4476596169525933,
+            "c13_id_range": 1.3955342902711323,
+            "c14_customer_history": 1.3651877133105803
           }
         }
       }
@@ -187,8 +187,8 @@
     "cpus": 4,
     "affinity": 4,
     "mem_total_gb": 15.6,
-    "cpu_model": "AMD EPYC 7763 64-Core Processor",
-    "runner": "GitHub Actions 1000002567",
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "runner": "GitHub Actions 1000002600",
     "image": "ubuntu24 20261129.29.1"
   },
   "postgres_settings": {
@@ -219,7 +219,7 @@
     "memory_gb": 15.6,
     "cpus": 4
   },
-  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52119545871",
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52149012919",
   "ramsql_attempts": [
     {
       "storage": "typed",
@@ -250,10 +250,10 @@
         "cpu_quota_milli": null,
         "physical_cores": null,
         "numa_localities": null,
-        "physical_total": 16760320000,
-        "available_physical": 15656640512,
+        "physical_total": 16760324096,
+        "available_physical": 15656255488,
         "available_kind": "os_estimate",
-        "process_resident": 1064960,
+        "process_resident": 1257472,
         "process_committed": 0,
         "available_commit": null,
         "available_address_space": null,
@@ -262,14 +262,14 @@
         "visible_scope_levels": 3,
         "immediate_job": false,
         "commit_source": "not_enforced",
-        "headroom_bytes": 1047520000,
-        "process_budget_bytes": 14610185472,
-        "shared_pool_bytes": 14610185472,
-        "preferred_storage_bytes": 10957639104,
-        "preferred_execution_bytes": 3652546368,
+        "headroom_bytes": 1047520256,
+        "process_budget_bytes": 14609992704,
+        "shared_pool_bytes": 14609992704,
+        "preferred_storage_bytes": 10957494528,
+        "preferred_execution_bytes": 3652498176,
         "suggested_cpu_workers": 4,
         "admitted_tasks": 4,
-        "new_region_bytes": 14609120512,
+        "new_region_bytes": 14608735232,
         "legacy_startup_bytes": 15548217760,
         "startup_region_bytes": 15548219392,
         "startup_fits": false,
@@ -324,7 +324,7 @@
         "read_cache_projected_entries": 0,
         "read_cache_projected_rows_per_entry": 0
       },
-      "error": "on port 5433 exited before accepting connections (exit code 1); server output:\nramsql: startup needs 14.48 GiB (15548219392 bytes) of memory, but this machine grants 14.32 GiB: 14.57 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\n2026-12-27T14:46:41.127Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\n"
+      "error": "on port 5433 exited before accepting connections (exit code 1); server output:\nramsql: startup needs 14.48 GiB (15548219392 bytes) of memory, but this machine grants 14.31 GiB: 14.56 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\n2026-12-27T18:43:14.860Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\n"
     },
     {
       "storage": "typed",
@@ -355,10 +355,10 @@
         "cpu_quota_milli": null,
         "physical_cores": null,
         "numa_localities": null,
-        "physical_total": 16760320000,
-        "available_physical": 15650398208,
+        "physical_total": 16760324096,
+        "available_physical": 15639838720,
         "available_kind": "os_estimate",
-        "process_resident": 1110016,
+        "process_resident": 1257472,
         "process_committed": 0,
         "available_commit": null,
         "available_address_space": null,
@@ -367,14 +367,14 @@
         "visible_scope_levels": 3,
         "immediate_job": false,
         "commit_source": "not_enforced",
-        "headroom_bytes": 1047520000,
-        "process_budget_bytes": 14603988224,
-        "shared_pool_bytes": 14603988224,
-        "preferred_storage_bytes": 10952991168,
-        "preferred_execution_bytes": 3650997056,
+        "headroom_bytes": 1047520256,
+        "process_budget_bytes": 14593575936,
+        "shared_pool_bytes": 14593575936,
+        "preferred_storage_bytes": 10945181952,
+        "preferred_execution_bytes": 3648393984,
         "suggested_cpu_workers": 4,
         "admitted_tasks": 4,
-        "new_region_bytes": 14602878208,
+        "new_region_bytes": 14592318464,
         "legacy_startup_bytes": 15548217760,
         "startup_region_bytes": 15548219392,
         "startup_fits": false,
@@ -429,7 +429,7 @@
         "read_cache_projected_entries": 0,
         "read_cache_projected_rows_per_entry": 0
       },
-      "error": "14:46:41.127Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\nramsql: startup needs 14.48 GiB (15548219392 bytes) of memory, but this machine grants 14.32 GiB: 14.57 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\n2026-12-27T14:46:41.329Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\n"
+      "error": "18:43:14.860Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\nramsql: startup needs 14.48 GiB (15548219392 bytes) of memory, but this machine grants 14.31 GiB: 14.56 GiB available, 0.25 GiB kept for the OS.\n  Lower --table-rows, --work-rows, --result-rows or --max-clients, start with --capacity auto to size every budget from this machine, or free memory. --machine-capacity prints the plan.\n2026-12-27T18:43:15.063Z ERROR startup_failed reason=BudgetExceeded\nerror: BudgetExceeded\n"
     }
   ],
   "ramsql_args": [
