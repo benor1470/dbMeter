@@ -6,33 +6,33 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG) |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 660.4 | 50.4 | **13.10×** | 36.4 · 614.4 |
+| 8 | 750.4 | 59.0 | **12.73×** | 35.3 · 532.5 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL |
 | --- | ---: | ---: |
-| c01_cross_grid | 47.3 | 3.5 |
-| c02_store_pivot | 47.3 | 3.6 |
-| c03_margin_top | 47.9 | 3.6 |
-| c04_having_band | 46.0 | 3.7 |
-| c05_nested_in | 48.3 | 3.8 |
-| c06_churn_not_in | 45.9 | 3.8 |
-| c07_before_after | 47.5 | 3.7 |
-| c08_scalar_share | 47.3 | 3.6 |
-| c09_union_all | 48.0 | 3.6 |
-| c10_day_region_grid | 47.2 | 3.2 |
-| c11_star_month | 47.8 | 3.7 |
-| c12_distinct | 47.0 | 3.6 |
-| c13_id_range | 47.3 | 4.1 |
-| c14_customer_history | 47.5 | 3.3 |
+| c01_cross_grid | 54.1 | 4.3 |
+| c02_store_pivot | 53.3 | 3.9 |
+| c03_margin_top | 53.3 | 4.2 |
+| c04_having_band | 54.8 | 4.2 |
+| c05_nested_in | 54.3 | 4.0 |
+| c06_churn_not_in | 52.4 | 4.2 |
+| c07_before_after | 52.2 | 4.3 |
+| c08_scalar_share | 54.3 | 4.2 |
+| c09_union_all | 53.9 | 4.1 |
+| c10_day_region_grid | 53.1 | 4.3 |
+| c11_star_month | 54.6 | 4.1 |
+| c12_distinct | 52.4 | 4.9 |
+| c13_id_range | 54.4 | 4.2 |
+| c14_customer_history | 52.8 | 4.4 |
 
 ### Writes during the reads (2 writer clients)
 
 | Readers | Engine | Updates/s (2 statements each) | Update p99 ms |
 | ---: | --- | ---: | ---: |
-| 8 | RAMSQL | 58.6 | 76.8 |
-| 8 | PostgreSQL | 1,310.2 | 7.5 |
+| 8 | RAMSQL | 66.0 | 85.0 |
+| 8 | PostgreSQL | 1,728.0 | 7.4 |
 
 IRDB: not run. IRDB does not support changing data.
 
