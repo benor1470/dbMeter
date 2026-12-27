@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [filter-100000, filter-1000000, topn-100000, bi-a, bi-b]
+        part: [filter-100000.dc.1, filter-100000.cd.1, filter-100000.dc.2, filter-100000.cd.2, filter-100000.dd.1, filter-100000.cc.1, pk-100000.dc.1, pk-100000.cd.1, pk-1000000.dc.1, pk-1000000.cd.1]
     env:
       PART: ${{ matrix.part }}
       GH_TOKEN: ${{ github.token }}
@@ -119,8 +119,10 @@ jobs:
               cp results/all_runs.csv "reports/pk-probe/$n-$v.csv"; cp -r reports/bi "reports/pk-probe/$n-$v"; echo "== $n $v"; cat results/all_runs.csv
             done ;;
           *)
-            python ci/local_gates.py --baseline bins/december.bin --candidate bins/candidate.bin --cases "${PART%-*}" --sizes "${PART#*-}" \
-              --seconds 40 --warmup 10 --rounds 4 --out reports/pk-probe | tee reports/pk-probe/summary.txt || true
+            IFS=. read -r what order n <<< "$PART"
+            pick() { case "$1" in d) echo bins/december.bin ;; c) echo bins/candidate.bin ;; esac; }
+            python ci/local_gates.py --baseline "$(pick "${order:0:1}")" --candidate "$(pick "${order:1:1}")" --cases "${what%-*}" --sizes "${what#*-}" \
+              --seconds 25 --warmup 8 --rounds 7 --out reports/pk-probe | tee reports/pk-probe/summary.txt || true
             grep "baseline.*candidate" reports/pk-probe/summary.txt ;;
           esac
       - uses: actions/upload-artifact@v4

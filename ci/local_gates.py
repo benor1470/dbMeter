@@ -195,6 +195,7 @@ def main():
             for _ in range(args.rounds):
                 for name in (('baseline', 'candidate') if args.candidate else ('baseline',)):
                     rates[name].append(measure(servers[name], scenario, int(clients), args.seconds, args.warmup, out))
+            print('trials', key, json.dumps({name: [round(rate) for rate in values] for name, values in rates.items()}), flush=True)
             base = statistics.median(rates['baseline'])
             required = 2 * target['fastest_reference_qps'] / target['ramsql_qps']
             if args.candidate:
