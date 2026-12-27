@@ -6,38 +6,38 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 597.9 | 49.0 | 212.9 | 77.2 | 193.9 | 168.9 | **2.81×** | 7.1 · 53.8 · 7.1 · 22.8 · 21.8 · 18.2 |
-| 8 | 1,229.1 | 99.1 | 345.4 | 113.7 | 299.9 | 284.2 | **3.56×** | 17.7 · 290.8 · 46.6 · 137.2 · 107.5 · 64.0 |
+| 1 | 376.6 | 32.3 | 146.4 | 51.6 | 154.9 | 134.6 | **2.43×** | 10.9 · 91.1 · 10.9 · 34.3 · 28.4 · 23.8 |
+| 8 | 659.6 | 60.6 | 229.4 | 77.1 | 240.0 | 234.6 | **2.75×** | 34.3 · 487.4 · 70.7 · 198.7 · 128.0 · 80.9 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | DuckDB | ClickHouse | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 87.3 | 7.0 | 23.7 | 8.8 | 20.5 | 20.8 |
-| c02_store_pivot | 87.7 | 6.7 | 24.8 | 8.5 | 21.6 | 20.2 |
-| c03_margin_top | 88.0 | 6.6 | 25.4 | 7.6 | 21.3 | 20.2 |
-| c04_having_band | 88.7 | 6.9 | 24.4 | 8.4 | 21.3 | 20.0 |
-| c05_nested_in | 89.6 | 7.0 | 24.9 | 7.9 | 20.2 | 20.7 |
-| c06_churn_not_in | 88.1 | 6.9 | 24.6 | 7.9 | 21.0 | 20.2 |
-| c07_before_after | 86.0 | 7.3 | 24.3 | 7.9 | 21.4 | 20.8 |
-| c08_scalar_share | 87.6 | 7.2 | 24.4 | 7.8 | 21.6 | 20.6 |
-| c09_union_all | 86.9 | 7.0 | 24.2 | 8.7 | 21.4 | 19.8 |
-| c10_day_region_grid | 89.2 | 7.1 | 24.2 | 8.4 | 21.8 | 20.1 |
-| c11_star_month | 88.0 | 7.3 | 24.2 | 8.2 | 20.6 | 20.5 |
-| c12_distinct | 87.0 | 7.1 | 24.5 | 8.2 | 21.3 | 20.9 |
-| c13_id_range | 88.4 | 6.9 | 24.8 | 8.0 | 21.6 | 20.7 |
-| c14_customer_history | 86.4 | 7.3 | 24.5 | 8.0 | 22.1 | 20.2 |
+| c01_cross_grid | 47.4 | 4.2 | 16.6 | 5.8 | 17.1 | 16.3 |
+| c02_store_pivot | 46.7 | 4.2 | 16.6 | 5.7 | 17.2 | 17.1 |
+| c03_margin_top | 47.4 | 4.4 | 16.4 | 5.1 | 16.9 | 17.0 |
+| c04_having_band | 48.1 | 4.2 | 16.2 | 5.5 | 17.0 | 17.1 |
+| c05_nested_in | 46.9 | 4.3 | 16.2 | 5.7 | 16.9 | 16.7 |
+| c06_churn_not_in | 47.0 | 4.4 | 16.1 | 5.7 | 17.4 | 16.5 |
+| c07_before_after | 46.9 | 4.4 | 16.5 | 5.6 | 16.8 | 17.3 |
+| c08_scalar_share | 47.2 | 4.1 | 16.3 | 5.6 | 17.8 | 16.6 |
+| c09_union_all | 47.8 | 4.3 | 15.9 | 5.5 | 17.6 | 16.9 |
+| c10_day_region_grid | 48.4 | 4.5 | 16.1 | 5.3 | 17.0 | 16.1 |
+| c11_star_month | 47.6 | 4.7 | 17.0 | 5.5 | 17.2 | 16.7 |
+| c12_distinct | 47.4 | 4.3 | 16.4 | 5.4 | 17.0 | 17.1 |
+| c13_id_range | 47.2 | 4.3 | 16.0 | 5.3 | 17.6 | 16.5 |
+| c14_customer_history | 45.8 | 4.6 | 16.1 | 5.8 | 17.6 | 16.8 |
 
 ### First seconds after loading (1 client, nothing warmed up, before the checks)
 
 | Engine | q/s | p99 ms |
 | --- | ---: | ---: |
-| PostgreSQL | 49.5 | 52.7 |
-| IRDB | 53.0 | 153.6 |
-| IRDB, no subquery cache | 64.2 | 126.0 |
-| DuckDB | 203.6 | 7.4 |
-| ClickHouse | 63.6 | 32.5 |
-| RAMSQL | 542.0 | 7.4 |
+| PostgreSQL | 30.8 | 89.1 |
+| IRDB | 27.1 | 299.0 |
+| IRDB, no subquery cache | 29.6 | 331.8 |
+| DuckDB | 154.6 | 9.9 |
+| ClickHouse | 45.5 | 46.6 |
+| RAMSQL | 333.2 | 11.6 |
 
 ### Memory (GB)
 
@@ -46,11 +46,11 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | PostgreSQL | 0.3 | 0.6 | - | 0.3 | - |
-| IRDB | 0.4 | 8.7 | - | 0.3 | - |
-| IRDB, no subquery cache | 0.1 | 0.2 | - | 0.3 | - |
-| DuckDB | 0.0 | 0.2 | - | 0.5 | 0.0 |
-| ClickHouse | 0.4 | 1.8 | - | 1.2 | - |
-| RAMSQL | 0.6 | 0.9 | 0.7 | 0.3 | - |
+| IRDB | 0.4 | 6.1 | - | 0.3 | - |
+| IRDB, no subquery cache | 0.3 | 0.5 | - | 0.3 | - |
+| DuckDB | 0.1 | 0.3 | - | 0.5 | 0.0 |
+| ClickHouse | 0.3 | 1.4 | - | 0.9 | - |
+| RAMSQL | 0.6 | 1.0 | 0.7 | 0.3 | - |
 
 Engine setups:
 
@@ -59,8 +59,4 @@ Engine setups:
 - ClickHouse: Docker, image defaults, MergeTree tables sorted by their primary key, JDBC over HTTP.
 
 Ratios are against the fastest of PostgreSQL, DuckDB, ClickHouse and IRDB, IRDB as the reviewers configured it (subquery cache on); IRDB without its subquery cache is shown for comparison only. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
-
-Reference engines' own errors and wrong answers (noted; they do not invalidate the evidence, and their timings still count):
-
-- IRDB trial 3, 8 clients: 1 wrong
 
