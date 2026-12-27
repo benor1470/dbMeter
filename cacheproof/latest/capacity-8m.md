@@ -6,34 +6,34 @@
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 151.3 | 12.8 | 67.4 | not scored | 91.4 | not scored | 1.65× | 165.9 · 2392.1 · 266.2 · - · 178.2 · - |
+| 8 | 144.7 | 11.8 | 65.8 | not scored | 89.3 | not scored | 1.62× | 153.6 · 2588.7 · 274.4 · - · 190.5 · - |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | DuckDB | ClickHouse | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 10.6 | 0.8 | 5.0 | - | 6.9 | - |
-| c02_store_pivot | 10.6 | 0.9 | 4.5 | - | 6.5 | - |
-| c03_margin_top | 10.2 | 0.9 | 4.8 | - | 6.7 | - |
-| c04_having_band | 10.7 | 0.9 | 5.0 | - | 6.4 | - |
-| c05_nested_in | 11.0 | 1.0 | 4.7 | - | 6.7 | - |
-| c06_churn_not_in | 10.9 | 1.0 | 4.8 | - | 6.7 | - |
-| c07_before_after | 11.0 | 0.9 | 4.9 | - | 6.6 | - |
-| c08_scalar_share | 10.9 | 0.7 | 5.0 | - | 6.5 | - |
-| c09_union_all | 11.1 | 0.8 | 4.6 | - | 6.5 | - |
-| c10_day_region_grid | 10.4 | 1.0 | 5.1 | - | 6.4 | - |
-| c11_star_month | 10.6 | 0.9 | 5.1 | - | 6.7 | - |
-| c12_distinct | 11.1 | 0.8 | 4.9 | - | 6.4 | - |
-| c13_id_range | 11.1 | 0.8 | 4.8 | - | 6.1 | - |
-| c14_customer_history | 10.5 | 0.9 | 5.0 | - | 6.3 | - |
+| c01_cross_grid | 10.4 | 0.9 | 4.5 | - | 6.2 | - |
+| c02_store_pivot | 9.8 | 0.8 | 4.5 | - | 6.2 | - |
+| c03_margin_top | 10.4 | 1.0 | 4.9 | - | 6.2 | - |
+| c04_having_band | 10.8 | 0.9 | 4.8 | - | 6.1 | - |
+| c05_nested_in | 10.1 | 0.8 | 4.5 | - | 6.4 | - |
+| c06_churn_not_in | 10.6 | 0.8 | 4.9 | - | 6.3 | - |
+| c07_before_after | 10.1 | 1.0 | 4.5 | - | 6.4 | - |
+| c08_scalar_share | 10.1 | 0.9 | 4.2 | - | 6.5 | - |
+| c09_union_all | 10.8 | 0.8 | 4.7 | - | 5.8 | - |
+| c10_day_region_grid | 11.1 | 0.9 | 4.6 | - | 6.5 | - |
+| c11_star_month | 10.5 | 0.8 | 4.8 | - | 6.2 | - |
+| c12_distinct | 10.0 | 0.8 | 4.9 | - | 6.4 | - |
+| c13_id_range | 10.2 | 0.8 | 4.6 | - | 6.4 | - |
+| c14_customer_history | 10.3 | 0.8 | 4.8 | - | 6.3 | - |
 
 ### Capacity: 8,000,000 sales rows on this machine (15.6 GB, 4 CPUs)
 
 | Engine | Held the data and answered | Peak memory over idle (GB) | Why not |
 | --- | --- | ---: | --- |
-| PostgreSQL | yes | 1.5 |  |
-| IRDB | yes | 2.0 |  |
-| DuckDB | yes | 0.4 |  |
+| PostgreSQL | yes | 1.6 |  |
+| IRDB | yes | 2.1 |  |
+| DuckDB | yes | -1.5 |  |
 | RAMSQL | yes | 3.4 |  |
 
 ### Memory (GB)
@@ -42,10 +42,10 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL | 1.4 | 1.5 | - | 0.1 | - |
-| IRDB | 1.0 | 2.0 | - | 0.2 | - |
-| DuckDB | 0.3 | 0.4 | - | 0.4 | 0.2 |
-| RAMSQL | 3.3 | 3.4 | 3.1 | 0.1 | - |
+| PostgreSQL | 1.4 | 1.6 | - | 0.1 | - |
+| IRDB | 1.3 | 2.1 | - | 0.2 | - |
+| DuckDB | -1.5 | -1.5 | - | 0.4 | 0.2 |
+| RAMSQL | 3.2 | 3.4 | 3.1 | 0.1 | - |
 
 Engine setups:
 
