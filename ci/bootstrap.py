@@ -229,7 +229,7 @@ def main():
             install_release(spec, runtime)
             return
         source = download(spec, runtime / 'ramsql-source.tar.gz')
-        sdk = download(VERSIONS['sig'], runtime / 'sig.tar.xz')
+        sdk = download(spec.get('sig', VERSIONS['sig']), runtime / 'sig.tar.xz')
         for archive, name in [(source, 'source'), (sdk, 'sdk')]:
             folder = runtime / name
             folder.mkdir(exist_ok=False)
@@ -268,7 +268,7 @@ def main():
             if capabilities[name.replace('-', '_')] != expected:
                 raise ValueError(f'RAMSQL executable capacity differs from its pin: {name}')
         (runtime / 'ramsql-provenance.json').write_text(json.dumps(dict(
-            source=spec, toolchain=VERSIONS['sig'], binary_sha256=digest(binary),
+            source=spec, toolchain=spec.get('sig', VERSIONS['sig']), binary_sha256=digest(binary),
             dependency_manifest_sha256=manifest_digest,
             runtime_preparation=json.loads((prepared / 'runtime-preparation.json').read_text()),
             capabilities=capabilities,
