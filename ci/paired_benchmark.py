@@ -28,7 +28,7 @@ def validate_sources(proofs):
     for mode, key in (('baseline', 'ramsql_baseline'), ('candidate', 'ramsql')):
         if proofs[mode]['source'] != VERSIONS[key]:
             raise ValueError('Unpinned paired source: ' + mode)
-    for key in ('toolchain', 'build_arguments'):
+    for key in ('build_arguments',):  # diagnostic: each version with the Sig it shipped with
         if not proofs['baseline'].get(key) or proofs['baseline'][key] != proofs['candidate'].get(key):
             raise ValueError('Paired toolchain/build arguments differ: ' + key)
     manifests = {mode: proofs[mode].get('dependency_manifest_sha256', '') for mode in ('baseline', 'candidate')}
@@ -153,7 +153,7 @@ class PairedCampaign(Campaign):
         for row in result['rows']:
             lines.append('| ' + ' | '.join([row['case'], f"{row['engines']['baseline']['median_qps']:.2f}",
                 f"{row['engines']['candidate']['median_qps']:.2f}", ', '.join(f'{r:.3f}' for r in row['paired_qps_ratios'])]) + ' |')
-        lines += ['', 'AB / BA / AB, same runner and toolchain, pinned dependency manifests, fresh RAMSQL load and original full checks per variant/pair, fresh JVM per case, original 5s ramp / 15s warmup / 60s measure. Every trial, p99, source/binary checksum and host pressure snapshot is retained. No post-hoc subset is substituted.', '']
+        lines += ['', 'AB / BA / AB, same runner, each version with its own Sig, pinned dependency manifests, fresh RAMSQL load and original full checks per variant/pair, fresh JVM per case, original 5s ramp / 15s warmup / 60s measure. Every trial, p99, source/binary checksum and host pressure snapshot is retained. No post-hoc subset is substituted.', '']
         lines += ['- ' + gap for gap in self.report['gaps']]
         for error in (self.report.get('error'), result.get('error')):
             if error:
