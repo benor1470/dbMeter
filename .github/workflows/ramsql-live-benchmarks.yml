@@ -71,10 +71,20 @@ jobs:
     secrets: inherit
 
   pk-probe:
-    name: pk probe (diagnostic, never evidence)
+    name: December against 0.5.1, ${{ matrix.part }} (diagnostic, never evidence)
     if: github.event_name == 'workflow_dispatch' && inputs.production_workload == 'pk-probe'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [filter-100000, filter-1000000, topn-100000, bi-a, bi-b]
+    env:
+      PART: ${{ matrix.part }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -84,29 +94,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build the pinned RAMSQL
-        run: python ci/bootstrap.py ramsql
-      - name: Build dbMeter and the size-scaling inputs
+      - name: The two qualified binaries
+        run: |
+          for x in "49245286829 december" "52084363885 candidate"; do set -- $x
+            gh run download "$1" -R "$GITHUB_REPOSITORY" -n ramsql-benchmark-binary -D "bins/$2"
+            b=$(find "bins/$2" -name ramsql -type f); chmod +x "$b"; cp "$b" "bins/$2.bin"; "bins/$2.bin" --version; sha256sum "bins/$2.bin"
+          done
+          echo "ffaa7c0b5744709831fb7e65964ea76588d11ea569ba0f747c9b0ca285083397  bins/december.bin" | sha256sum -c -
+          echo "42ab09ded32c2c9f430cb06fda347e84b4761e448f34943ddd44141762fdfffe  bins/candidate.bin" | sha256sum -c -
+      - name: Build dbMeter and its inputs
         run: |
           python ci/bootstrap.py postgres-dependency
           sh build.sh
-          python -I examples/size-scaling/gen.py
-          python ci/docker_pull.py "$(python -c 'import json; print(json.load(open("ci/versions.json"))["postgres_image"])')"
-      - name: Probe
+          case "$PART" in bi*) ;; *) python -I examples/size-scaling/gen.py ;; esac
+      - name: Compare
         run: |
-          python ci/kernel_pk_check.py --binary .ci-runtime/ramsql/bin/ramsql \
-            --launcher .ci-runtime/ramsql/bin/pg-local-launcher --size 1000000 --extra=--reactor-idle-priority
-          python ci/pk_probe.py --binary .ci-runtime/ramsql/bin/ramsql --clients 1,8 --seconds 20 \
-            --launcher .ci-runtime/ramsql/bin/pg-local-launcher \
-            --variant='--reactor-idle-priority' --variant='--reactor-idle-priority --kernel'
-          python ci/pk_probe.py --binary .ci-runtime/ramsql/bin/ramsql --clients 1,8 --seconds 20 --size 1000000 \
-            --launcher .ci-runtime/ramsql/bin/pg-local-launcher --out reports/pk-probe/s1000000 \
-            --variant='--reactor-idle-priority' --variant='--reactor-idle-priority --kernel'
-          cat reports/pk-probe/pk-probe.md reports/pk-probe/s1000000/pk-probe.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p reports/pk-probe
+          case "$PART" in
+          bi*)
+            order="december candidate candidate december"; [ "$PART" = bi-b ] && order="candidate december december candidate"
+            mkdir -p .ci-runtime/ramsql/bin; n=0
+            for v in $order; do n=$((n+1)); cp "bins/$v.bin" .ci-runtime/ramsql/bin/ramsql; rm -rf reports/bi results/all_runs.csv
+              python ci/bi_benchmark.py --engines ramsql --clients 1,8 --duration 60s --warmup 15s --sales-rows 1000000 > "reports/pk-probe/$n-$v.log" 2>&1 || { tail -40 "reports/pk-probe/$n-$v.log"; exit 1; }
+              cp results/all_runs.csv "reports/pk-probe/$n-$v.csv"; cp -r reports/bi "reports/pk-probe/$n-$v"; echo "== $n $v"; cat results/all_runs.csv
+            done ;;
+          *)
+            python ci/local_gates.py --baseline bins/december.bin --candidate bins/candidate.bin --cases "${PART%-*}" --sizes "${PART#*-}" \
+              --seconds 40 --warmup 10 --rounds 4 --out reports/pk-probe | tee reports/pk-probe/summary.txt || true
+            grep "baseline.*candidate" reports/pk-probe/summary.txt ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pk-probe
+          name: dec-${{ matrix.part }}
           path: reports/pk-probe/
           if-no-files-found: ignore
 
