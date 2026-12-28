@@ -1,5 +1,135 @@
 {
   "ramsql": {
+    "revision": "5dd5df37b4e038c833058b268a0a6e9e7a98a766",
+    "capacity_profile": {
+      "tables": 32,
+      "columns": 9,
+      "text-bytes": 200,
+      "integral-version-banks": true
+    },
+    "integral_bank_words": {
+      "sales-full": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "size-scaling": [
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "read_cache_bytes": 0,
+    "reactor_cpu_locality": true,
+    "reactor_idle_priority": true,
+    "url": "https://github.com/SB0LTD/ramsql/archive/5dd5df37b4e038c833058b268a0a6e9e7a98a766.tar.gz",
+    "sha256": "7cb64771688af4e6174aabbb04581d14d98c80cc36d8ed0dfe192dd6bffe01d5",
+    "dependency_manifest_sha256": "ce19bacf63e11e968e5e08c4b4cb01e673f5f56fac29490664502dd37ddfd5d9"
+  },
+  "sig": {
+    "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.7.1-zig0.18.0.496e03f/sig-0.7.1-zig0.18.0.496e03f-x86_64-linux.tar.xz",
+    "sha256": "426767d21a73549db4f64fa49720ed26633e0b9af01f445397f2ed032bea0ddf"
+  },
+  "postgres_jdbc": {
+    "url": "https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
+    "mirrors": [
+      "https://maven-central.storage-download.googleapis.com/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
+      "https://jdbc.postgresql.org/download/postgresql-42.7.4.jar"
+    ],
+    "sha256": "188976721ead8e8627eb6d8389d500dccc0c9bebd885268a3047180274a6031e"
+  },
+  "fastutil": {
+    "url": "https://maven-central.storage-download.googleapis.com/maven2/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar",
+    "sha256": "cffeb6673bdf1e6e4377d684df2f55ac359cf5cf6df613e05e62deeea500936a"
+  },
+  "irdb_jdbc_sha256": "385c342151d42d6654e36796191987f50ac28a24fe261b28d3fd34e5a75b7838",
+  "irdb": {
+    "version": "1.10.821",
+    "url": "https://www.interactivereporting.com/irdb/irdb_core10.zip",
+    "sha256": "1cdcebfb5e0c0a2752affdeb8d84681dc6040227660602d3327c1eff0327f135",
+    "subquery_cache": true
+  },
+  "postgres_image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
+  "duckdb": {
+    "python": "2.0.1",
+    "jdbc": {
+      "url": "https://repo1.maven.org/maven2/org/duckdb/duckdb_jdbc/2.0.1.0/duckdb_jdbc-2.0.1.0.jar",
+      "sha256": "3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce"
+    }
+  },
+  "clickhouse_image": "clickhouse/clickhouse-server:26.8.60.11@sha256:aaa47f90455292d14ce649d8ede85b449270098fbfbdb718c1d431a488cbcb00",
+  "clickhouse_jdbc": {
+    "url": "https://repo1.maven.org/maven2/com/clickhouse/clickhouse-jdbc/0.11.3/clickhouse-jdbc-0.11.3-all.jar",
+    "mirrors": [
+      "https://maven-central.storage-download.googleapis.com/maven2/com/clickhouse/clickhouse-jdbc/0.11.3/clickhouse-jdbc-0.11.3-all.jar"
+    ],
+    "sha256": "23ec70e651d69b6e761a1a3fed2fcff749c99a97c39696087d7ca8177ef2a2a2",
+    "requires": [
+      {
+        "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar",
+        "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+      }
+    ]
+  },
+  "ramsql_baseline": {
     "revision": "42c38982b4e3551222017e011dbe97b203d144af",
     "capacity_profile": {
       "tables": 32,
@@ -82,145 +212,15 @@
     "reactor_idle_priority": true,
     "url": "https://github.com/SB0LTD/ramsql/archive/42c38982b4e3551222017e011dbe97b203d144af.tar.gz",
     "sha256": "15c123f83db69879da14f715cb40f422e24978f2d4905aea6feaaa3f6ea15c9e",
-    "dependency_manifest_sha256": "9c53941ceb728c2d9811f32e8affe1c300d4eb8273de20edb193a1571fad8ec7"
-  },
-  "sig": {
-    "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.6.15-zig0.18.0.31a9c70/sig-0.6.15-zig0.18.0.31a9c70-x86_64-linux.tar.xz",
-    "sha256": "2e1126c941a043592657d15e62887ceb29ebb646ae3cd899e309732a6d5f8f01"
-  },
-  "postgres_jdbc": {
-    "url": "https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
-    "mirrors": [
-      "https://maven-central.storage-download.googleapis.com/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar",
-      "https://jdbc.postgresql.org/download/postgresql-42.7.4.jar"
-    ],
-    "sha256": "188976721ead8e8627eb6d8389d500dccc0c9bebd885268a3047180274a6031e"
-  },
-  "fastutil": {
-    "url": "https://maven-central.storage-download.googleapis.com/maven2/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar",
-    "sha256": "cffeb6673bdf1e6e4377d684df2f55ac359cf5cf6df613e05e62deeea500936a"
-  },
-  "irdb_jdbc_sha256": "385c342151d42d6654e36796191987f50ac28a24fe261b28d3fd34e5a75b7838",
-  "irdb": {
-    "version": "1.10.821",
-    "url": "https://www.interactivereporting.com/irdb/irdb_core10.zip",
-    "sha256": "1cdcebfb5e0c0a2752affdeb8d84681dc6040227660602d3327c1eff0327f135",
-    "subquery_cache": true
-  },
-  "postgres_image": "postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba",
-  "duckdb": {
-    "python": "2.0.1",
-    "jdbc": {
-      "url": "https://repo1.maven.org/maven2/org/duckdb/duckdb_jdbc/2.0.1.0/duckdb_jdbc-2.0.1.0.jar",
-      "sha256": "3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce"
-    }
-  },
-  "clickhouse_image": "clickhouse/clickhouse-server:26.8.60.11@sha256:aaa47f90455292d14ce649d8ede85b449270098fbfbdb718c1d431a488cbcb00",
-  "clickhouse_jdbc": {
-    "url": "https://repo1.maven.org/maven2/com/clickhouse/clickhouse-jdbc/0.11.3/clickhouse-jdbc-0.11.3-all.jar",
-    "mirrors": [
-      "https://maven-central.storage-download.googleapis.com/maven2/com/clickhouse/clickhouse-jdbc/0.11.3/clickhouse-jdbc-0.11.3-all.jar"
-    ],
-    "sha256": "23ec70e651d69b6e761a1a3fed2fcff749c99a97c39696087d7ca8177ef2a2a2",
-    "requires": [
-      {
-        "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar",
-        "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
-      }
-    ]
-  },
-  "ramsql_baseline": {
-    "revision": "5f3570e2e6dbe00e49057010ca78b582a7cf2f72",
-    "capacity_profile": {
-      "tables": 32,
-      "columns": 9,
-      "text-bytes": 200,
-      "integral-version-banks": true
-    },
-    "integral_bank_words": {
-      "sales-full": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        6,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "size-scaling": [
-        28,
-        28,
-        28,
-        28,
-        28,
-        28,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    "read_cache_bytes": 0,
-    "reactor_cpu_locality": true,
-    "reactor_idle_priority": true,
-    "url": "https://github.com/SB0LTD/ramsql/archive/5f3570e2e6dbe00e49057010ca78b582a7cf2f72.tar.gz",
-    "sha256": "970972e96723bc9c61736195a0e72e74ad199d643b0e73f9e72b4acd867e25ad",
-    "dependency_manifest_sha256": "f0b3a2fd22725107b9ff115bf38077d91f62a3fa6f9a3b79709b041ed61cea22",
+    "dependency_manifest_sha256": "9c53941ceb728c2d9811f32e8affe1c300d4eb8273de20edb193a1571fad8ec7",
     "sig": {
-      "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.6.14-zig0.17.0.a087cd6/sig-0.6.14-zig0.17.0.a087cd6-x86_64-linux.tar.xz",
-      "sha256": "a7601278b3f3dbf89a20a847b860dcad21fca7d4d9b1bbbcdd637acf1666d474"
+      "url": "https://github.com/SB0LTD/sig/releases/download/sig-0.6.15-zig0.18.0.31a9c70/sig-0.6.15-zig0.18.0.31a9c70-x86_64-linux.tar.xz",
+      "sha256": "2e1126c941a043592657d15e62887ceb29ebb646ae3cd899e309732a6d5f8f01"
     }
   },
   "paired_suite": "sales-subset",
   "paired_dependency_manifests": {
-    "baseline": "f0b3a2fd22725107b9ff115bf38077d91f62a3fa6f9a3b79709b041ed61cea22",
-    "candidate": "9c53941ceb728c2d9811f32e8affe1c300d4eb8273de20edb193a1571fad8ec7"
+    "baseline": "9c53941ceb728c2d9811f32e8affe1c300d4eb8273de20edb193a1571fad8ec7",
+    "candidate": "ce19bacf63e11e968e5e08c4b4cb01e673f5f56fac29490664502dd37ddfd5d9"
   }
 }
