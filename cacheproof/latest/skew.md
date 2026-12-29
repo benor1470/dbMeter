@@ -2,30 +2,30 @@
 
 **Valid evidence.**
 
-1,000,000 sales rows (skewed); 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL typed storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
+1,000,000 sales rows (skewed); 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL dense storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | DuckDB q/s | ClickHouse q/s | IRDB q/s | IRDB, no subquery cache q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG · DuckDB · CH · IRDB · IRDB no cache) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1,071.4 | 66.1 | 317.4 | 88.7 | 274.2 | 293.4 | **3.38×** | 19.2 · 446.5 · 50.7 · 170.0 · 149.5 · 59.9 |
+| 8 | 1,391.7 | 84.3 | 415.1 | 117.1 | 230.8 | 373.1 | **3.35×** | 16.3 · 348.2 · 39.4 · 137.2 · 115.7 · 51.7 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL | DuckDB | ClickHouse | IRDB | IRDB, no subquery cache |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| c01_cross_grid | 76.7 | 5.0 | 22.3 | 5.9 | 19.6 | 21.0 |
-| c02_store_pivot | 76.8 | 4.6 | 22.5 | 6.1 | 20.0 | 20.5 |
-| c03_margin_top | 74.1 | 4.9 | 23.2 | 6.4 | 19.4 | 21.1 |
-| c04_having_band | 74.8 | 4.7 | 22.5 | 6.1 | 19.0 | 20.8 |
-| c05_nested_in | 78.3 | 4.5 | 22.5 | 6.2 | 19.6 | 20.8 |
-| c06_churn_not_in | 77.5 | 4.5 | 22.1 | 6.4 | 19.8 | 20.3 |
-| c07_before_after | 77.5 | 4.9 | 22.5 | 6.3 | 19.4 | 20.7 |
-| c08_scalar_share | 75.2 | 4.8 | 22.5 | 6.4 | 19.4 | 20.3 |
-| c09_union_all | 77.0 | 4.8 | 21.9 | 5.8 | 19.6 | 20.5 |
-| c10_day_region_grid | 76.2 | 4.6 | 22.7 | 6.5 | 18.9 | 21.5 |
-| c11_star_month | 77.4 | 4.6 | 22.8 | 6.3 | 19.0 | 20.5 |
-| c12_distinct | 76.1 | 4.9 | 22.6 | 6.4 | 19.3 | 20.8 |
-| c13_id_range | 76.8 | 4.9 | 22.3 | 6.2 | 19.8 | 19.8 |
-| c14_customer_history | 75.8 | 4.7 | 23.2 | 6.2 | 18.9 | 20.9 |
+| c01_cross_grid | 100.4 | 6.7 | 30.1 | 8.6 | 16.6 | 26.0 |
+| c02_store_pivot | 98.9 | 6.1 | 30.2 | 8.1 | 16.9 | 26.5 |
+| c03_margin_top | 99.6 | 6.2 | 29.5 | 8.4 | 16.6 | 26.9 |
+| c04_having_band | 99.5 | 6.0 | 29.3 | 8.1 | 15.8 | 26.8 |
+| c05_nested_in | 98.0 | 6.3 | 29.0 | 8.7 | 16.6 | 27.1 |
+| c06_churn_not_in | 100.6 | 6.2 | 30.1 | 8.2 | 16.1 | 26.6 |
+| c07_before_after | 99.5 | 6.2 | 29.9 | 8.7 | 16.2 | 26.9 |
+| c08_scalar_share | 99.9 | 5.6 | 29.3 | 9.0 | 16.7 | 26.3 |
+| c09_union_all | 98.7 | 6.1 | 29.5 | 8.6 | 16.3 | 26.2 |
+| c10_day_region_grid | 99.8 | 5.9 | 30.1 | 8.6 | 17.1 | 26.4 |
+| c11_star_month | 101.2 | 6.3 | 29.7 | 8.4 | 15.6 | 27.3 |
+| c12_distinct | 99.0 | 6.1 | 28.8 | 8.3 | 16.0 | 26.5 |
+| c13_id_range | 100.1 | 6.3 | 29.9 | 8.1 | 17.1 | 27.2 |
+| c14_customer_history | 99.1 | 6.0 | 30.0 | 8.3 | 16.7 | 26.9 |
 
 ### Memory (GB)
 
@@ -33,12 +33,12 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| RAMSQL | 0.4 | 0.7 | 0.4 | 0.3 | - |
 | PostgreSQL | 0.3 | 0.6 | - | 0.3 | - |
-| DuckDB | 0.1 | 0.4 | - | 0.5 | 0.0 |
-| ClickHouse | 0.3 | 1.2 | - | 0.6 | - |
-| IRDB | 0.3 | 4.3 | - | 0.3 | - |
-| IRDB, no subquery cache | 0.2 | 0.5 | - | 0.3 | - |
+| DuckDB | 0.0 | 0.2 | - | 0.5 | 0.0 |
+| ClickHouse | 0.4 | 1.7 | - | 1.0 | - |
+| IRDB | 0.3 | 3.6 | - | 0.3 | - |
+| IRDB, no subquery cache | 0.3 | 0.4 | - | 0.3 | - |
+| RAMSQL | 0.6 | 0.9 | 0.6 | 0.3 | - |
 
 Engine setups:
 
@@ -50,9 +50,10 @@ Ratios are against the fastest of PostgreSQL, DuckDB, ClickHouse and IRDB, IRDB 
 
 Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
 
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/52402989849 (key 5a2acd3d7dca)
-- DuckDB: https://github.com/benor1470/dbMeter/actions/runs/52402989849 (key bae67c6d6a9a)
-- ClickHouse: https://github.com/benor1470/dbMeter/actions/runs/52402989849 (key ee8d4a42883e)
-- IRDB: https://github.com/benor1470/dbMeter/actions/runs/52402989849 (key 3290bde0a597)
-- IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/52402989849 (key 0ab5d0a56b81)
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 74525baa892c)
+- DuckDB: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 52bb04498701)
+- ClickHouse: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key cbfe592eef4c)
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/49349126920 (key 3cdae157b454)
+- IRDB, no subquery cache: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 5cf7075d2939)
+- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key dad1c4164303)
 
