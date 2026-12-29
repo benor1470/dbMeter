@@ -15,23 +15,48 @@
   "issues": [],
   "reference_notes": [],
   "engine_issues": {
+    "ramsql": [],
     "postgres": [],
-    "irdb": [],
-    "irdb-nocache": [],
     "duckdb": [],
     "clickhouse": [],
-    "ramsql": []
+    "irdb": [],
+    "irdb-nocache": []
   },
   "sources": {
-    "postgres": null,
-    "irdb": null,
-    "irdb-nocache": null,
-    "duckdb": null,
-    "clickhouse": null,
-    "ramsql": null
+    "ramsql": null,
+    "postgres": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52402989849",
+      "key": "4cdd49ca9846c587e71be44fb3ea4344da9fc660697b6a96fefe72a0f3ad0a1f"
+    },
+    "duckdb": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52402989849",
+      "key": "101d05ecb7e8a89ec2de49342ced3015000913a833e5ad0ff7c05a9f55ddf354"
+    },
+    "clickhouse": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52402989849",
+      "key": "e11d3d66b23ff47233c0b4490f2f5a115c3ae767c0e7bb4d8be8147b462f2a2c"
+    },
+    "irdb": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52402989849",
+      "key": "9b18b1791a0e31b529832dda61e522d45a4105ed97c5d7abf0b0fca2985e3c46"
+    },
+    "irdb-nocache": {
+      "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52402989849",
+      "key": "a299d077a930f3f90b3858c62c53496c1632af2af72ee1591aefab1a3dbc7856"
+    }
   },
   "cold": {},
   "memory": {
+    "ramsql": {
+      "idle_used_gb": 1.0886001586914062,
+      "loaded_used_gb": 1.8258323669433594,
+      "used_gb": 2.0854759216308594,
+      "server_rss_gb": 0.9755325317382812,
+      "client_rss_gb": 0.15957260131835938,
+      "server_peak_rss_gb": 0.9752120971679688,
+      "held_after_load_gb": 0.7372322082519531,
+      "peak_over_idle_gb": 0.9968757629394531
+    },
     "postgres": {
       "idle_used_gb": 1.0744781494140625,
       "loaded_used_gb": 1.8084373474121094,
@@ -40,24 +65,6 @@
       "client_rss_gb": 0.1301116943359375,
       "held_after_load_gb": 0.7339591979980469,
       "peak_over_idle_gb": 0.8990211486816406
-    },
-    "irdb": {
-      "idle_used_gb": 1.0758857727050781,
-      "loaded_used_gb": 1.9104843139648438,
-      "used_gb": 2.9201583862304688,
-      "server_rss_gb": 0.0,
-      "client_rss_gb": 0.16830825805664062,
-      "held_after_load_gb": 0.8345985412597656,
-      "peak_over_idle_gb": 1.8442726135253906
-    },
-    "irdb-nocache": {
-      "idle_used_gb": 1.0224075317382812,
-      "loaded_used_gb": 1.8673171997070312,
-      "used_gb": 1.8673171997070312,
-      "server_rss_gb": 0.0,
-      "client_rss_gb": 0.16952896118164062,
-      "held_after_load_gb": 0.84490966796875,
-      "peak_over_idle_gb": 0.84490966796875
     },
     "duckdb": {
       "idle_used_gb": 1.0435943603515625,
@@ -78,15 +85,23 @@
       "held_after_load_gb": 0.5706787109375,
       "peak_over_idle_gb": 0.8786811828613281
     },
-    "ramsql": {
-      "idle_used_gb": 1.0159149169921875,
-      "loaded_used_gb": 1.8753166198730469,
-      "used_gb": 2.1125450134277344,
-      "server_rss_gb": 0.9754600524902344,
-      "client_rss_gb": 0.16678619384765625,
-      "server_peak_rss_gb": 0.97515869140625,
-      "held_after_load_gb": 0.8594017028808594,
-      "peak_over_idle_gb": 1.0966300964355469
+    "irdb": {
+      "idle_used_gb": 1.0758857727050781,
+      "loaded_used_gb": 1.9104843139648438,
+      "used_gb": 2.9201583862304688,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.16830825805664062,
+      "held_after_load_gb": 0.8345985412597656,
+      "peak_over_idle_gb": 1.8442726135253906
+    },
+    "irdb-nocache": {
+      "idle_used_gb": 1.0224075317382812,
+      "loaded_used_gb": 1.8673171997070312,
+      "used_gb": 1.8673171997070312,
+      "server_rss_gb": 0.0,
+      "client_rss_gb": 0.16952896118164062,
+      "held_after_load_gb": 0.84490966796875,
+      "peak_over_idle_gb": 0.84490966796875
     }
   },
   "capacity": {},
@@ -220,32 +235,32 @@
           }
         },
         "ramsql": {
-          "median_qps": 256.57894736842104,
-          "min_qps": 245.8983660021964,
-          "max_qps": 270.0366422385077,
-          "median_p99_ms": 70.655,
+          "median_qps": 236.60803517889266,
+          "min_qps": 234.46163067547994,
+          "max_qps": 240.64821291762433,
+          "median_p99_ms": 82.943,
           "wrong": 0,
           "errors": 0,
-          "verified": 46396,
+          "verified": 42736,
           "templates": {
-            "c01_cross_grid": 17.604579187327367,
-            "c02_store_pivot": 18.604263824117254,
-            "c03_margin_top": 18.40439706862092,
-            "c04_having_band": 18.9873417721519,
-            "c05_nested_in": 18.32111925383078,
-            "c06_churn_not_in": 18.55429713524317,
-            "c07_before_after": 17.871419053964026,
-            "c08_scalar_share": 18.07128580946036,
-            "c09_union_all": 18.40439706862092,
-            "c10_day_region_grid": 17.98800799467022,
-            "c11_star_month": 18.23784143904064,
-            "c12_distinct": 18.97068620919387,
-            "c13_id_range": 18.454363757495003,
-            "c14_customer_history": 18.1545636242505
+            "c01_cross_grid": 16.38334360067265,
+            "c02_store_pivot": 16.85655273502565,
+            "c03_margin_top": 16.889866080351787,
+            "c04_having_band": 16.832886565325254,
+            "c05_nested_in": 16.438493054861596,
+            "c06_churn_not_in": 17.14923161452523,
+            "c07_before_after": 17.522819641548406,
+            "c08_scalar_share": 16.499891776693694,
+            "c09_union_all": 16.456792591112,
+            "c10_day_region_grid": 16.673329335731893,
+            "c11_star_month": 17.754238699576963,
+            "c12_distinct": 16.62169814463209,
+            "c13_id_range": 17.389566260243853,
+            "c14_customer_history": 16.455148063022552
           }
         }
       },
-      "ratio_to_fastest": 2.585728388191021,
+      "ratio_to_fastest": 2.3844673139050436,
       "advantage": true
     }
   ],
@@ -279,8 +294,8 @@
     "cpus": 4,
     "affinity": 4,
     "mem_total_gb": 15.6,
-    "cpu_model": "AMD EPYC 7763 64-Core Processor",
-    "runner": "GitHub Actions 1000002748",
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "runner": "GitHub Actions 1000002775",
     "image": "ubuntu24 20261129.29.1"
   },
   "postgres_settings": {
@@ -311,7 +326,7 @@
     "memory_gb": 15.6,
     "cpus": 4
   },
-  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52402989849",
+  "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52486205075",
   "ramsql_attempts": [
     {
       "storage": "typed",
@@ -342,10 +357,10 @@
         "cpu_quota_milli": null,
         "physical_cores": null,
         "numa_localities": null,
-        "physical_total": 16760315904,
-        "available_physical": 15669485568,
+        "physical_total": 16759275520,
+        "available_physical": 15713103872,
         "available_kind": "os_estimate",
-        "process_resident": 1204224,
+        "process_resident": 1183744,
         "process_committed": 0,
         "available_commit": null,
         "available_address_space": null,
@@ -354,14 +369,14 @@
         "visible_scope_levels": 3,
         "immediate_job": false,
         "commit_source": "not_enforced",
-        "headroom_bytes": 1047519744,
-        "process_budget_bytes": 14623170048,
-        "shared_pool_bytes": 14623170048,
-        "preferred_storage_bytes": 10967377536,
-        "preferred_execution_bytes": 3655792512,
+        "headroom_bytes": 1047454720,
+        "process_budget_bytes": 14666832896,
+        "shared_pool_bytes": 14666832896,
+        "preferred_storage_bytes": 11000124672,
+        "preferred_execution_bytes": 3666708224,
         "suggested_cpu_workers": 4,
         "admitted_tasks": 4,
-        "new_region_bytes": 14621965824,
+        "new_region_bytes": 14665649152,
         "legacy_startup_bytes": 1867324192,
         "startup_region_bytes": 1867329536,
         "startup_fits": true,
