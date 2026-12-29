@@ -2,37 +2,37 @@
 
 **Valid evidence.**
 
-1,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL dense storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
+1,000,000 sales rows; 14 query templates picked at random per execution; 3 trial(s) of 60 s measured per client count; RAMSQL typed storage; 20,000 distinct parameter rows per template and run, never reused against the same server process. Every execution was checked against an independently computed fingerprint.
 
 | Clients | RAMSQL q/s | PostgreSQL q/s | RAMSQL / fastest reference | p99 ms (RAMSQL · PG) |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 699.8 | 52.6 | **13.31×** | 43.5 · 614.4 |
+| 8 | 954.9 | 62.7 | **15.23×** | 24.3 · 487.4 |
 
 ### Per template, 8 clients (median q/s)
 
 | Template | RAMSQL | PostgreSQL |
 | --- | ---: | ---: |
-| c01_cross_grid | 49.9 | 3.7 |
-| c02_store_pivot | 49.7 | 3.7 |
-| c03_margin_top | 49.6 | 4.1 |
-| c04_having_band | 49.9 | 4.0 |
-| c05_nested_in | 50.3 | 3.9 |
-| c06_churn_not_in | 50.5 | 3.9 |
-| c07_before_after | 49.0 | 4.1 |
-| c08_scalar_share | 51.0 | 3.5 |
-| c09_union_all | 49.3 | 3.5 |
-| c10_day_region_grid | 49.4 | 3.8 |
-| c11_star_month | 50.1 | 3.9 |
-| c12_distinct | 50.8 | 3.7 |
-| c13_id_range | 50.7 | 3.7 |
-| c14_customer_history | 49.8 | 3.9 |
+| c01_cross_grid | 68.6 | 4.5 |
+| c02_store_pivot | 68.2 | 4.4 |
+| c03_margin_top | 68.4 | 4.4 |
+| c04_having_band | 68.3 | 4.4 |
+| c05_nested_in | 67.7 | 4.8 |
+| c06_churn_not_in | 67.5 | 4.6 |
+| c07_before_after | 67.7 | 4.6 |
+| c08_scalar_share | 70.0 | 4.3 |
+| c09_union_all | 68.3 | 4.2 |
+| c10_day_region_grid | 70.2 | 4.3 |
+| c11_star_month | 69.7 | 4.4 |
+| c12_distinct | 68.2 | 4.3 |
+| c13_id_range | 67.6 | 4.8 |
+| c14_customer_history | 69.1 | 4.3 |
 
 ### Writes during the reads (2 writer clients)
 
 | Readers | Engine | Updates/s (2 statements each) | Update p99 ms |
 | ---: | --- | ---: | ---: |
-| 8 | RAMSQL | 32.1 | 119.8 |
-| 8 | PostgreSQL | 1,123.9 | 9.1 |
+| 8 | RAMSQL | 81.9 | 49.7 |
+| 8 | PostgreSQL | 753.9 | 31.5 |
 
 IRDB: not run. IRDB does not support changing data.
 
@@ -49,16 +49,11 @@ Machine memory in use (MemTotal − MemAvailable) before the engine started, hel
 | Engine | Held after loading | Peak over idle | Server process peak RSS | dbMeter JVMs peak RSS | Database file |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | PostgreSQL | 0.3 | 0.7 | - | 0.4 | - |
-| RAMSQL | 0.6 | 1.0 | 0.7 | 0.4 | - |
+| RAMSQL | 0.4 | 0.8 | 0.5 | 0.4 | - |
 
 Engine setups:
 
 - PostgreSQL: tuned for this machine (plan_cache_mode=force_custom_plan, JIT off, memory and parallel workers sized to it), indexes on sales(date_key) and sales(customer_id, date_key).
 
 Ratios are against PostgreSQL. Bold marks at least 2×. Each template's SQL is in ci/cacheproof.py.
-
-Reused results (nothing that affects them changed since; key = hash of the engine, its driver, the harness, the data and the runner). Results from different runs come from different VMs of the same runner type:
-
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key a9b03def31a0)
-- RAMSQL: https://github.com/benor1470/dbMeter/actions/runs/49000744520 (key 8b0a93f14174)
 
