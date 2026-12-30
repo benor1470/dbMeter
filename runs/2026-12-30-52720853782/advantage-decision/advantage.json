@@ -9,16 +9,25 @@
   "minimum_ratio": 2.0,
   "max_p99_ratio": 1.1,
   "workflow_run": "https://github.com/benor1470/dbMeter/actions/runs/52720853782",
-  "run_attempt": "1",
-  "errors": [],
+  "run_attempt": "2",
+  "errors": [
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt",
+    "Campaign is outside this CI run/attempt/checkout: run_attempt"
+  ],
   "suites": [
     {
       "schema": 1,
       "suite": "size-scaling",
       "profile": "qualification",
-      "qualified": true,
-      "size_partition": 100000,
-      "query_kind": "topn",
+      "qualified": false,
+      "size_partition": 1000000,
+      "query_kind": "filter",
       "source_revision": "6ec27091c2639f8b790ad8a0d9b17f4f60b85e99",
       "binary_sha256": "e7d9f702ff68eec497ed24c13b8a8db8ad0465ef663256d1b6a8afb1ce8385d3",
       "input_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
@@ -31,7 +40,7 @@
         "job": "benchmark",
         "workflow": "Live RAMSQL comparison",
         "event_sha": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-        "runner_name": "GitHub Actions 1000002842",
+        "runner_name": "GitHub Actions 1000002855",
         "runner_os": "Linux",
         "image_os": "ubuntu24",
         "image_version": "20261129.29.1",
@@ -44,66 +53,161 @@
       "reused_references": {
         "postgres": {
           "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
-          "key": "52bfdd1e0baa5e00b1fa7524cb2aa64e5dcd5636e810ee463f8e240ad257aa7d",
-          "recorded": "2026-12-11T18:49:00Z"
+          "key": "f6c7dfee39a6b44d6e9612f7551d91310a304f3f8f58a9d051f48eac2269e572",
+          "recorded": "2026-12-11T18:48:57Z"
         },
         "irdb": {
           "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
-          "key": "31982c18beae929556b6cc957891a528b31749398054795acf6ef4987b4812b0",
-          "recorded": "2026-12-11T18:49:00Z"
+          "key": "430823ce302df5ad1438a2c2ffad6c8bcd2abbfcfa6d59ad84ed058962fc797c",
+          "recorded": "2026-12-11T18:48:57Z"
         }
       },
       "issues": [],
       "rows": [
         {
-          "case": "s100000_topn/1",
+          "case": "s1000000_filter/1",
           "engines": {
             "ramsql": {
-              "median_qps": 7130.85,
-              "min_qps": 7108.148197530041,
-              "max_qps": 7132.066666666667,
-              "median_p99_us": 201
+              "median_qps": 9.629641970577945,
+              "min_qps": 9.606899652020445,
+              "max_qps": 9.632851690748796,
+              "median_p99_us": 105471
             },
             "postgres": {
-              "median_qps": 149.1283623879204,
-              "min_qps": 144.89034064395707,
-              "max_qps": 153.05901371598085,
-              "median_p99_us": 7743
+              "median_qps": 47.00883186135644,
+              "min_qps": 46.93670126797407,
+              "max_qps": 47.07862547078626,
+              "median_p99_us": 22271
             },
             "irdb": {
-              "median_qps": 162.08063198946684,
-              "min_qps": 155.57555455560555,
-              "max_qps": 168.3080871202653,
-              "median_p99_us": 13695
+              "median_qps": 729.0211829802837,
+              "min_qps": 725.4712421459643,
+              "max_qps": 730.1378310361495,
+              "median_p99_us": 6719
             }
           },
-          "advantage": true,
-          "ratio_to_fastest": 43.99569468894602
+          "advantage": false,
+          "ratio_to_fastest": 0.013209001597472618
         },
         {
-          "case": "s100000_topn/8",
+          "case": "s1000000_filter/8",
           "engines": {
             "ramsql": {
-              "median_qps": 19423.226279562008,
-              "min_qps": 19349.210846485894,
-              "max_qps": 19525.12458125698,
-              "median_p99_us": 1039
+              "median_qps": 9.548739730988952,
+              "min_qps": 9.538689252528576,
+              "max_qps": 9.550469290301335,
+              "median_p99_us": 2916351
             },
             "postgres": {
-              "median_qps": 368.81134496492194,
-              "min_qps": 350.3624093976506,
-              "max_qps": 369.9513463076513,
-              "median_p99_us": 32511
+              "median_qps": 61.221091889911925,
+              "min_qps": 59.376768651995874,
+              "max_qps": 61.30708504047167,
+              "median_p99_us": 243711
             },
             "irdb": {
-              "median_qps": 426.2363369768062,
-              "min_qps": 398.71371921756804,
-              "max_qps": 440.6565025410314,
-              "median_p99_us": 37375
+              "median_qps": 1031.5952607108934,
+              "min_qps": 1028.3485825708715,
+              "max_qps": 1034.5925049572593,
+              "median_p99_us": 20735
+            }
+          },
+          "advantage": false,
+          "ratio_to_fastest": 0.0092562849934079
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "suite": "size-scaling",
+      "profile": "qualification",
+      "qualified": true,
+      "size_partition": 100000,
+      "query_kind": "pk",
+      "source_revision": "6ec27091c2639f8b790ad8a0d9b17f4f60b85e99",
+      "binary_sha256": "e7d9f702ff68eec497ed24c13b8a8db8ad0465ef663256d1b6a8afb1ce8385d3",
+      "input_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
+      "ci": {
+        "provider": "github-actions",
+        "checkout_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
+        "repository": "benor1470/dbMeter",
+        "run_id": "52720853782",
+        "run_attempt": "1",
+        "job": "benchmark",
+        "workflow": "Live RAMSQL comparison",
+        "event_sha": "0515ddb98111fe536202d3fb46edfd19bf905d58",
+        "runner_name": "GitHub Actions 1000002841",
+        "runner_os": "Linux",
+        "image_os": "ubuntu24",
+        "image_version": "20261129.29.1",
+        "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1"
+      },
+      "read_cache_bytes_requested": 0,
+      "socket_probe_sha256": null,
+      "correctness_evidence_passed": true,
+      "correctness_issues": [],
+      "reused_references": {
+        "postgres": {
+          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
+          "key": "f6d8d4c60e8d60f12a075ed422ea3829b7f6c810af484d493006e56b19ad17b9",
+          "recorded": "2026-12-11T18:48:57Z"
+        },
+        "irdb": {
+          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
+          "key": "de3309d865afd41efc2b8ec8892fdc1eca56d8f168066ecfa641a742367a6cde",
+          "recorded": "2026-12-11T18:48:57Z"
+        }
+      },
+      "issues": [],
+      "rows": [
+        {
+          "case": "s100000_pk/1",
+          "engines": {
+            "ramsql": {
+              "median_qps": 105297.16666666667,
+              "min_qps": 104919.66666666667,
+              "max_qps": 107370.34382760288,
+              "median_p99_us": 18
+            },
+            "postgres": {
+              "median_qps": 18537.816666666666,
+              "min_qps": 18051.1,
+              "max_qps": 19017.316666666666,
+              "median_p99_us": 80
+            },
+            "irdb": {
+              "median_qps": 1579.9333333333334,
+              "min_qps": 1529.3656878104064,
+              "max_qps": 1582.0069665505575,
+              "median_p99_us": 5823
             }
           },
           "advantage": true,
-          "ratio_to_fastest": 45.56914696040786
+          "ratio_to_fastest": 5.680127738883311
+        },
+        {
+          "case": "s100000_pk/8",
+          "engines": {
+            "ramsql": {
+              "median_qps": 461399.7,
+              "min_qps": 456409.2,
+              "max_qps": 462033.05,
+              "median_p99_us": 17
+            },
+            "postgres": {
+              "median_qps": 97118.96468392193,
+              "min_qps": 91796.9,
+              "max_qps": 99114.88333333333,
+              "median_p99_us": 126
+            },
+            "irdb": {
+              "median_qps": 3009.5498408359863,
+              "min_qps": 2928.4023865871136,
+              "max_qps": 3048.145185481452,
+              "median_p99_us": 12415
+            }
+          },
+          "advantage": true,
+          "ratio_to_fastest": 4.750871279380358
         }
       ]
     },
@@ -302,196 +406,6 @@
       "suite": "size-scaling",
       "profile": "qualification",
       "qualified": true,
-      "size_partition": 100000,
-      "query_kind": "pk",
-      "source_revision": "6ec27091c2639f8b790ad8a0d9b17f4f60b85e99",
-      "binary_sha256": "e7d9f702ff68eec497ed24c13b8a8db8ad0465ef663256d1b6a8afb1ce8385d3",
-      "input_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-      "ci": {
-        "provider": "github-actions",
-        "checkout_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-        "repository": "benor1470/dbMeter",
-        "run_id": "52720853782",
-        "run_attempt": "1",
-        "job": "benchmark",
-        "workflow": "Live RAMSQL comparison",
-        "event_sha": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-        "runner_name": "GitHub Actions 1000002841",
-        "runner_os": "Linux",
-        "image_os": "ubuntu24",
-        "image_version": "20261129.29.1",
-        "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1"
-      },
-      "read_cache_bytes_requested": 0,
-      "socket_probe_sha256": null,
-      "correctness_evidence_passed": true,
-      "correctness_issues": [],
-      "reused_references": {
-        "postgres": {
-          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
-          "key": "f6d8d4c60e8d60f12a075ed422ea3829b7f6c810af484d493006e56b19ad17b9",
-          "recorded": "2026-12-11T18:48:57Z"
-        },
-        "irdb": {
-          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
-          "key": "de3309d865afd41efc2b8ec8892fdc1eca56d8f168066ecfa641a742367a6cde",
-          "recorded": "2026-12-11T18:48:57Z"
-        }
-      },
-      "issues": [],
-      "rows": [
-        {
-          "case": "s100000_pk/1",
-          "engines": {
-            "ramsql": {
-              "median_qps": 105297.16666666667,
-              "min_qps": 104919.66666666667,
-              "max_qps": 107370.34382760288,
-              "median_p99_us": 18
-            },
-            "postgres": {
-              "median_qps": 18537.816666666666,
-              "min_qps": 18051.1,
-              "max_qps": 19017.316666666666,
-              "median_p99_us": 80
-            },
-            "irdb": {
-              "median_qps": 1579.9333333333334,
-              "min_qps": 1529.3656878104064,
-              "max_qps": 1582.0069665505575,
-              "median_p99_us": 5823
-            }
-          },
-          "advantage": true,
-          "ratio_to_fastest": 5.680127738883311
-        },
-        {
-          "case": "s100000_pk/8",
-          "engines": {
-            "ramsql": {
-              "median_qps": 461399.7,
-              "min_qps": 456409.2,
-              "max_qps": 462033.05,
-              "median_p99_us": 17
-            },
-            "postgres": {
-              "median_qps": 97118.96468392193,
-              "min_qps": 91796.9,
-              "max_qps": 99114.88333333333,
-              "median_p99_us": 126
-            },
-            "irdb": {
-              "median_qps": 3009.5498408359863,
-              "min_qps": 2928.4023865871136,
-              "max_qps": 3048.145185481452,
-              "median_p99_us": 12415
-            }
-          },
-          "advantage": true,
-          "ratio_to_fastest": 4.750871279380358
-        }
-      ]
-    },
-    {
-      "schema": 1,
-      "suite": "size-scaling",
-      "profile": "qualification",
-      "qualified": false,
-      "size_partition": 1000000,
-      "query_kind": "filter",
-      "source_revision": "6ec27091c2639f8b790ad8a0d9b17f4f60b85e99",
-      "binary_sha256": "e7d9f702ff68eec497ed24c13b8a8db8ad0465ef663256d1b6a8afb1ce8385d3",
-      "input_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-      "ci": {
-        "provider": "github-actions",
-        "checkout_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-        "repository": "benor1470/dbMeter",
-        "run_id": "52720853782",
-        "run_attempt": "1",
-        "job": "benchmark",
-        "workflow": "Live RAMSQL comparison",
-        "event_sha": "0515ddb98111fe536202d3fb46edfd19bf905d58",
-        "runner_name": "GitHub Actions 1000002855",
-        "runner_os": "Linux",
-        "image_os": "ubuntu24",
-        "image_version": "20261129.29.1",
-        "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1"
-      },
-      "read_cache_bytes_requested": 0,
-      "socket_probe_sha256": null,
-      "correctness_evidence_passed": true,
-      "correctness_issues": [],
-      "reused_references": {
-        "postgres": {
-          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
-          "key": "f6c7dfee39a6b44d6e9612f7551d91310a304f3f8f58a9d051f48eac2269e572",
-          "recorded": "2026-12-11T18:48:57Z"
-        },
-        "irdb": {
-          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
-          "key": "430823ce302df5ad1438a2c2ffad6c8bcd2abbfcfa6d59ad84ed058962fc797c",
-          "recorded": "2026-12-11T18:48:57Z"
-        }
-      },
-      "issues": [],
-      "rows": [
-        {
-          "case": "s1000000_filter/1",
-          "engines": {
-            "ramsql": {
-              "median_qps": 9.629641970577945,
-              "min_qps": 9.606899652020445,
-              "max_qps": 9.632851690748796,
-              "median_p99_us": 105471
-            },
-            "postgres": {
-              "median_qps": 47.00883186135644,
-              "min_qps": 46.93670126797407,
-              "max_qps": 47.07862547078626,
-              "median_p99_us": 22271
-            },
-            "irdb": {
-              "median_qps": 729.0211829802837,
-              "min_qps": 725.4712421459643,
-              "max_qps": 730.1378310361495,
-              "median_p99_us": 6719
-            }
-          },
-          "advantage": false,
-          "ratio_to_fastest": 0.013209001597472618
-        },
-        {
-          "case": "s1000000_filter/8",
-          "engines": {
-            "ramsql": {
-              "median_qps": 9.548739730988952,
-              "min_qps": 9.538689252528576,
-              "max_qps": 9.550469290301335,
-              "median_p99_us": 2916351
-            },
-            "postgres": {
-              "median_qps": 61.221091889911925,
-              "min_qps": 59.376768651995874,
-              "max_qps": 61.30708504047167,
-              "median_p99_us": 243711
-            },
-            "irdb": {
-              "median_qps": 1031.5952607108934,
-              "min_qps": 1028.3485825708715,
-              "max_qps": 1034.5925049572593,
-              "median_p99_us": 20735
-            }
-          },
-          "advantage": false,
-          "ratio_to_fastest": 0.0092562849934079
-        }
-      ]
-    },
-    {
-      "schema": 1,
-      "suite": "size-scaling",
-      "profile": "qualification",
-      "qualified": true,
       "size_partition": 1000000,
       "query_kind": "topn",
       "source_revision": "6ec27091c2639f8b790ad8a0d9b17f4f60b85e99",
@@ -579,6 +493,101 @@
           },
           "advantage": true,
           "ratio_to_fastest": 98.05642414889952
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "suite": "size-scaling",
+      "profile": "qualification",
+      "qualified": true,
+      "size_partition": 100000,
+      "query_kind": "topn",
+      "source_revision": "6ec27091c2639f8b790ad8a0d9b17f4f60b85e99",
+      "binary_sha256": "e7d9f702ff68eec497ed24c13b8a8db8ad0465ef663256d1b6a8afb1ce8385d3",
+      "input_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
+      "ci": {
+        "provider": "github-actions",
+        "checkout_revision": "0515ddb98111fe536202d3fb46edfd19bf905d58",
+        "repository": "benor1470/dbMeter",
+        "run_id": "52720853782",
+        "run_attempt": "1",
+        "job": "benchmark",
+        "workflow": "Live RAMSQL comparison",
+        "event_sha": "0515ddb98111fe536202d3fb46edfd19bf905d58",
+        "runner_name": "GitHub Actions 1000002842",
+        "runner_os": "Linux",
+        "image_os": "ubuntu24",
+        "image_version": "20261129.29.1",
+        "run_url": "https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1"
+      },
+      "read_cache_bytes_requested": 0,
+      "socket_probe_sha256": null,
+      "correctness_evidence_passed": true,
+      "correctness_issues": [],
+      "reused_references": {
+        "postgres": {
+          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
+          "key": "52bfdd1e0baa5e00b1fa7524cb2aa64e5dcd5636e810ee463f8e240ad257aa7d",
+          "recorded": "2026-12-11T18:49:00Z"
+        },
+        "irdb": {
+          "run_url": "https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1",
+          "key": "31982c18beae929556b6cc957891a528b31749398054795acf6ef4987b4812b0",
+          "recorded": "2026-12-11T18:49:00Z"
+        }
+      },
+      "issues": [],
+      "rows": [
+        {
+          "case": "s100000_topn/1",
+          "engines": {
+            "ramsql": {
+              "median_qps": 7130.85,
+              "min_qps": 7108.148197530041,
+              "max_qps": 7132.066666666667,
+              "median_p99_us": 201
+            },
+            "postgres": {
+              "median_qps": 149.1283623879204,
+              "min_qps": 144.89034064395707,
+              "max_qps": 153.05901371598085,
+              "median_p99_us": 7743
+            },
+            "irdb": {
+              "median_qps": 162.08063198946684,
+              "min_qps": 155.57555455560555,
+              "max_qps": 168.3080871202653,
+              "median_p99_us": 13695
+            }
+          },
+          "advantage": true,
+          "ratio_to_fastest": 43.99569468894602
+        },
+        {
+          "case": "s100000_topn/8",
+          "engines": {
+            "ramsql": {
+              "median_qps": 19423.226279562008,
+              "min_qps": 19349.210846485894,
+              "max_qps": 19525.12458125698,
+              "median_p99_us": 1039
+            },
+            "postgres": {
+              "median_qps": 368.81134496492194,
+              "min_qps": 350.3624093976506,
+              "max_qps": 369.9513463076513,
+              "median_p99_us": 32511
+            },
+            "irdb": {
+              "median_qps": 426.2363369768062,
+              "min_qps": 398.71371921756804,
+              "max_qps": 440.6565025410314,
+              "median_p99_us": 37375
+            }
+          },
+          "advantage": true,
+          "ratio_to_fastest": 45.56914696040786
         }
       ]
     },

@@ -1,6 +1,29 @@
 # Advantage gate failed — do not merge or claim a win
 
-## Live size-scaling-100000-topn — qualification
+## Live size-scaling-1000000-filter — qualification
+
+Evidence: https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1
+
+**NOT QUALIFIED — keep the PR unmerged; no README performance claim.**
+
+Original correctness and capacity evidence: **passed**.
+
+All rates are queries/transactions per second at the original JDBC boundary. Bold ratios highlight at least 2× measured leads, including limited leads that do not pass the full gate.
+
+| Workload / clients | RAMSQL | PostgreSQL | IRDB | RAMSQL / fastest reference |
+| --- | ---: | ---: | ---: | ---: |
+| s1000000_filter/1 | 9.63 | 47.01 | 729.02 | 0.01× |
+| s1000000_filter/8 | 9.55 | 61.22 | 1,031.60 | 0.01× |
+
+Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.
+
+Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type are unchanged; their correctness checks ran again in this run). They come from another VM of the same runner type:
+
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key f6c7dfee39a6)
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key 430823ce302d)
+
+
+## Live size-scaling-100000-pk — qualification
 
 Evidence: https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1
 
@@ -12,15 +35,15 @@ All rates are queries/transactions per second at the original JDBC boundary. Bol
 
 | Workload / clients | RAMSQL | PostgreSQL | IRDB | RAMSQL / fastest reference |
 | --- | ---: | ---: | ---: | ---: |
-| s100000_topn/1 | 7,130.85 | 149.13 | 162.08 | **44.00×** |
-| s100000_topn/8 | 19,423.23 | 368.81 | 426.24 | **45.57×** |
+| s100000_pk/1 | 105,297.17 | 18,537.82 | 1,579.93 | **5.68×** |
+| s100000_pk/8 | 461,399.70 | 97,118.96 | 3,009.55 | **4.75×** |
 
 Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.
 
 Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type are unchanged; their correctness checks ran again in this run). They come from another VM of the same runner type:
 
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:49:00Z, key 52bfdd1e0baa)
-- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:49:00Z, key 31982c18beae)
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key f6d8d4c60e8d)
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key de3309d865af)
 
 
 ## Live size-scaling-100000-filter — qualification
@@ -69,52 +92,6 @@ Reused reference trials (their pins, settings, the frozen inputs, this harness a
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:49:00Z, key 9e68b42897e8)
 
 
-## Live size-scaling-100000-pk — qualification
-
-Evidence: https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1
-
-**QUALIFIED significant advantage**
-
-Original correctness and capacity evidence: **passed**.
-
-All rates are queries/transactions per second at the original JDBC boundary. Bold ratios highlight at least 2× measured leads, including limited leads that do not pass the full gate.
-
-| Workload / clients | RAMSQL | PostgreSQL | IRDB | RAMSQL / fastest reference |
-| --- | ---: | ---: | ---: | ---: |
-| s100000_pk/1 | 105,297.17 | 18,537.82 | 1,579.93 | **5.68×** |
-| s100000_pk/8 | 461,399.70 | 97,118.96 | 3,009.55 | **4.75×** |
-
-Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.
-
-Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type are unchanged; their correctness checks ran again in this run). They come from another VM of the same runner type:
-
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key f6d8d4c60e8d)
-- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key de3309d865af)
-
-
-## Live size-scaling-1000000-filter — qualification
-
-Evidence: https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1
-
-**NOT QUALIFIED — keep the PR unmerged; no README performance claim.**
-
-Original correctness and capacity evidence: **passed**.
-
-All rates are queries/transactions per second at the original JDBC boundary. Bold ratios highlight at least 2× measured leads, including limited leads that do not pass the full gate.
-
-| Workload / clients | RAMSQL | PostgreSQL | IRDB | RAMSQL / fastest reference |
-| --- | ---: | ---: | ---: | ---: |
-| s1000000_filter/1 | 9.63 | 47.01 | 729.02 | 0.01× |
-| s1000000_filter/8 | 9.55 | 61.22 | 1,031.60 | 0.01× |
-
-Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.
-
-Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type are unchanged; their correctness checks ran again in this run). They come from another VM of the same runner type:
-
-- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key f6c7dfee39a6)
-- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:57Z, key 430823ce302d)
-
-
 ## Live size-scaling-1000000-topn — qualification
 
 Evidence: https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1
@@ -136,6 +113,29 @@ Reused reference trials (their pins, settings, the frozen inputs, this harness a
 
 - PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:51Z, key 191b2fb3628f)
 - IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:48:51Z, key c14d976af60a)
+
+
+## Live size-scaling-100000-topn — qualification
+
+Evidence: https://github.com/benor1470/dbMeter/actions/runs/52720853782/attempts/1
+
+**QUALIFIED significant advantage**
+
+Original correctness and capacity evidence: **passed**.
+
+All rates are queries/transactions per second at the original JDBC boundary. Bold ratios highlight at least 2× measured leads, including limited leads that do not pass the full gate.
+
+| Workload / clients | RAMSQL | PostgreSQL | IRDB | RAMSQL / fastest reference |
+| --- | ---: | ---: | ---: | ---: |
+| s100000_topn/1 | 7,130.85 | 149.13 | 162.08 | **44.00×** |
+| s100000_topn/8 | 19,423.23 | 368.81 | 426.24 | **45.57×** |
+
+Gate: all original checks, all declared cases, all three engines, three 60-second trials; at least 2× the faster reference in each case, separated trial ranges, and median p99 no more than 10% worse than either reference. Smoke results never qualify.
+
+Reused reference trials (their pins, settings, the frozen inputs, this harness and the runner type are unchanged; their correctness checks ran again in this run). They come from another VM of the same runner type:
+
+- PostgreSQL: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:49:00Z, key 52bfdd1e0baa)
+- IRDB: https://github.com/benor1470/dbMeter/actions/runs/48845750535/attempts/1 (recorded 2026-12-11T18:49:00Z, key 31982c18beae)
 
 
 ## Live sales-subset — qualification
@@ -227,4 +227,11 @@ Reused reference trials (their pins, settings, the frozen inputs, this harness a
 | q5_high_value_customers | 42.84 · 61.95 | 0.07 · 2763.97 | 3.73 · 178.18 |
 | q6_store_category_mix | 171.64 · 68.61 | 0.33 · 970.43 | 16.21 · 161.79 |
 
-
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
+- Campaign is outside this CI run/attempt/checkout: run_attempt
